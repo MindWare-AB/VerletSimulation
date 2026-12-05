@@ -24,24 +24,24 @@ namespace VerletSimulation
         /// Flyttar A och B längs normalen (riktning från A mot B) så att avståndet ändras med <paramref name="error"/>.
         /// Positivt error = avståndet ska öka.
         /// </summary>
-        protected void ApplyCorrection(Vector2 normal, float error)
+        protected void ApplyCorrection(Vector3 normal, float error)
         {
             float wA = A.InverseMass;
             float wB = B.InverseMass;
             float wSum = wA + wB;
             if (wSum <= 0f) return;
 
-            Vector2 correction = normal * (error / wSum);
+            Vector3 correction = normal * (error / wSum);
             A.Position -= correction * wA;
             B.Position += correction * wB;
         }
 
         /// <summary>Riktning och avstånd från A till B. Ger en godtycklig riktning om de ligger exakt på varandra.</summary>
-        protected (Vector2 normal, float distance) Separation()
+        protected (Vector3 normal, float distance) Separation()
         {
-            Vector2 delta = B.Position - A.Position;
+            Vector3 delta = B.Position - A.Position;
             float distance = delta.Length();
-            Vector2 normal = distance > 1e-6f ? delta / distance : Vector2.UnitY;
+            Vector3 normal = distance > 1e-6f ? delta / distance : Vector3.UnitY;
             return (normal, distance);
         }
     }
@@ -57,7 +57,7 @@ namespace VerletSimulation
         }
 
         /// <summary>Använder nuvarande avstånd mellan A och B som fast avstånd.</summary>
-        public DistanceConstraint(Verlet a, Verlet b) : this(a, b, Vector2.Distance(a.Position, b.Position)) { }
+        public DistanceConstraint(Verlet a, Verlet b) : this(a, b, Vector3.Distance(a.Position, b.Position)) { }
 
         public override void Solve()
         {
@@ -76,10 +76,12 @@ namespace VerletSimulation
 
         public override void Solve()
         {
-            var (normal, distance) = Separation();
             float maxDistance = Outer.Radius - Inner.Radius;
-            if (distance > maxDistance)
-                ApplyCorrection(normal, maxDistance - distance); // negativt: dra ihop
+            // Snabbt test utan kvadratrot: redan innanför, inget att göra.
+            if (Vector3.DistanceSquared(A.Position, B.Position) <= maxDistance * maxDistance) return;
+
+            var (normal, distance) = Separation();
+            ApplyCorrection(normal, maxDistance - distance); // negativt: dra ihop
         }
     }
 
@@ -90,10 +92,12 @@ namespace VerletSimulation
 
         public override void Solve()
         {
-            var (normal, distance) = Separation();
             float minDistance = A.Radius + B.Radius;
-            if (distance < minDistance)
-                ApplyCorrection(normal, minDistance - distance); // positivt: skjut isär
+            // Snabbt test utan kvadratrot: de flesta par ligger långt isär.
+            if (Vector3.DistanceSquared(A.Position, B.Position) >= minDistance * minDistance) return;
+
+            var (normal, distance) = Separation();
+            ApplyCorrection(normal, minDistance - distance); // positivt: skjut isär
         }
     }
 }

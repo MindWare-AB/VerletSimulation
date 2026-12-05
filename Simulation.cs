@@ -3,18 +3,16 @@ using System.Numerics;
 namespace VerletSimulation
 {
     /// <summary>
-    /// Positions-Verlet: hastigheten lagras inte separat, utan är skillnaden mellan
+    /// Positions-Verlet i 3D: hastigheten lagras inte separat, utan är skillnaden mellan
     /// nuvarande och förra positionen. Varje delsteg flyttar varje rörlig Verlet lika
     /// långt som förra delsteget plus gravitationens bidrag, och sedan löses constraints
     /// genom att flytta positioner. Verlet.Velocity räknas fram efteråt, bara för information.
+    /// Enheterna är meter och sekunder, med Y uppåt.
     /// </summary>
     public class Simulation
     {
-        /// <summary>Skala mellan meter och pixlar.</summary>
-        public const float PixelsPerMeter = 100f;
-
-        /// <summary>Gravitation, 9,81 m/s² nedåt (positiv Y är nedåt på skärmen).</summary>
-        public Vector2 Gravity { get; set; } = new(0f, 9.81f * PixelsPerMeter);
+        /// <summary>Gravitation, 9,81 m/s² nedåt i Y.</summary>
+        public Vector3 Gravity { get; set; } = new(0f, -9.81f, 0f);
 
         /// <summary>Verlets på översta nivån. Deras inre Verlets (Verlet.Inner) simuleras också.</summary>
         public List<Verlet> Verlets { get; } = new();
@@ -53,8 +51,7 @@ namespace VerletSimulation
                 foreach (var verlet in all)
                 {
                     if (verlet.InverseMass == 0f) continue;
-                    var v = (verlet.Position - verlet.PreviousPosition) / h;
-                    verlet.Velocity = new Vector3(v.X, v.Y, verlet.Velocity.Z);
+                    verlet.Velocity = (verlet.Position - verlet.PreviousPosition) / h;
                 }
 
                 _lastSubStep = h;
@@ -62,7 +59,7 @@ namespace VerletSimulation
         }
 
         /// <summary>
-        /// Ger en Verlet och alla dess inre Verlets hastigheten <paramref name="speed"/> (pixlar/s) rakt uppåt.
+        /// Ger en Verlet och alla dess inre Verlets hastigheten <paramref name="speed"/> (m/s) rakt uppåt.
         /// Det görs genom att flytta förra positionen nedåt, så att skillnaden mot nuvarande
         /// position motsvarar hastigheten uppåt.
         /// </summary>
@@ -71,9 +68,40 @@ namespace VerletSimulation
             foreach (var v in verlet.SelfAndDescendants())
             {
                 if (v.InverseMass == 0f) continue;
-                v.PreviousPosition = v.Position + new Vector2(0f, speed * _lastSubStep);
-                v.Velocity = new Vector3(0f, -speed, v.Velocity.Z);
+                v.PreviousPosition = v.Position - new Vector3(0f, speed * _lastSubStep, 0f);
+                v.Velocity = new Vector3(0f, speed, 0f);
             }
+        }
+
+        /// <summary>
+        /// Följer en stråle från <paramref name="origin"/> i riktningen <paramref name="direction"/>
+        /// och returnerar den närmaste av <paramref name="candidates"/> som den träffar, eller null.
+        /// </summary>
+        public static T? FirstHit<T>(IEnumerable<T> candidates, Vector3 origin, Vector3 direction) where T : Verlet
+        {
+            direction = Vector3.Normalize(direction);
+            T? nearest = null;
+            float nearestT = float.PositiveInfinity;
+
+            foreach (var c in candidates)
+            {
+                // Lös |origin + t·direction − center|² = r² för t.
+                Vector3 oc = origin - c.Position;
+                float b = Vector3.Dot(oc, direction);
+                float cc = Vector3.Dot(oc, oc) - c.Radius * c.Radius;
+                float discriminant = b * b - cc;
+                if (discriminant < 0f) continue;
+
+                float root = MathF.Sqrt(discriminant);
+                float t = -b - root;
+                if (t < 0f) t = -b + root; // strålen startar inuti klotet
+                if (t < 0f || t >= nearestT) continue;
+
+                nearestT = t;
+                nearest = c;
+            }
+
+            return nearest;
         }
     }
 }

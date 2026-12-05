@@ -3,8 +3,8 @@ using System.Numerics;
 namespace VerletSimulation
 {
     /// <summary>
-    /// En cirkulär partikel i simuleringen.
-    /// Positionen anges i pixlar; Z används inte av 2D-fysiken.
+    /// En sfärisk partikel i simuleringen.
+    /// Positionen anges i meter i 3D, med Y uppåt.
     /// </summary>
     public class Verlet
     {
@@ -18,7 +18,7 @@ namespace VerletSimulation
         public float Mass { get; set; }
 
         /// <summary>
-        /// Hastighet i pixlar per sekund. Simulation räknar fram den efter varje delsteg ur
+        /// Hastighet i meter per sekund. Simulation räknar fram den efter varje delsteg ur
         /// skillnaden mellan Position och PreviousPosition; att sätta den ändrar inte rörelsen.
         /// </summary>
         public Vector3 Velocity { get; set; }
@@ -32,7 +32,7 @@ namespace VerletSimulation
         public List<Verlet> Inner { get; } = new();
 
         // Position före senaste delsteget. Skillnaden mot Position är Verletens hastighet.
-        internal Vector2 PreviousPosition;
+        internal Vector3 PreviousPosition;
 
         public Verlet(float x, float y, float z, float radius, float mass, Color color)
         {
@@ -43,13 +43,13 @@ namespace VerletSimulation
             Mass = mass;
             Color = color;
             Velocity = Vector3.Zero;
-            PreviousPosition = new Vector2(x, y); // stillastående från start
+            PreviousPosition = new Vector3(x, y, z); // stillastående från start
         }
 
-        public Vector2 Position
+        public Vector3 Position
         {
-            get => new(X, Y);
-            set { X = value.X; Y = value.Y; }
+            get => new(X, Y, Z);
+            set { X = value.X; Y = value.Y; Z = value.Z; }
         }
 
         /// <summary>Den här Verleten följd av alla inre Verlets, på alla nivåer (förälder före barn).</summary>

@@ -20,7 +20,7 @@ namespace VerletSimulation
         {
             float r = InnerRadiusFor(radius);
 
-            // De inre mittpunkterna bildar en liksidig triangel med sidan 2r,
+            // De inre mittpunkterna bildar en liksidig triangel med sidan 2r i xy-planet,
             // vars hörn ligger 2r/√3 från bollens mitt.
             float centerDistance = 2f * r / MathF.Sqrt(3f);
             for (int i = 0; i < 3; i++)
@@ -29,7 +29,7 @@ namespace VerletSimulation
                 Inner.Add(new Verlet(
                     x + centerDistance * MathF.Cos(angle),
                     y + centerDistance * MathF.Sin(angle),
-                    z + 1, r, mass / 3f, innerColor));
+                    z, r, mass / 3f, innerColor));
             }
 
             for (int i = 0; i < 3; i++)

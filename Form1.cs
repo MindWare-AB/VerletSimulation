@@ -7,6 +7,9 @@ namespace VerletSimulation
     {
         private const int BallCount = 100;
 
+        /// <summary>Skålens radie i meter. Skålen är en sfär med mitten i origo.</summary>
+        private const float BowlRadius = 4f;
+
         private readonly Simulation _simulation = new();
         private readonly Verlet _container;
         private readonly System.Windows.Forms.Timer _timer = new();
@@ -20,40 +23,14 @@ namespace VerletSimulation
         {
             InitializeComponent();
 
-            // Stor, fast Verlet som fyller ritytan.
-            _container = new Verlet(0, 0, 0, 1, 0, Color.FromArgb(45, 55, 80)) { IsFixed = true };
-            simulationView.Resize += (_, _) => FitContainerToView();
-            simulationView.MouseDown += OnSimulationMouseDown;
-        }
-
-        /// <summary>Klick på en Ball ger den och dess inre Verlets en kraftig hastighet rakt uppåt.</summary>
-        private void OnSimulationMouseDown(object? sender, MouseEventArgs e)
-        {
-            if (e.Button != MouseButtons.Left) return;
-
-            var point = new Vector2(e.X, e.Y);
-            var ball = _container.Inner.OfType<Ball>()
-                .FirstOrDefault(b => Vector2.Distance(b.Position, point) <= b.Radius);
-            if (ball == null) return;
-
-            float speed = (float)launchStrengthInput.Value * Simulation.PixelsPerMeter;
-            _simulation.LaunchUp(ball, speed);
-        }
-
-        /// <summary>
-        /// Bygger skålen med bollarna först när fönstret visas, eftersom fönstret startar
-        /// maximerat och ritytan inte har sin slutliga storlek förrän då.
-        /// </summary>
-        protected override void OnShown(EventArgs e)
-        {
-            base.OnShown(e);
-            FitContainerToView();
+            // Stor, fast sfär som skål.
+            _container = new Verlet(0, 0, 0, BowlRadius, 0, Color.FromArgb(45, 55, 80)) { IsFixed = true };
 
             // Skålen innehåller bara Ball, placerade så att ingen överlappar en annan eller skålens kant.
             var (ballRadius, positions) = PlaceBalls(_container, BallCount);
             foreach (var p in positions)
-                _container.Inner.Add(new Ball(p.X, p.Y, 1, ballRadius, 3f,
-                                              Color.FromArgb(30, 90, 130), Color.DeepSkyBlue));
+                _container.Inner.Add(new Ball(p.X, p.Y, p.Z, ballRadius, 3f,
+                                              Color.FromArgb(70, 150, 230), Color.DeepSkyBlue));
             _simulation.Verlets.Add(_container);
 
             var balls = _container.Inner.OfType<Ball>().ToList();
@@ -68,7 +45,13 @@ namespace VerletSimulation
                 for (int j = i + 1; j < balls.Count; j++)
                     _simulation.Constraints.Add(new OutsideConstraint(balls[i], balls[j]));
 
+            // Kameran tittar på skålen snett ovanifrån och kan zoomas från nära mitten till långt utanför.
             simulationView.Simulation = _simulation;
+            simulationView.Camera.Target = _container.Position;
+            simulationView.Camera.MinDistance = BowlRadius * 0.25f;
+            simulationView.Camera.MaxDistance = BowlRadius * 10f;
+            simulationView.Camera.Distance = BowlRadius * 3f;
+            simulationView.RayClicked += OnRayClicked;
 
             _timer.Interval = 15;
             _timer.Tick += OnTick;
@@ -77,51 +60,49 @@ namespace VerletSimulation
         }
 
         /// <summary>
-        /// Väljer en bollradie och startpositioner i ett hexagonalt rutnät inuti skålen.
-        /// Radien börjar på 8 % av skålens radie och krymps tills alla bollar får plats,
+        /// Klick på en Ball ger den och dess inre Verlets en kraftig hastighet rakt uppåt.
+        /// Bollen som träffas är den första som strålen från kameran genom muspekaren går igenom.
+        /// </summary>
+        private void OnRayClicked(Vector3 origin, Vector3 direction)
+        {
+            var ball = Simulation.FirstHit(_container.Inner.OfType<Ball>(), origin, direction);
+            if (ball == null) return;
+
+            _simulation.LaunchUp(ball, (float)launchStrengthInput.Value);
+        }
+
+        /// <summary>
+        /// Väljer en bollradie och startpositioner i ett kubiskt rutnät inuti skålen.
+        /// Radien börjar på 10 % av skålens radie och krymps tills alla bollar får plats,
         /// med ett litet mellanrum till varandra och till skålens kant.
         /// Bollarna placeras i de lägsta positionerna i rutnätet.
         /// </summary>
-        private static (float radius, List<Vector2> positions) PlaceBalls(Verlet bowl, int count)
+        private static (float radius, List<Vector3> positions) PlaceBalls(Verlet bowl, int count)
         {
-            const float gap = 2f;
-            float radius = bowl.Radius * 0.08f;
+            const float gap = 0.02f; // meter
+            float radius = bowl.Radius * 0.10f;
 
             while (true)
             {
                 float spacing = 2f * radius + gap;
-                float rowHeight = spacing * MathF.Sqrt(3f) / 2f;
                 float maxDistance = bowl.Radius - radius - gap;
-                var candidates = new List<Vector2>();
+                int n = (int)(maxDistance / spacing);
+                var candidates = new List<Vector3>();
 
-                int rows = (int)(maxDistance / rowHeight);
-                int cols = (int)(maxDistance / spacing) + 1;
-                for (int row = -rows; row <= rows; row++)
-                {
-                    float shift = (row & 1) != 0 ? spacing / 2f : 0f;
-                    for (int col = -cols; col <= cols; col++)
-                    {
-                        var offset = new Vector2(col * spacing + shift, row * rowHeight);
-                        if (offset.Length() <= maxDistance)
-                            candidates.Add(new Vector2(bowl.X, bowl.Y) + offset);
-                    }
-                }
+                for (int i = -n; i <= n; i++)
+                    for (int j = -n; j <= n; j++)
+                        for (int k = -n; k <= n; k++)
+                        {
+                            var offset = new Vector3(i, j, k) * spacing;
+                            if (offset.Length() <= maxDistance)
+                                candidates.Add(bowl.Position + offset);
+                        }
 
-                if (candidates.Count >= count || radius < 1f)
-                    return (radius, candidates.OrderByDescending(c => c.Y).ThenBy(c => c.X).Take(count).ToList());
+                if (candidates.Count >= count || radius < 0.001f)
+                    return (radius, candidates.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Z).Take(count).ToList());
 
                 radius *= 0.95f;
             }
-        }
-
-        /// <summary>Centrerar skålen i ritytan och låter den fylla den.</summary>
-        private void FitContainerToView()
-        {
-            var size = simulationView.ClientSize;
-            if (size.Width <= 0 || size.Height <= 0) return;
-            _container.X = size.Width / 2f;
-            _container.Y = size.Height / 2f;
-            _container.Radius = Math.Max(1f, Math.Min(size.Width, size.Height) / 2f - 2f);
         }
 
         private void OnTick(object? sender, EventArgs e)
@@ -151,9 +132,14 @@ namespace VerletSimulation
             while (_recentSteps.Peek().time < now - 1.0)
                 _recentSteps.Dequeue();
 
+            // Texten uppdateras högst fyra gånger per sekund, så att den hinner läsas och inte flimrar.
+            if (now - _lastStatusUpdate < 0.25) return;
+            _lastStatusUpdate = now;
+
             double average = _recentSteps.Average(s => s.ms);
             statusLabel.Text = $"Fysiksteg: {ms:F2} ms    Medel senaste sekunden: {average:F2} ms ({_recentSteps.Count} steg)";
         }
+        private double _lastStatusUpdate;
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
