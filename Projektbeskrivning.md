@@ -26,7 +26,7 @@ Simuleringen använder positions-Verlet. Hastigheten lagras inte separat, utan �
 
 ## Klick på en Ball
 
-När man klickar med vänster musknapp på en Ball får den en kraftig hastighet rakt uppåt. Det görs genom att flytta bollens och dess tre inre Verlets förra position nedåt, så att skillnaden mot nuvarande position blir en hastighet uppåt. Tidigare hastighet ersätts. Styrkan är en inställning i statuspanelen, "Klickstyrka uppåt (m/s)", från 0 till 50 m/s i steg om 0,5 och 8 m/s från start. Den sparas inte mellan körningar.
+När man klickar med vänster musknapp på en Ball får den en kraftig hastighet rakt uppåt. Det görs genom att flytta bollens och dess tre inre Verlets förra position nedåt, så att skillnaden mot nuvarande position blir en hastighet uppåt. Tidigare hastighet ersätts. Styrkan är en inställning i statuspanelen, "Klickstyrka uppåt (m/s)", från 0 till 500 m/s i steg om 5 och 80 m/s från start. Den sparas inte mellan körningar.
 
 ## Uppdelning
 
