@@ -15,7 +15,7 @@ namespace VerletCore
 
         public float Radius { get; set; }
 
-        /// <summary>Massa i kg. En Verlet med IsFixed = true påverkas aldrig av krafter eller constraints.</summary>
+        /// <summary>Massa i kg. En Verlet med IsHeavy = true påverkas aldrig av krafter, kollisioner eller constraints.</summary>
         public float Mass { get; set; }
 
         /// <summary>
@@ -26,8 +26,11 @@ namespace VerletCore
 
         public Color Color { get; set; }
 
-        /// <summary>Fast (orörlig) Verlet, t.ex. den stora behållaren.</summary>
-        public bool IsFixed { get; set; }
+        /// <summary>
+        /// Tung Verlet, t.ex. den stora behållaren: påverkas varken av gravitation, kollisioner eller
+        /// constraints och rör sig därför aldrig. Andra Verlets studsar mot den som mot något oändligt tungt.
+        /// </summary>
+        public bool IsHeavy { get; set; }
 
         /// <summary>Verlets som ligger inuti den här Verleten, t.ex. bollarna i skålen eller de tre inre i en Ball.</summary>
         public List<Verlet> Inner { get; } = new();
@@ -62,7 +65,10 @@ namespace VerletCore
                     yield return verlet;
         }
 
-        /// <summary>1 / massa, eller 0 för fasta/oändligt tunga Verlets.</summary>
-        public float InverseMass => IsFixed || Mass <= 0f || float.IsInfinity(Mass) ? 0f : 1f / Mass;
+        /// <summary>
+        /// 1 / massa, eller 0 för tunga och oändligt tunga Verlets. Med 0 flyttar varken
+        /// gravitationen, constraints eller kollisioner Verleten.
+        /// </summary>
+        public float InverseMass => IsHeavy || Mass <= 0f || float.IsInfinity(Mass) ? 0f : 1f / Mass;
     }
 }

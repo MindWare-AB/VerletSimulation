@@ -29,6 +29,7 @@ namespace VerletEditor
             set
             {
                 _scene = value;
+                ResetCompositePositions();
                 CancelPending();
                 Selected = null;
                 FitToScene();
@@ -41,7 +42,7 @@ namespace VerletEditor
         public EditorView View
         {
             get => _view;
-            set { _view = value; FitToScene(); }
+            set { _view = value; FitToScene(resetZoom: false); }
         }
         private EditorView _view = EditorView.Top;
 
@@ -113,12 +114,109 @@ namespace VerletEditor
             static bool Add<T>(List<T> list, T value) { list.Add(value); return true; }
         }
 
+        // ---- Sammansatta Verlets ----
+        //
+        // En sammansatt Verlet är en vanlig Verlet, en ring, som andra Verlets pekar på med Parent.
+        // I editorn beter den sig som en enda Verlet: den markeras, Ctrl-klickas och dras som en
+        // vanlig Verlet, och dess inre Verlets och constraints följer med men kan inte markeras.
+
+        /// <summary>Id för alla sammansatta Verlets: de som någon annan Verlet pekar på med Parent.</summary>
+        private HashSet<int> CompositeIds() =>
+            _scene == null ? [] : _scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
+
+        /// <summary>Id för alla inre Verlets, på alla nivåer: de som ingår i en sammansatt Verlet.</summary>
+        private HashSet<int> InnerIds() =>
+            _scene == null ? [] : _scene.Verlets.Where(v => v.Parent != null).Select(v => v.Id).ToHashSet();
+
+        /// <summary>En constraint mellan inre Verlets, eller mellan en inre och något annat, kan inte markeras.</summary>
+        private static bool IsInternal(SceneConstraint c, HashSet<int> inner) => inner.Contains(c.A) || inner.Contains(c.B);
+
+        /// <summary>Alla Verlets inuti de givna, på alla nivåer, men inte de givna själva.</summary>
+        private List<SceneVerlet> DescendantsOf(IEnumerable<SceneVerlet> verlets)
+        {
+            var result = new List<SceneVerlet>();
+            if (_scene == null) return result;
+            var children = _scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value);
+            var queue = new Queue<int>(verlets.Select(v => v.Id));
+            var seen = new HashSet<int>(queue);
+            while (queue.Count > 0)
+                foreach (var child in children[queue.Dequeue()])
+                    if (seen.Add(child.Id))
+                    {
+                        result.Add(child);
+                        queue.Enqueue(child.Id);
+                    }
+            return result;
+        }
+
+        private List<SceneVerlet> WithDescendants(IEnumerable<SceneVerlet> verlets)
+        {
+            var list = verlets.ToList();
+            list.AddRange(DescendantsOf(list));
+            return list;
+        }
+
+        /// <summary>Var varje sammansatt Verlet låg senast, så att dess inre kan flyttas lika mycket när den flyttas.</summary>
+        private readonly Dictionary<SceneVerlet, Vector3> _compositePositions = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        /// Flyttar de inre Verlets i varje sammansatt Verlet som har flyttats sedan förra gången, lika
+        /// mycket som den. Anropas efter att något flyttats: när den dras, eller ändras i panelen eller
+        /// i egenskapsfönstret.
+        /// </summary>
+        private void SyncComposites()
+        {
+            if (_scene == null) return;
+            var composites = CompositeIds();
+            foreach (var composite in _scene.Verlets.Where(v => composites.Contains(v.Id)).ToList())
+            {
+                if (!_compositePositions.TryGetValue(composite, out var old))
+                {
+                    _compositePositions[composite] = composite.Position;
+                    continue;
+                }
+                var delta = composite.Position - old;
+                if (delta == Vector3.Zero) continue;
+                foreach (var inner in DescendantsOf([composite]))
+                {
+                    inner.Position += delta;
+                    // En sammansatt Verlet inuti har flyttats med, och ska inte flytta sina inre en gång till.
+                    if (_compositePositions.TryGetValue(inner, out var innerOld)) _compositePositions[inner] = innerOld + delta;
+                }
+                _compositePositions[composite] = composite.Position;
+            }
+        }
+
+        /// <summary>Glömmer var de sammansatta Verlets låg, när alla positioner ändrats på en gång, t.ex. av Iterate.</summary>
+        private void ResetCompositePositions()
+        {
+            _compositePositions.Clear();
+            SyncComposites();
+        }
+
+        /// <summary>Avmarkerar alla Verlets. Markerade constraints förblir markerade.</summary>
+        public void DeselectAllVerlets()
+        {
+            CancelPending();
+            var constraints = _selectedConstraints.ToList();
+            SetSelection([], constraints, constraints.LastOrDefault());
+        }
+
+        /// <summary>Avmarkerar alla constraints. Markerade Verlets förblir markerade.</summary>
+        public void DeselectAllConstraints()
+        {
+            CancelPending();
+            var verlets = _selectedVerlets.ToList();
+            SetSelection(verlets, [], verlets.LastOrDefault());
+        }
+
         /// <summary>Markerar alla Verlets i scenen.</summary>
         public void SelectAllVerlets()
         {
             if (_scene == null) return;
             CancelPending();
-            var verlets = _scene.Verlets.ToList();
+            // De inre i en sammansatt Verlet markeras inte, bara den sammansatta.
+            var verlets = _scene.Verlets.Where(v => v.Parent == null).ToList();
             SetSelection(verlets, [], verlets.LastOrDefault());
             StatusMessage = $"{verlets.Count} Verlets markerade.";
         }
@@ -128,7 +226,8 @@ namespace VerletEditor
         {
             if (_scene == null) return;
             CancelPending();
-            var constraints = _scene.Constraints.ToList();
+            var inner = InnerIds();
+            var constraints = _scene.Constraints.Where(c => !IsInternal(c, inner)).ToList();
             SetSelection([], constraints, constraints.LastOrDefault());
             StatusMessage = $"{constraints.Count} constraints markerade.";
         }
@@ -196,8 +295,64 @@ namespace VerletEditor
 
         // ---- Koordinater ----
 
-        /// <summary>Pixlar per meter.</summary>
-        private float PixelsPerMeter => MathF.Min(ClientSize.Width, ClientSize.Height) / 2f / _halfExtent;
+        /// <summary>Pixlar per meter: så att scenen ryms vid zoom 1, gånger zoomen.</summary>
+        private float PixelsPerMeter => MathF.Max(1, MathF.Min(ClientSize.Width, ClientSize.Height)) / 2f / _halfExtent * _zoom;
+
+        /// <summary>Minsta och största zoom, som faktor mot den som visar hela scenen.</summary>
+        public const float MinZoom = 1f / 16f, MaxZoom = 16f;
+
+        /// <summary>Zoomen: 1 visar hela scenen, större förstorar och mindre förminskar. Vyns mitt ligger kvar.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float Zoom
+        {
+            get => _zoom;
+            set
+            {
+                float zoom = Math.Clamp(value, MinZoom, MaxZoom);
+                if (zoom == _zoom) return;
+                _zoom = zoom;
+                Invalidate();
+                ViewChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        private float _zoom = 1f;
+
+        /// <summary>
+        /// Vyns mitt i meter, med x åt höger och y nedåt på skärmen: (x, z) ovanifrån och (x, −y) från sidan.
+        /// Rullningslisterna flyttar den; inga Verlets flyttas.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Vector2 ViewCenter
+        {
+            get => _center;
+            set
+            {
+                if (value == _center) return;
+                _center = value;
+                Invalidate();
+                ViewChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        private Vector2 _center;
+
+        /// <summary>Hur stor del av scenen som syns, i meter, på bredden och höjden.</summary>
+        [Browsable(false)]
+        public SizeF VisibleSize => new(ClientSize.Width / PixelsPerMeter, ClientSize.Height / PixelsPerMeter);
+
+        /// <summary>Scenens utsträckning i meter åt varje håll från origo, minst 5 m. Rullningslisterna går så långt.</summary>
+        [Browsable(false)]
+        public float ContentExtent { get; private set; } = 5f;
+
+        /// <summary>Vyn har panorerats eller zoomats, eller scenens utsträckning har ändrats.</summary>
+        public event EventHandler? ViewChanged;
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         /// <summary>De två koordinater som syns i vyn: (x, z) ovanifrån och (x, y) från sidan.</summary>
         private Vector2 PlaneOf(Vector3 p) => _view == EditorView.Top ? new(p.X, p.Z) : new(p.X, p.Y);
@@ -206,22 +361,27 @@ namespace VerletEditor
         private Vector3 WithPlane(Vector3 p, Vector2 plane) =>
             _view == EditorView.Top ? new(plane.X, p.Y, plane.Y) : new(plane.X, plane.Y, p.Z);
 
+        /// <summary>z nedåt ovanifrån, y uppåt från sidan.</summary>
+        private float Sign => _view == EditorView.Top ? 1f : -1f;
+
         private PointF ToScreen(Vector2 plane)
         {
             float s = PixelsPerMeter;
-            float sign = _view == EditorView.Top ? 1f : -1f; // z nedåt ovanifrån, y uppåt från sidan
-            return new PointF(ClientSize.Width / 2f + plane.X * s, ClientSize.Height / 2f + sign * plane.Y * s);
+            return new PointF(ClientSize.Width / 2f + (plane.X - _center.X) * s,
+                              ClientSize.Height / 2f + (Sign * plane.Y - _center.Y) * s);
         }
 
         private PointF ToScreen(SceneVerlet verlet) => ToScreen(PlaneOf(verlet.Position));
 
         private float ScreenRadius(SceneVerlet verlet) => MathF.Max(2f, verlet.Radius * PixelsPerMeter);
 
-        private Vector2 ToPlane(Point screen)
+        private Vector2 ToPlane(Point screen) => ToPlane((PointF)screen);
+
+        private Vector2 ToPlane(PointF screen)
         {
             float s = PixelsPerMeter;
-            float sign = _view == EditorView.Top ? 1f : -1f;
-            return new Vector2((screen.X - ClientSize.Width / 2f) / s, sign * (screen.Y - ClientSize.Height / 2f) / s);
+            return new Vector2((screen.X - ClientSize.Width / 2f) / s + _center.X,
+                               Sign * ((screen.Y - ClientSize.Height / 2f) / s + _center.Y));
         }
 
         /// <summary>Den dolda koordinaten sorterar Verlets så att de närmaste ritas sist.</summary>
@@ -230,24 +390,36 @@ namespace VerletEditor
         /// <summary>Den dolda koordinaten: y ovanifrån, z från sidan.</summary>
         private float HiddenOf(Vector3 p) => _view == EditorView.Top ? p.Y : p.Z;
 
-        /// <summary>Ställer in skalan så att hela scenen syns, minst 5 m åt varje håll.</summary>
-        public void FitToScene()
+        /// <summary>
+        /// Ställer in skalan så att hela scenen syns vid zoom 1, minst 5 m åt varje håll, och lägger vyns mitt
+        /// i origo. Med <paramref name="resetZoom"/> blir zoomen 1 igen, som när en scen öppnas.
+        /// </summary>
+        public void FitToScene(bool resetZoom = true)
         {
-            _halfExtent = 5f;
             GrowToFit();
+            _halfExtent = ContentExtent;
+            _center = Vector2.Zero;
+            if (resetZoom) _zoom = 1f;
             Invalidate();
+            ViewChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Zoomar ut om någon Verlet hamnat utanför det som syns, men zoomar aldrig in.</summary>
+        /// <summary>
+        /// Räknar om hur långt scenen sträcker sig, så att rullningslisterna når allt, även det som flyttats
+        /// utanför det som syns. Skalan ändras inte; det gör bara zoomen.
+        /// </summary>
         private void GrowToFit()
         {
-            if (_scene == null) return;
-            foreach (var v in _scene.Verlets)
-            {
-                var p = PlaneOf(v.Position);
-                float needed = (MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y)) + v.Radius) * 1.15f;
-                if (needed > _halfExtent) _halfExtent = needed;
-            }
+            float extent = 5f;
+            if (_scene != null)
+                foreach (var v in _scene.Verlets)
+                {
+                    var p = PlaneOf(v.Position);
+                    extent = MathF.Max(extent, (MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y)) + v.Radius) * 1.15f);
+                }
+            if (extent == ContentExtent) return;
+            ContentExtent = extent;
+            ViewChanged?.Invoke(this, EventArgs.Empty);
         }
 
         // ---- Ritning ----
@@ -262,58 +434,71 @@ namespace VerletEditor
             DrawGrid(g);
             if (_scene == null) return;
 
+            var composites = CompositeIds();
+            var inner = InnerIds();
             var containers = _scene.ContainerIds();
+            containers.ExceptWith(composites); // en sammansatt Verlet ritas som en ring, inte som en behållare
             float width = LineWidth;
 
-            // Behållare först, de största längst bak, genomskinliga så att det som är inuti syns.
-            foreach (var v in _scene.Verlets.Where(v => containers.Contains(v.Id)).OrderByDescending(v => v.Radius))
+            // Först det som inte ingår i en sammansatt Verlet, sedan de inre, så att det en sammansatt
+            // Verlet innehåller syns ovanpå det som ligger bakom den. Sist ringarna runt de sammansatta.
+            DrawVerlets(g, _scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
+            DrawVerlets(g, _scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
+            foreach (var v in _scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
             {
                 var c = ToScreen(v);
                 float r = ScreenRadius(v);
-                using var fill = new SolidBrush(Color.FromArgb(45, Lighten(v.Color, 0.35f)));
-                using var pen = new Pen(Lighten(v.Color, 0.6f), width);
+                using var fill = new SolidBrush(Color.FromArgb(22, v.Color));
+                using var pen = new Pen(v.Color, width * 1.5f);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Fixed) DrawPin(g, c, Lighten(v.Color, 0.6f));
+                if (v.Heavy) DrawPin(g, c, v.Color);
             }
 
-            // Övriga Verlets fyllda, sorterade efter den dolda koordinaten.
-            foreach (var v in _scene.Verlets.Where(v => !containers.Contains(v.Id)).OrderBy(v => NearDepth(v.Position)))
+            // Scenens egen Verlet: den minsta ringen runt Verlets på översta nivån, uträknad på nytt varje
+            // gång, så att den följer när de flyttas, läggs till, tas bort eller ändrar radie. Den sparas
+            // i filen och blir den sammansatta Verleten när scenen importeras, men kan inte markeras här.
+            var top = _scene.Verlets.Where(v => v.Parent == null).ToList();
+            if (top.Count > 0)
             {
-                var c = ToScreen(v);
-                float r = ScreenRadius(v);
-                using var fill = new SolidBrush(v.Color);
-                using var pen = new Pen(Darken(v.Color), 1.5f);
-                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                var (rootCenter, rootRadius) = SceneRoot.Enclosing(top);
+                var c = ToScreen(PlaneOf(rootCenter));
+                float r = MathF.Max(2f, rootRadius * PixelsPerMeter);
+                using var pen = new Pen(Color.FromArgb(150, CompositeColor), width);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Fixed) DrawPin(g, c, IsLight(v.Color) ? Color.Black : Color.White);
             }
 
-            // Constraints ritas ovanpå, som linjer mellan mittpunkterna i typens färg. Inuti ritas
-            // som en ring runt den inre Verleten, och linjen till behållarens mitt bara när
-            // constrainten eller någon av dess Verlets är markerad; annars blir det en stjärna av
-            // linjer mot mitten när många Verlets ligger i samma behållare.
+            // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg.
+            // Inuti går från den inre Verletens mitt till den yttres mitt, utan ring. De constraints som
+            // hör till en markerad Verlet framhävs, oavsett typ: för en sammansatt Verlet även de som
+            // gäller dess inre Verlets.
             var byId = _scene.Verlets.ToDictionary(v => v.Id);
-            foreach (var constraint in _scene.Constraints)
+            var related = RelatedIds();
+            // De framhävda ritas sist, så att de ligger ovanpå de andra.
+            foreach (var constraint in _scene.Constraints.OrderBy(c => related.Contains(c.A) || related.Contains(c.B)))
             {
                 bool selected = IsSelectedConstraint(constraint);
-                if (!selected && !IsVisible(constraint)) continue;
+                bool highlighted = related.Contains(constraint.A) || related.Contains(constraint.B);
+                if (!selected && !highlighted && !IsVisible(constraint)) continue;
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
+                // Att de inre ligger inuti sin egen sammansatta Verlet syns redan på dess ring, utom när
+                // den sammansatta är markerad och alla dess constraints framhävs.
+                if (constraint.Type == SceneConstraintType.Inside && va.Parent == vb.Id && !highlighted) continue;
                 var a = ToScreen(va);
                 var b = ToScreen(vb);
-                bool inside = constraint.Type == SceneConstraintType.Inside;
-                bool line = !inside || selected || IsSelectedVerlet(constraint.A) || IsSelectedVerlet(constraint.B);
-                float ring = inside ? ScreenRadius(va) + 2f * width : 0f;
+                if (highlighted)
+                {
+                    using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
+                    g.DrawLine(glow, a, b);
+                }
                 if (selected)
                 {
-                    // Den constraint som panelen visar får en bredare guldkant än övriga markerade.
+                    // Den constraint som egenskapsfönstret visar får en bredare guldkant än övriga markerade.
                     using var halo = new Pen(Color.Gold, width * (ReferenceEquals(constraint, _selected) ? 3f : 2.5f));
                     g.DrawLine(halo, a, b);
-                    if (ring > 0f) g.DrawEllipse(halo, a.X - ring, a.Y - ring, 2 * ring, 2 * ring);
                 }
-                using var pen = new Pen(ConstraintStyle.ColorOf(constraint.Type), width) { DashStyle = DashOf(constraint.Type) };
-                if (line) g.DrawLine(pen, a, b);
-                if (ring > 0f) g.DrawEllipse(pen, a.X - ring, a.Y - ring, 2 * ring, 2 * ring);
+                using var pen = new Pen(ColorOf(constraint.Type), highlighted ? width * 1.6f : width);
+                g.DrawLine(pen, a, b);
             }
 
             // Varje markerad Verlet får en streckad guldring; den som panelen visar får en tjockare.
@@ -330,11 +515,49 @@ namespace VerletEditor
             {
                 var c = ToScreen(_pendingFirst);
                 float r = ScreenRadius(_pendingFirst) + 2f * width;
-                using var pen = new Pen(ConstraintStyle.ColorOf(type), width * 1.5f);
+                using var pen = new Pen(ColorOf(type), width * 1.5f);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
+        }
 
-            DrawLegend(g);
+        /// <summary>
+        /// Id för de markerade Verlets och, för en markerad sammansatt Verlet, alla dess inre. Constraints
+        /// som gäller någon av dem hör till det markerade och framhävs.
+        /// </summary>
+        private HashSet<int> RelatedIds()
+        {
+            var ids = new HashSet<int>(_selectedVerletIds);
+            foreach (var inner in DescendantsOf(_selectedVerlets)) ids.Add(inner.Id);
+            return ids;
+        }
+
+        /// <summary>
+        /// Ritar Verlets: behållare först, de största längst bak, genomskinliga så att det som är inuti
+        /// syns, och sedan övriga fyllda, sorterade efter den dolda koordinaten.
+        /// </summary>
+        private void DrawVerlets(Graphics g, IEnumerable<SceneVerlet> verlets, HashSet<int> containers, float width)
+        {
+            var list = verlets.ToList();
+            foreach (var v in list.Where(v => containers.Contains(v.Id)).OrderByDescending(v => v.Radius))
+            {
+                var c = ToScreen(v);
+                float r = ScreenRadius(v);
+                using var fill = new SolidBrush(Color.FromArgb(45, Lighten(v.Color, 0.35f)));
+                using var pen = new Pen(Lighten(v.Color, 0.6f), width);
+                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+                if (v.Heavy) DrawPin(g, c, Lighten(v.Color, 0.6f));
+            }
+            foreach (var v in list.Where(v => !containers.Contains(v.Id)).OrderBy(v => NearDepth(v.Position)))
+            {
+                var c = ToScreen(v);
+                float r = ScreenRadius(v);
+                using var fill = new SolidBrush(v.Color);
+                using var pen = new Pen(Darken(v.Color), 1.5f);
+                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+                if (v.Heavy) DrawPin(g, c, IsLight(v.Color) ? Color.Black : Color.White);
+            }
         }
 
         /// <summary>
@@ -347,7 +570,7 @@ namespace VerletEditor
             IsSelectedVerlet(constraint.A) || IsSelectedVerlet(constraint.B) ||
             (_pendingFirst != null && constraint.Type == _pendingConstraint && constraint.Involves(_pendingFirst.Id));
 
-        /// <summary>Ett kors i mitten visar att Verleten är fast.</summary>
+        /// <summary>Ett kors i mitten visar att Verleten är tung (Heavy) och aldrig rör sig.</summary>
         private void DrawPin(Graphics g, PointF c, Color color)
         {
             float s = 2.5f * LineWidth;
@@ -356,54 +579,65 @@ namespace VerletEditor
             g.DrawLine(pen, c.X - s, c.Y + s, c.X + s, c.Y - s);
         }
 
-        /// <summary>Streckning per typ, så att typerna går att skilja åt även utan att se färgerna.</summary>
-        private static DashStyle DashOf(SceneConstraintType type) => type switch
+        /// <summary>Den mörkblå färgen för inuti i editorn. Simuleringen ritar inte inuti som streck.</summary>
+        public static readonly Color InsideColor = Color.FromArgb(35, 80, 210);
+
+        /// <summary>Den gröna färgen för utanför i editorn. Simuleringen ritar inte utanför som streck.</summary>
+        public static readonly Color OutsideColor = Color.FromArgb(80, 220, 120);
+
+        /// <summary>
+        /// Typens färg i editorn, där alla constraints ritas heldragna: fast avstånd röd som i
+        /// ConstraintStyle, inuti mörkblå och utanför grön.
+        /// </summary>
+        private static Color ColorOf(SceneConstraintType type) => type switch
         {
-            SceneConstraintType.Distance => DashStyle.Solid,
-            SceneConstraintType.Inside => DashStyle.Dash,
-            _ => DashStyle.Dot
+            SceneConstraintType.Inside => InsideColor,
+            SceneConstraintType.Outside => OutsideColor,
+            _ => ConstraintStyle.ColorOf(type)
         };
 
         /// <summary>Linjebredd: 2 pixlar vid 100 % skalning, och mer vid högre DPI.</summary>
         private float LineWidth => 2f * DeviceDpi / 96f;
 
+        /// <summary>
+        /// Rutnätets steg i meter, i serien … 0,1, 0,2, 0,5, 1, 2, 5, 10 …: det minsta steg som blir minst
+        /// 24 pixlar på skärmen, så att det alltid finns ett lämpligt rutnät, hur mycket man än zoomar.
+        /// </summary>
+        [Browsable(false)]
+        public float GridStep
+        {
+            get
+            {
+                float minMeters = 24f * DeviceDpi / 96f / PixelsPerMeter;
+                float decade = MathF.Pow(10f, MathF.Floor(MathF.Log10(minMeters)));
+                foreach (float f in new[] { 1f, 2f, 5f })
+                    if (decade * f >= minMeters) return decade * f;
+                return decade * 10f;
+            }
+        }
+
         private void DrawGrid(Graphics g)
         {
-            int range = (int)MathF.Ceiling(_halfExtent * MathF.Max(ClientSize.Width, ClientSize.Height) / MathF.Min(ClientSize.Width, ClientSize.Height));
-            int step = range > 60 ? 10 : 1; // tätare än så blir rutnätet bara grått
+            float step = GridStep;
+            var corner1 = ToPlane(new PointF(0, 0));
+            var corner2 = ToPlane(new PointF(ClientSize.Width, ClientSize.Height));
+            float minX = MathF.Min(corner1.X, corner2.X), maxX = MathF.Max(corner1.X, corner2.X);
+            float minY = MathF.Min(corner1.Y, corner2.Y), maxY = MathF.Max(corner1.Y, corner2.Y);
             using var gridPen = new Pen(Color.FromArgb(38, 38, 52), 1f);
+            using var majorPen = new Pen(Color.FromArgb(54, 54, 72), 1f);
             using var axisPen = new Pen(Color.FromArgb(75, 75, 100), 1.5f);
 
-            for (int i = -range / step * step; i <= range; i += step)
-            {
-                var pen = i == 0 ? axisPen : gridPen;
-                g.DrawLine(pen, ToScreen(new Vector2(i, -range)), ToScreen(new Vector2(i, range)));
-                g.DrawLine(pen, ToScreen(new Vector2(-range, i)), ToScreen(new Vector2(range, i)));
-            }
-
-            string axes = _view == EditorView.Top
-                ? $"Ovanifrån   x →   z ↓   (rutor om {step} m)"
-                : $"Från sidan   x →   y ↑   (rutor om {step} m, gravitation nedåt)";
-            using var brush = new SolidBrush(Color.FromArgb(150, 150, 175));
-            g.DrawString(axes, Font, brush, 8f, 8f);
+            // Var femte linje är lite ljusare, och axlarna genom origo ljusast.
+            Pen PenFor(long i) => i == 0 ? axisPen : i % 5 == 0 ? majorPen : gridPen;
+            for (long i = (long)MathF.Floor(minX / step); i * step <= maxX; i++)
+                g.DrawLine(PenFor(i), ToScreen(new Vector2(i * step, minY)), ToScreen(new Vector2(i * step, maxY)));
+            for (long i = (long)MathF.Floor(minY / step); i * step <= maxY; i++)
+                g.DrawLine(PenFor(i), ToScreen(new Vector2(minX, i * step)), ToScreen(new Vector2(maxX, i * step)));
         }
 
-        /// <summary>Förklaring av constrainttypernas färger, i vänstra hörnet under axeltexten.</summary>
-        private void DrawLegend(Graphics g)
-        {
-            float lineHeight = Font.GetHeight(g) * 1.3f;
-            float y = 8f + lineHeight * 1.5f;
-            using var textBrush = new SolidBrush(Color.FromArgb(150, 150, 175));
-            foreach (var type in Enum.GetValues<SceneConstraintType>())
-            {
-                float mid = y + lineHeight / 2f;
-                using var pen = new Pen(ConstraintStyle.ColorOf(type), LineWidth) { DashStyle = DashOf(type) };
-                g.DrawLine(pen, 10f, mid, 10f + lineHeight * 2f, mid);
-                string hidden = VisibleConstraintTypes.Contains(type) ? "" : " (dold)";
-                g.DrawString(NameOf(type) + hidden, Font, textBrush, 16f + lineHeight * 2f, y);
-                y += lineHeight;
-            }
-        }
+        /// <summary>Ett avstånd som text, t.ex. "2 m", "50 cm" eller "5 mm".</summary>
+        public static string FormatMeters(float meters) =>
+            meters >= 1f ? $"{meters:0.###} m" : meters >= 0.01f ? $"{meters * 100f:0.###} cm" : $"{meters * 1000f:0.###} mm";
 
         private static Color Darken(Color c) => Color.FromArgb(c.A, c.R / 2, c.G / 2, c.B / 2);
 
@@ -421,7 +655,7 @@ namespace VerletEditor
         private SceneVerlet? VerletAt(Point screen)
         {
             if (_scene == null) return null;
-            var containers = _scene.ContainerIds();
+            var containers = PickableContainers();
             return SolidAt(screen, containers)
                 ?? _scene.Verlets
                     .Where(v => containers.Contains(v.Id) && Distance(ToScreen(v), screen) <= ScreenRadius(v))
@@ -429,53 +663,123 @@ namespace VerletEditor
                     .FirstOrDefault();
         }
 
-        private SceneVerlet? SolidAt(Point screen, HashSet<int> containers)
+        /// <summary>
+        /// Behållare som kan klickas på: inte de inre i en sammansatt Verlet, och inte de sammansatta,
+        /// som i stället klickas på som fyllda Verlets var som helst innanför ringen.
+        /// </summary>
+        private HashSet<int> PickableContainers()
         {
-            foreach (var v in _scene!.Verlets.Where(v => !containers.Contains(v.Id)).OrderByDescending(v => NearDepth(v.Position)))
-                if (Distance(ToScreen(v), screen) <= ScreenRadius(v))
-                    return v;
-            return null;
+            var containers = _scene!.ContainerIds();
+            containers.ExceptWith(CompositeIds());
+            containers.ExceptWith(InnerIds());
+            return containers;
         }
 
         /// <summary>
-        /// Det som ett klick markerar. Först ringen runt den inre Verleten för en synlig constraint inuti,
-        /// sedan synliga constraint-streck, även där de går över Verlets, så att en constraint mellan två
-        /// Verlets som nuddar varandra går att markera. Nära ändarna, alltså nära Verletens mitt, går
-        /// Verleten före, så att den fortfarande går att markera och dra. Sedan fyllda Verlets, sist
-        /// behållarnas kant eller mitt, så att ett klick på en tom plats inuti en behållare inte markerar den.
+        /// Den fyllda Verlet som pekaren är på, den närmaste först. Ligger en träffad Verlet helt inuti en
+        /// annan träffad i vyn, till exempel en sammansatt Verlet i en stor Verlet, går den inre före, så
+        /// att den går att klicka på. De inre i en sammansatta Verlet kan inte träffas.
+        /// </summary>
+        private SceneVerlet? SolidAt(Point screen, HashSet<int> containers)
+        {
+            var inner = InnerIds();
+            var hits = _scene!.Verlets
+                .Where(v => !containers.Contains(v.Id) && !inner.Contains(v.Id) && Distance(ToScreen(v), screen) <= ScreenRadius(v))
+                .OrderByDescending(v => NearDepth(v.Position))
+                .ToList();
+            bool Encloses(SceneVerlet outer, SceneVerlet v) => !ReferenceEquals(outer, v) && outer.Radius > v.Radius &&
+                Vector2.Distance(PlaneOf(outer.Position), PlaneOf(v.Position)) + v.Radius <= outer.Radius;
+            return hits.FirstOrDefault(h => !hits.Any(other => Encloses(h, other))) ?? hits.FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Det som ett klick markerar. Först synliga constraint-streck, även där de går över Verlets, så att
+        /// en constraint mellan två Verlets som nuddar varandra går att markera. Nära ändarna, alltså nära
+        /// Verletens mitt, går Verleten före, så att den fortfarande går att markera och dra. Sedan den
+        /// minsta Verlet som innehåller punkten, så att ett klick på en behållares yta utanför de inre
+        /// markerar behållaren; ett nytt klick på samma punkt går vidare till nästa större, se CycleClick.
         /// </summary>
         private object? HitTest(Point screen)
         {
             if (_scene == null) return null;
-            var containers = _scene.ContainerIds();
+            var inner = InnerIds();
             var byId = _scene.Verlets.ToDictionary(v => v.Id);
             float tolerance = MathF.Max(HandlePixels * 0.75f, LineWidth * 2f);
-            var visible = _scene.Constraints.Where(c => IsSelectedConstraint(c) || IsVisible(c)).Reverse().ToList();
+            // Constraints inuti en sammansatt Verlet kan inte markeras, bara den sammansatta själv.
+            var visible = _scene.Constraints
+                .Where(c => !IsInternal(c, inner) && (IsSelectedConstraint(c) || IsVisible(c)))
+                .Reverse().ToList();
 
-            foreach (var c in visible.Where(c => c.Type == SceneConstraintType.Inside))
-                if (byId.TryGetValue(c.A, out var inner) &&
-                    MathF.Abs(Distance(ToScreen(inner), screen) - (ScreenRadius(inner) + 2f * LineWidth)) <= tolerance)
-                    return c;
+            var composites = CompositeIds();
+            // Innanför ringen på en sammansatt Verlet är det den som träffas, så att den alltid går att dra,
+            // även där dess egna constraints ritas.
+            bool InsideComposite(SceneVerlet v) => composites.Contains(v.Id) && Distance(ToScreen(v), screen) <= ScreenRadius(v);
 
-            // Linjen för inuti ritas bara när constrainten eller någon av dess Verlets är markerad.
-            foreach (var c in visible.Where(c => c.Type != SceneConstraintType.Inside || IsSelectedConstraint(c)
-                                                 || IsSelectedVerlet(c.A) || IsSelectedVerlet(c.B)))
+            // Alla constraints, även inuti, träffas på strecket mellan mittpunkterna.
+            foreach (var c in visible)
             {
                 if (!byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) continue;
                 PointF a = ToScreen(va), b = ToScreen(vb);
                 if (DistanceToSegment(screen, a, b) > tolerance) continue;
                 if (Distance(a, screen) <= EndZone(va, tolerance) || Distance(b, screen) <= EndZone(vb, tolerance)) continue;
+                if (InsideComposite(va) || InsideComposite(vb)) continue;
                 return c;
             }
 
-            if (SolidAt(screen, containers) is { } solid) return solid;
+            // Sedan den minsta Verlet som innehåller punkten, även en behållare eller en sammansatt Verlet.
+            return VerletsContaining(screen).FirstOrDefault();
+        }
 
-            foreach (var v in _scene.Verlets.Where(v => containers.Contains(v.Id)).OrderBy(v => v.Radius))
+        /// <summary>
+        /// Alla Verlets som innehåller punkten i vyn, den minsta först, och vid samma storlek den närmaste.
+        /// De inre i en sammansatt Verlet räknas inte; där är det den sammansatta som innehåller punkten.
+        /// </summary>
+        private List<SceneVerlet> VerletsContaining(Point screen)
+        {
+            if (_scene == null) return [];
+            var inner = InnerIds();
+            return _scene.Verlets
+                .Where(v => !inner.Contains(v.Id) && Distance(ToScreen(v), screen) <= ScreenRadius(v))
+                .OrderBy(v => v.Radius)
+                .ThenByDescending(v => NearDepth(v.Position))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Förra klicket på en Verlet: var det var, vilka Verlets som innehöll punkten, vilken av dem som
+        /// valdes och om det var ett Ctrl-klick. Ett nytt likadant klick på samma punkt går vidare till
+        /// nästa större Verlet.
+        /// </summary>
+        private (Point at, List<SceneVerlet> candidates, int index, bool ctrl)? _clickCycle;
+
+        /// <summary>Den större Verlet som ett klick växlar till när musknappen släpps, om musen inte flyttats.</summary>
+        private SceneVerlet? _pendingCycle;
+        private Point _mouseDownAt;
+
+        /// <summary>Hur nära förra klicket, i pixlar, ett klick ska vara för att räknas som samma punkt.</summary>
+        private float SamePointPixels => 4f * DeviceDpi / 96f;
+
+        /// <summary>
+        /// Vilken Verlet ett klick på en Verlet ska gälla: den minsta som innehåller punkten, eller, om
+        /// förra klicket var likadant och på samma punkt, nästa större, och efter den största den minsta igen.
+        /// Ger också den Verlet som förra klicket gällde, om det här klicket går vidare från den.
+        /// </summary>
+        private SceneVerlet CycleClick(Point at, SceneVerlet hit, bool ctrl, out SceneVerlet? previous)
+        {
+            previous = null;
+            var candidates = VerletsContaining(at);
+            int index = candidates.IndexOf(hit);
+            if (index < 0) { _clickCycle = null; return hit; }
+
+            if (_clickCycle is { } last && last.ctrl == ctrl &&
+                Distance(new PointF(last.at.X, last.at.Y), at) <= SamePointPixels &&
+                last.candidates.SequenceEqual(candidates))
             {
-                float d = Distance(ToScreen(v), screen);
-                if (d <= HandlePixels || MathF.Abs(d - ScreenRadius(v)) <= HandlePixels) return v;
+                previous = candidates[last.index];
+                index = (last.index + 1) % candidates.Count;
             }
-            return null;
+            _clickCycle = (at, candidates, index, ctrl);
+            return candidates[index];
         }
 
         /// <summary>Området runt en Verlets mitt där ett klick på ett constraint-streck tar Verleten i stället.</summary>
@@ -522,11 +826,37 @@ namespace VerletEditor
                 return;
             }
 
+            // Inuti med minst två markerade Verlets: den som helt omsluter de andra är den yttre, oavsett
+            // i vilken ordning de markerades. Finns ingen sådan skapas ingenting.
+            if (type == SceneConstraintType.Inside && _selectedVerlets.Count >= 2)
+            {
+                var outer = _selectedVerlets.FirstOrDefault(o => _selectedVerlets.All(v => ReferenceEquals(v, o) || EnclosesFully(o, v)));
+                if (outer == null)
+                {
+                    ReportError(_selectedVerlets.Count == 2
+                        ? WhyNotEnclosing(_selectedVerlets[0], _selectedVerlets[1])
+                        : $"Ingen av de {_selectedVerlets.Count} markerade Verlets omsluter alla de andra helt, så ingen constraint inuti skapades.");
+                    return;
+                }
+                AddAgainst(outer, type);
+                return;
+            }
+
+            // Utanför med minst två markerade Verlets: mot den som markerades först, direkt.
+            if (type == SceneConstraintType.Outside && _selectedVerlets.Count >= 2)
+            {
+                AddAgainst(_selectedVerlets[0], type);
+                return;
+            }
+
             _pendingConstraint = type;
             _pendingAdded = 0;
-            StatusMessage = type == SceneConstraintType.Distance
-                ? "Add constraint fast avstånd: klicka på första Verleten. Esc avbryter."
-                : $"Add constraint {NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter.";
+            StatusMessage = type switch
+            {
+                SceneConstraintType.Distance => "Add constraint fast avstånd: klicka på första Verleten. Esc avbryter.",
+                SceneConstraintType.Inside => "Add constraint inuti: klicka på en Verlet, och sedan på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc avbryter.",
+                _ => $"Add constraint {NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter."
+            };
             Focus();
             Invalidate();
         }
@@ -540,6 +870,15 @@ namespace VerletEditor
         {
             if (_scene == null) return;
             var verlets = _selectedVerlets.ToList();
+            // Inga constraints alls om något par skulle gå mellan en inre Verlet och en Verlet utanför den.
+            for (int i = 0; i < verlets.Count; i++)
+                for (int j = i + 1; j < verlets.Count; j++)
+                    if (CrossingProblem(verlets[i], verlets[j]) is { } crossing)
+                    {
+                        ReportError(crossing + " Ingen constraint fast avstånd skapades.");
+                        return;
+                    }
+
             int added = 0, skipped = 0;
             for (int i = 0; i < verlets.Count; i++)
                 for (int j = i + 1; j < verlets.Count; j++)
@@ -612,51 +951,46 @@ namespace VerletEditor
         /// den yttre, t.ex. skålen, och varje Verlet som klickas sedan får en egen constraint mot
         /// den, tills användaren avslutar med Esc eller Enter.
         /// </summary>
-        private void PickForConstraint(SceneVerlet verlet, SceneConstraintType type)
+        /// <summary>
+        /// Varför det inte får finnas en constraint mellan <paramref name="a"/> och <paramref name="b"/> för att
+        /// den skulle gå mellan en inre Verlet i en sammansatt Verlet och en Verlet utanför den, eller null.
+        /// Tillåtet är mellan Verlets på samma nivå, alltså i samma sammansatta Verlet eller båda utanför alla,
+        /// och mellan en inre Verlet och dess egen sammansatta Verlet.
+        /// </summary>
+        private string? CrossingProblem(SceneVerlet a, SceneVerlet b)
         {
-            if (_scene == null) return;
-            if (_pendingFirst == null)
-            {
-                _pendingFirst = verlet;
-                StatusMessage = type == SceneConstraintType.Distance
-                    ? $"Verlet {verlet.Id} vald: klicka på den andra Verleten. Esc avbryter."
-                    : $"Verlet {verlet.Id} är den yttre: klicka på varje Verlet som ska vara {NameOf(type)} den. Esc eller Enter avslutar.";
-                Invalidate();
-                return;
-            }
+            if (a.Parent == b.Parent || a.Parent == b.Id || b.Parent == a.Id) return null;
+            // Den inre är den som ligger djupare; om båda är inre i olika sammansatta räcker den första.
+            var inner = a.Parent != null && a.Parent != b.Id ? a : b;
+            var other = ReferenceEquals(inner, a) ? b : a;
+            var top = inner;
+            for (int steps = 0; top.Parent is int parent && _scene!.Find(parent) is { } p && steps < _scene.Verlets.Count; steps++) top = p;
+            return $"Verlet {inner.Id} ingår i den sammansatta Verleten {inner.Parent} och kan inte få en constraint mot Verlet {other.Id} utanför den. " +
+                   $"Lägg constrainten mot den sammansatta Verleten {top.Id} i stället.";
+        }
 
-            var outer = _pendingFirst;
-            if (ReferenceEquals(outer, verlet))
-            {
-                StatusMessage = $"Verlet {verlet.Id} är redan vald som {(type == SceneConstraintType.Distance ? "första" : "den yttre")}. Klicka på en annan Verlet, eller Esc.";
-                return;
-            }
-
-            var between = _scene.Constraints.Where(c => c.Connects(outer.Id, verlet.Id)).ToList();
-            string? problem =
-                between.Any(c => c.Type == type)
+        /// <summary>Varför <paramref name="verlet"/> inte kan få en constraint av typen mot <paramref name="outer"/>, eller null.</summary>
+        private string? ProblemWith(SceneVerlet outer, SceneVerlet verlet, SceneConstraintType type)
+        {
+            if (CrossingProblem(outer, verlet) is { } crossing) return crossing;
+            var between = _scene!.Constraints.Where(c => c.Connects(outer.Id, verlet.Id)).ToList();
+            return between.Any(c => c.Type == type)
                     ? $"Verlet {verlet.Id} har redan en constraint {NameOf(type)} mot Verlet {outer.Id}."
                 : type == SceneConstraintType.Outside && between.Any(c => c.Type == SceneConstraintType.Inside)
                     ? $"Verlet {verlet.Id} och {outer.Id} har en constraint inuti och kan inte samtidigt vara utanför varandra."
                 : type == SceneConstraintType.Inside && verlet.Radius >= outer.Radius
                     ? $"Verlet {verlet.Id} (radie {verlet.Radius:F2} m) får inte plats inuti Verlet {outer.Id} (radie {outer.Radius:F2} m)."
                 : null;
-            if (problem != null)
-            {
-                StatusMessage = type == SceneConstraintType.Distance
-                    ? $"{problem} Välj en annan Verlet, eller Esc."
-                    : $"{problem} Klicka på nästa Verlet, eller Esc/Enter för att avsluta.";
-                return;
-            }
+        }
 
-            string replaced = "";
-            if (type == SceneConstraintType.Inside)
-            {
-                // Inuti och utanför kan inte gälla samtidigt: inuti ersätter utanför.
-                int removed = _scene.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Outside && c.Connects(outer.Id, verlet.Id));
-                if (removed > 0) replaced = " Constrainten utanför mellan dem togs bort.";
-            }
-
+        /// <summary>
+        /// Lägger till en constraint mellan <paramref name="outer"/> och <paramref name="verlet"/>. För inuti
+        /// är <paramref name="verlet"/> A, inuti den yttre B, och en constraint utanför mellan dem tas bort.
+        /// </summary>
+        private SceneConstraint AddConstraint(SceneVerlet outer, SceneVerlet verlet, SceneConstraintType type, out bool replacedOutside)
+        {
+            replacedOutside = type == SceneConstraintType.Inside &&
+                _scene!.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Outside && c.Connects(outer.Id, verlet.Id)) > 0;
             var constraint = type switch
             {
                 // Fast avstånd: avståndet de har nu.
@@ -668,7 +1002,122 @@ namespace VerletEditor
                 // Inuti: A ska vara inuti B, så den klickade är A och den yttre B.
                 _ => new SceneConstraint { Type = type, A = verlet.Id, B = outer.Id }
             };
-            _scene.Constraints.Add(constraint);
+            _scene!.Constraints.Add(constraint);
+            return constraint;
+        }
+
+        /// <summary>Visas som ett felmeddelande, t.ex. när ingen av två Verlets omsluter den andra.</summary>
+        public event EventHandler<string>? ErrorReported;
+
+        private void ReportError(string message)
+        {
+            StatusMessage = message;
+            ErrorReported?.Invoke(this, message);
+        }
+
+        /// <summary>Om <paramref name="outer"/> helt omsluter <paramref name="inner"/> i 3D, med en liten marginal för avrundning.</summary>
+        private static bool EnclosesFully(SceneVerlet outer, SceneVerlet inner) =>
+            !ReferenceEquals(outer, inner) &&
+            Vector3.Distance(outer.Position, inner.Position) + inner.Radius <= outer.Radius + 1e-4f;
+
+        /// <summary>Varför ingen av två Verlets kan vara inuti den andra.</summary>
+        private static string WhyNotEnclosing(SceneVerlet a, SceneVerlet b)
+        {
+            float d = Vector3.Distance(a.Position, b.Position);
+            string how = d >= a.Radius + b.Radius ? "ligger utanför varandra" : "skär varandra";
+            return $"Verlet {a.Id} och {b.Id} {how}: ingen av dem omsluter den andra helt, så ingen constraint inuti skapades.";
+        }
+
+        /// <summary>
+        /// Constraint > Add > Inside eller Outside med minst två markerade Verlets: varje annan markerad
+        /// Verlet får en constraint mot <paramref name="outer"/>, direkt. För inuti är den yttre den som
+        /// omsluter de andra, och för utanför den som markerades först. De som inte går hoppas över, och
+        /// statusraden säger hur många det blev.
+        /// </summary>
+        private void AddAgainst(SceneVerlet outer, SceneConstraintType type)
+        {
+            // Inga constraints alls om någon skulle gå mellan en inre Verlet och en Verlet utanför den.
+            foreach (var verlet in _selectedVerlets.Where(v => !ReferenceEquals(v, outer)))
+                if (CrossingProblem(outer, verlet) is { } crossing)
+                {
+                    ReportError(crossing + $" Ingen constraint {NameOf(type)} skapades.");
+                    return;
+                }
+
+            int added = 0;
+            var skipped = new List<string>();
+            foreach (var verlet in _selectedVerlets.Where(v => !ReferenceEquals(v, outer)))
+            {
+                if (ProblemWith(outer, verlet, type) is { } problem)
+                {
+                    skipped.Add(problem);
+                    continue;
+                }
+                AddConstraint(outer, verlet, type, out _);
+                added++;
+            }
+
+            string which = type == SceneConstraintType.Inside ? "som omsluter de andra" : "som markerades först";
+            StatusMessage = $"{added} constraints {NameOf(type)} lades till mot Verlet {outer.Id}, {which}."
+                + (skipped.Count == 0 ? "" : skipped.Count == 1 ? $" Hoppade över: {skipped[0]}" : $" {skipped.Count} hoppades över.");
+            if (added > 0) SceneChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
+        }
+
+        private void PickForConstraint(SceneVerlet verlet, SceneConstraintType type)
+        {
+            if (_scene == null) return;
+            if (_pendingFirst == null)
+            {
+                _pendingFirst = verlet;
+                StatusMessage = type switch
+                {
+                    SceneConstraintType.Distance => $"Verlet {verlet.Id} vald: klicka på den andra Verleten. Esc avbryter.",
+                    SceneConstraintType.Inside => $"Verlet {verlet.Id} vald: klicka på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc eller Enter avslutar.",
+                    _ => $"Verlet {verlet.Id} är den yttre: klicka på varje Verlet som ska vara {NameOf(type)} den. Esc eller Enter avslutar."
+                };
+                Invalidate();
+                return;
+            }
+
+            var first = _pendingFirst;
+            if (ReferenceEquals(first, verlet))
+            {
+                StatusMessage = $"Verlet {verlet.Id} är redan vald. Klicka på en annan Verlet, eller Esc.";
+                return;
+            }
+
+            // Inuti: den av de två som helt omsluter den andra är den yttre, oavsett vilken som klickades först.
+            var outer = first;
+            if (type == SceneConstraintType.Inside)
+            {
+                if (EnclosesFully(first, verlet)) outer = first;
+                else if (EnclosesFully(verlet, first)) (outer, verlet) = (verlet, first);
+                else
+                {
+                    ReportError(WhyNotEnclosing(first, verlet) + " Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
+                    return;
+                }
+            }
+
+            if (CrossingProblem(outer, verlet) is { } crossing)
+            {
+                ReportError(crossing + (type == SceneConstraintType.Distance
+                    ? " Välj en annan Verlet, eller Esc."
+                    : " Klicka på nästa Verlet, eller Esc/Enter för att avsluta."));
+                return;
+            }
+
+            if (ProblemWith(outer, verlet, type) is { } problem)
+            {
+                StatusMessage = type == SceneConstraintType.Distance
+                    ? $"{problem} Välj en annan Verlet, eller Esc."
+                    : $"{problem} Klicka på nästa Verlet, eller Esc/Enter för att avsluta.";
+                return;
+            }
+
+            var constraint = AddConstraint(outer, verlet, type, out bool replacedOutside);
+            string replaced = replacedOutside ? " Constrainten utanför mellan dem togs bort." : "";
             SceneChanged?.Invoke(this, EventArgs.Empty);
 
             if (type == SceneConstraintType.Distance)
@@ -699,7 +1148,8 @@ namespace VerletEditor
             int removedConstraints = constraints ? _scene.Constraints.RemoveAll(IsSelectedConstraint) : 0;
             if (removeVerlets.Count == 0 && removedConstraints == 0) return;
 
-            var ids = removeVerlets.Select(v => v.Id).ToHashSet();
+            // En sammansatt Verlet tas bort tillsammans med allt den innehåller.
+            var ids = WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
             removedConstraints += _scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B));
             _scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
 
@@ -735,7 +1185,9 @@ namespace VerletEditor
 
             float shift = _selectedVerlets.Max(v => v.Radius);
             var copyOf = new Dictionary<int, SceneVerlet>();
-            foreach (var original in _selectedVerlets)
+            // En sammansatt Verlet kopieras med allt den innehåller, och kopiorna av de inre pekar på kopian.
+            var originals = WithDescendants(_selectedVerlets);
+            foreach (var original in originals)
             {
                 var copy = original.CopyProperties();
                 copy.Id = _scene.NextId();
@@ -743,6 +1195,8 @@ namespace VerletEditor
                 _scene.Verlets.Add(copy);
                 copyOf[original.Id] = copy;
             }
+            foreach (var original in originals.Where(v => v.Parent != null))
+                copyOf[original.Id].Parent = copyOf.TryGetValue(original.Parent!.Value, out var parentCopy) ? parentCopy.Id : original.Parent;
 
             int copiedConstraints = 0;
             foreach (var c in _scene.Constraints.ToList())
@@ -758,14 +1212,19 @@ namespace VerletEditor
                 });
                 copiedConstraints++;
             }
-            foreach (var (originalId, copy) in copyOf)
-                if (_scene.Constraints.Any(c => c.Type == SceneConstraintType.Outside && c.Involves(originalId) && !c.Involves(copy.Id)))
+            // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring.
+            foreach (var original in _selectedVerlets)
+            {
+                var copy = copyOf[original.Id];
+                if (_scene.Constraints.Any(c => c.Type == SceneConstraintType.Outside && c.Involves(original.Id) && !c.Involves(copy.Id)))
                 {
-                    _scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Outside, A = originalId, B = copy.Id });
+                    _scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Outside, A = original.Id, B = copy.Id });
                     copiedConstraints++;
                 }
+            }
 
-            var copies = copyOf.Values.ToList();
+            var copies = _selectedVerlets.Select(v => copyOf[v.Id]).ToList();
+            ResetCompositePositions();
             SetSelection(copies, [], copies[^1]);
             StatusMessage = copies.Count == 1
                 ? $"Verlet {copies[0].Id} är en kopia, med {copiedConstraints} constraints."
@@ -775,18 +1234,45 @@ namespace VerletEditor
             Invalidate();
         }
 
+
+        /// <summary>Färgen på ringen runt en importerad sammansatt Verlet.</summary>
+        public static readonly Color CompositeColor = Color.FromArgb(190, 200, 225);
+
         /// <summary>
-        /// Verlet > Import: lägger till alla Verlets och constraints från <paramref name="imported"/> i den
-        /// öppna scenen, utan att ta bort något som redan finns. De importerade Verlets får nya id efter
-        /// scenens största, så att de inte krockar, och constraints följer med till de nya id:na.
-        /// Positionerna behålls. De importerade Verlets blir markerade efteråt.
+        /// Verlet > Import: lägger till allt i <paramref name="imported"/> i den öppna scenen som en enda
+        /// sammansatt Verlet, utan att ta bort något som redan finns. Den sammansatta är en ring som omsluter
+        /// de importerade Verlets, med deras sammanlagda massa, och varje importerad Verlet på översta nivån
+        /// får en constraint för inuti mot ringen. De importerade Verlets och constraints får nya id efter
+        /// scenens största, så att de inte krockar, och positionerna behålls. Den sammansatta blir markerad.
         /// </summary>
         public void ImportScene(Scene imported, string sourceName)
         {
             if (_scene == null) return;
             CancelPending();
+            if (imported.Verlets.Count == 0)
+            {
+                StatusMessage = $"{sourceName} innehåller inga Verlets, så inget importerades.";
+                return;
+            }
+
+            // Den sammansatta Verleten är den importerade scenens egen Verlet: den minsta ringen som helt
+            // omsluter scenens Verlets på översta nivån. En fil från en äldre version, utan den, får en
+            // likadan ring uträknad här.
+            var root = SceneRoot.Detach(imported);
+            var top = imported.Verlets.Where(v => v.Parent == null).ToList();
+            var (center, radius) = SceneRoot.Enclosing(top);
 
             int nextId = _scene.NextId();
+            var composite = new SceneVerlet
+            {
+                Id = nextId++,
+                Position = center,
+                Radius = radius,
+                Mass = root?.Mass ?? top.Sum(v => v.Mass),
+                Color = root?.Color ?? CompositeColor,
+                Heavy = root?.Heavy ?? false
+            };
+
             var idMap = new Dictionary<int, int>();
             var copies = new List<SceneVerlet>();
             foreach (var v in imported.Verlets)
@@ -797,15 +1283,23 @@ namespace VerletEditor
                 idMap[v.Id] = copy.Id;
                 copies.Add(copy);
             }
+            // De på översta nivån ingår i ringen; sammansatta Verlets i filen behåller sina inre.
+            foreach (var (v, copy) in imported.Verlets.Zip(copies))
+                copy.Parent = v.Parent is int parent ? idMap[parent] : composite.Id;
+
             var constraints = imported.Constraints
                 .Select(c => new SceneConstraint { Type = c.Type, A = idMap[c.A], B = idMap[c.B], Distance = c.Distance })
                 .ToList();
+            // Varje Verlet på översta nivån hålls inuti ringen, så att den sammansatta hänger ihop i simuleringen.
+            constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = idMap[v.Id], B = composite.Id }));
 
+            _scene.Verlets.Add(composite);
             _scene.Verlets.AddRange(copies);
             _scene.Constraints.AddRange(constraints);
+            ResetCompositePositions();
 
-            SetSelection(copies, [], copies.LastOrDefault());
-            StatusMessage = $"{copies.Count} Verlets och {constraints.Count} constraints importerades från {sourceName}.";
+            SetSelection([composite], [], composite);
+            StatusMessage = $"Verlet {composite.Id} är sammansatt av {copies.Count} Verlets och {constraints.Count} constraints från {sourceName}.";
             GrowToFit();
             SceneChanged?.Invoke(this, EventArgs.Empty);
             Invalidate();
@@ -821,7 +1315,7 @@ namespace VerletEditor
         /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda,
         /// eller tills <see cref="MaxIterations"/> varv är nådda. Varje varv löser alla constraints en
         /// gång, med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse
-        /// mellan varven. Fasta Verlets flyttas inte, eftersom deras inversa massa är 0. Till sist skrivs
+        /// mellan varven. Tunga Verlets flyttas inte, eftersom deras inversa massa är 0. Till sist skrivs
         /// de nya positionerna tillbaka till scenen och vyn ritas om.
         /// </summary>
         public void IterateConstraints()
@@ -863,6 +1357,7 @@ namespace VerletEditor
                 StatusMessage = $"Iterate: inte alla constraints uppfyllda efter {MaxIterations} varv; största fel {worst * 1000f:F1} mm{which}. {moved} Verlets flyttades.";
             }
 
+            ResetCompositePositions(); // de inre har flyttats av sina constraints, inte med ringen
             GrowToFit();
             if (moved > 0) SceneChanged?.Invoke(this, EventArgs.Empty);
             SelectionChanged?.Invoke(this, EventArgs.Empty); // så att positionerna i panelen och egenskapsfönstret följer med
@@ -896,6 +1391,7 @@ namespace VerletEditor
         /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
         public void OnEdited()
         {
+            SyncComposites(); // en sammansatt Verlet som fått ny position tar med sig sina inre
             GrowToFit();
             Invalidate();
         }
@@ -924,17 +1420,42 @@ namespace VerletEditor
             var hit = HitTest(e.Location);
             _drag = null;
             _dragMoved = false;
+            bool ctrl = (ModifierKeys & Keys.Control) != 0;
 
-            if ((ModifierKeys & Keys.Control) != 0)
+            // Ett klick på en punkt som ligger inuti flera Verlets gäller den minsta, och ett nytt klick
+            // på samma punkt nästa större. Ctrl-klick följer samma regler.
+            SceneVerlet? previous = null;
+            if (hit is SceneVerlet clickedVerlet) hit = CycleClick(e.Location, clickedVerlet, ctrl, out previous);
+            else _clickCycle = null;
+
+            if (ctrl)
             {
                 // Ctrl-klick lägger till en Verlet eller en constraint i markeringen, eller tar bort den om
-                // den redan är markerad. En tom plats ändrar inte markeringen.
+                // den redan är markerad, även en sammansatt Verlet. En tom plats ändrar inte markeringen.
+                // Går klicket vidare till nästa större Verlet ångras först förra Ctrl-klicket på punkten,
+                // så att det växlar mellan dem och resten av markeringen behålls.
+                if (previous != null && !ReferenceEquals(previous, hit)) ToggleSelected(previous);
                 if (hit is SceneVerlet or SceneConstraint) ToggleSelected(hit);
                 return;
             }
 
+            // Ett klick som växlar till en större Verlet markerar bara den, men först när musknappen släpps
+            // utan att musen flyttats: trycker man på samma punkt för att dra det markerade dras det i stället.
+            _mouseDownAt = e.Location;
+            _pendingCycle = null;
+            if (previous != null && !ReferenceEquals(previous, hit) && hit is SceneVerlet next)
+            {
+                if (_selectedVerlets.Contains(previous))
+                {
+                    _pendingCycle = next;
+                    var startPlane = ToPlane(e.Location);
+                    _drag = _selectedVerlets.Select(v => (v, PlaneOf(v.Position) - startPlane)).ToList();
+                    return;
+                }
+                Selected = next;
+            }
             // Ett klick på en Verlet som redan är markerad behåller hela markeringen, så att alla kan dras.
-            if (!(hit is SceneVerlet clicked && _selectedVerlets.Contains(clicked)))
+            else if (!(hit is SceneVerlet clicked && _selectedVerlets.Contains(clicked)))
                 Selected = hit;
             else if (!ReferenceEquals(_selected, clicked))
                 SetSelection(_selectedVerlets.ToList(), _selectedConstraints.ToList(), clicked);
@@ -964,6 +1485,7 @@ namespace VerletEditor
             var plane = ToPlane(e.Location);
             foreach (var (verlet, offset) in _drag)
                 verlet.Position = WithPlane(verlet.Position, plane + offset);
+            SyncComposites(); // de inre i en sammansatt Verlet följer med
             _dragMoved = true;
             Invalidate();
             SelectionChanged?.Invoke(this, EventArgs.Empty); // så att koordinaterna i panelen följer med
@@ -973,8 +1495,25 @@ namespace VerletEditor
         {
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
+
+            // Släpptes knappen på samma punkt var det ett klick, och då växlar det till nästa större Verlet.
+            bool click = Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels;
+            if (_pendingCycle is { } next)
+            {
+                _pendingCycle = null;
+                if (click)
+                {
+                    Selected = next;
+                    _drag = null;
+                    if (_dragMoved) SceneChanged?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+            }
+
             if (_drag != null && _dragMoved)
             {
+                if (!click) _clickCycle = null; // efter ett drag är det inte längre samma punkt
+
                 GrowToFit();
                 SceneChanged?.Invoke(this, EventArgs.Empty);
                 Invalidate();
@@ -993,7 +1532,14 @@ namespace VerletEditor
                 DeleteSelected();
                 e.Handled = true;
             }
-            else if (e.KeyCode == Keys.Escape || (e.KeyCode == Keys.Enter && _pendingConstraint != null))
+            else if (e.KeyCode == Keys.Escape)
+            {
+                // Avslutar ett pågående tillägg och avmarkerar alla Verlets och constraints. Inget raderas.
+                CancelPending();
+                SetSelection([], [], null);
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Enter && _pendingConstraint != null)
             {
                 CancelPending();
                 e.Handled = true;

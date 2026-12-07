@@ -7,7 +7,7 @@ namespace VerletCore
 {
     /// <summary>
     /// En Verlet i en scen: ett klot med position i meter (Y uppåt), radie, massa och färg,
-    /// som är fast eller rörlig. Det finns inga andra sorters saker i en scen.
+    /// som är tung (Heavy) eller rörlig. Det finns inga andra sorters saker i en scen.
     /// </summary>
     public class SceneVerlet
     {
@@ -22,13 +22,26 @@ namespace VerletCore
         public float Z { get; set; }
         public float Radius { get; set; } = 0.4f;
 
-        /// <summary>Massa i kg. Används inte för en fast Verlet, men måste ändå vara större än 0.</summary>
+        /// <summary>Massa i kg. Används inte för en tung Verlet, men måste ändå vara större än 0.</summary>
         public float Mass { get; set; } = 3f;
 
         public Color Color { get; set; } = Scene.DefaultVerletColor;
 
-        /// <summary>En fast Verlet rör sig aldrig: varken gravitation eller constraints flyttar den.</summary>
-        public bool Fixed { get; set; }
+        /// <summary>
+        /// En tung Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför
+        /// aldrig. Saknas fältet i en äldre scenfil är det false; en Verlet som där var markerad som fast
+        /// ("fixed": true) läses in som tung.
+        /// </summary>
+        public bool Heavy { get; set; }
+
+        /// <summary>
+        /// Id för den sammansatta Verlet som den här Verleten ingår i, eller null. En sammansatt Verlet
+        /// är en vanlig Verlet, en ring, som de Verlets som pekar på den ligger inuti. Simuleringen
+        /// bryr sig inte om fältet, utan använder bara Verlets och constraints; editorn behandlar den
+        /// sammansatta Verleten som en enda Verlet och låter inte dess inre markeras var för sig.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Parent { get; set; }
 
         [JsonIgnore]
         public Vector3 Position
@@ -38,7 +51,7 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Fixed = Fixed };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy };
     }
 
     /// <summary>De tre sorternas constraints mellan två Verlets.</summary>
@@ -135,9 +148,10 @@ namespace VerletCore
         public static Scene FromJson(string json)
         {
             Scene scene;
+            int version;
             try
             {
-                int version = JsonSerializer.Deserialize<VersionOnly>(json, JsonOptions)?.Version ?? 0;
+                version = JsonSerializer.Deserialize<VersionOnly>(json, JsonOptions)?.Version ?? 0;
                 if (version > CurrentVersion)
                     throw new InvalidDataException($"Scenen har version {version}, men det här programmet kan bara läsa upp till version {CurrentVersion}.");
 
@@ -152,9 +166,36 @@ namespace VerletCore
 
             scene.Verlets ??= new();
             scene.Constraints ??= new();
+            if (version >= 3) ReadOldFixed(json, scene);
             scene.Version = CurrentVersion;
             scene.Validate();
             return scene;
+        }
+
+        /// <summary>
+        /// Egenskapen fast finns inte längre; tung ersätter den. En Verlet som i en äldre scenfil är
+        /// markerad som fast ("fixed": true) blir därför tung. Verlets läses i samma ordning som i filen.
+        /// </summary>
+        private static void ReadOldFixed(string json, Scene scene)
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!TryGetProperty(document.RootElement, "verlets", out var verlets) || verlets.ValueKind != JsonValueKind.Array) return;
+            int i = 0;
+            foreach (var element in verlets.EnumerateArray())
+            {
+                if (i >= scene.Verlets.Count) break;
+                if (element.ValueKind == JsonValueKind.Object && TryGetProperty(element, "fixed", out var isFixed) && isFixed.ValueKind == JsonValueKind.True)
+                    scene.Verlets[i].Heavy = true;
+                i++;
+            }
+
+            static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
+            {
+                foreach (var property in element.EnumerateObject())
+                    if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)) { value = property.Value; return true; }
+                value = default;
+                return false;
+            }
         }
 
         /// <summary>Kastar InvalidDataException om scenen inte går att bygga.</summary>
@@ -166,6 +207,19 @@ namespace VerletCore
                 throw new InvalidDataException("Varje Verlet måste ha ett unikt id större än 0.");
 
             var ids = Verlets.Select(v => v.Id).ToHashSet();
+            var parentOf = Verlets.Where(v => v.Parent != null).ToDictionary(v => v.Id, v => v.Parent!.Value);
+            foreach (var (id, parent) in parentOf)
+            {
+                if (!ids.Contains(parent))
+                    throw new InvalidDataException($"Verlet {id} ingår i en sammansatt Verlet som inte finns (id {parent}).");
+                // Följ kedjan uppåt; kommer den tillbaka till samma Verlet är det en ring av föräldrar.
+                for (int p = parent, steps = 0; ; steps++)
+                {
+                    if (p == id || steps > parentOf.Count)
+                        throw new InvalidDataException($"Verlet {id} ingår i sig själv som sammansatt Verlet.");
+                    if (!parentOf.TryGetValue(p, out p)) break;
+                }
+            }
             foreach (var c in Constraints)
             {
                 if (!ids.Contains(c.A) || !ids.Contains(c.B))
@@ -182,7 +236,7 @@ namespace VerletCore
         public static Scene Load(string path) => FromJson(File.ReadAllText(path));
 
         /// <summary>
-        /// Standardscenen: en stor fast Verlet med radien <paramref name="containerRadius"/> meter som skål,
+        /// Standardscenen: en stor tung Verlet med radien <paramref name="containerRadius"/> meter som skål,
         /// och <paramref name="count"/> lika stora rörliga Verlets i ett kubiskt rutnät i dess nedre del.
         /// Varje liten Verlet har en constraint för att vara inuti den stora och en för att vara utanför
         /// varje annan liten Verlet. Radien börjar på 10 % av skålens och krymps tills alla får plats.
@@ -196,7 +250,7 @@ namespace VerletCore
                 Radius = containerRadius,
                 Mass = 1f,
                 Color = DefaultContainerColor,
-                Fixed = true
+                Heavy = true
             };
             scene.Verlets.Add(container);
 
@@ -262,7 +316,7 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Formatet i version 1 och 2: en skål och bollar. Skålen blev en fast Verlet som bollarna
+        /// Formatet i version 1 och 2: en skål och bollar. Skålen blev en tung Verlet som bollarna
         /// automatiskt hölls inuti, och bollarna hölls utanför varandra utom där de hade en egen constraint.
         /// Det görs nu om till Verlets och uttryckliga constraints, så att scenen beter sig som förut.
         /// </summary>
@@ -298,7 +352,7 @@ namespace VerletCore
                         Radius = Bowl.Radius ?? 4f,
                         Mass = 1f,
                         Color = Bowl.Color ?? DefaultContainerColor,
-                        Fixed = true
+                        Heavy = true
                     };
                     scene.Verlets.Insert(0, container);
                     AddContainment(scene, container, scene.Verlets.Skip(1).ToList());
@@ -364,7 +418,7 @@ namespace VerletCore
             var verlets = new List<Verlet>();
             foreach (var v in scene.Verlets)
             {
-                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsFixed = v.Fixed };
+                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsHeavy = v.Heavy };
                 verlets.Add(verlet);
                 byId[v.Id] = verlet;
             }

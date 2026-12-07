@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\VerletCore\VerletCore.csproj" />
+    <!-- Test > Scene kör scenen i VerletSimulations eget simuleringsfönster. -->
+    <ProjectReference Include="..\VerletSimulation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

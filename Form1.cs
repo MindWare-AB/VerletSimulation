@@ -27,7 +27,7 @@ namespace VerletSimulation
             openSceneButton.Click += (_, _) => OpenSceneWithDialog();
             defaultSceneButton.Click += (_, _) => LoadScene(Scene.CreateDefault(), null);
 
-            // Standardscenen är en stor fast Verlet med 100 små inuti. En scenfil kan ges på kommandoraden.
+            // Standardscenen är en stor tung Verlet med 100 små inuti. En scenfil kan ges på kommandoraden.
             if (scenePath == null || !TryLoadSceneFile(scenePath))
                 LoadScene(Scene.CreateDefault(), null);
 
@@ -50,7 +50,7 @@ namespace VerletSimulation
             simulation.Constraints.AddRange(built.Constraints);
             simulationView.Containers = built.Containers;
             _simulation = simulation;
-            _launchable = built.Verlets.Where(v => !v.IsFixed && !built.Containers.Contains(v)).ToList();
+            _launchable = built.Verlets.Where(v => !v.IsHeavy && !built.Containers.Contains(v)).ToList();
 
             // Kameran tittar snett ovanifrån på en sfär som rymmer alla Verlets.
             var (center, radius) = BoundingSphere(built.Verlets);

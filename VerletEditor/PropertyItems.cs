@@ -7,6 +7,44 @@ namespace VerletEditor
     /// direkt till SceneVerlet; ogiltiga värden avvisas med ett undantag, som PropertyGrid visar
     /// och sedan återställer värdet efter. Id kan inte ändras, eftersom constraints pekar på det.
     /// </summary>
+    /// <summary>
+    /// Det som egenskapsfönstret visar när inget är markerat: egenskaperna för nästa nya Verlet, som
+    /// Verlet > Add placerar. Positionen får den där man klickar, och Id får den när den läggs till.
+    /// </summary>
+    public class NewVerletProperties(SceneVerlet verlet)
+    {
+        [Category("Ny Verlet"), DisplayName("Radie (m)")]
+        [Description("Radien för nästa nya Verlet. Måste vara större än 0.")]
+        public float Radius
+        {
+            get => verlet.Radius;
+            set => verlet.Radius = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
+        }
+
+        [Category("Ny Verlet"), DisplayName("Massa (kg)")]
+        [Description("Massan för nästa nya Verlet. Måste vara större än 0.")]
+        public float Mass
+        {
+            get => verlet.Mass;
+            set => verlet.Mass = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Massan måste vara större än 0.");
+        }
+
+        [Category("Ny Verlet"), DisplayName("Färg")]
+        public Color Color
+        {
+            get => verlet.Color;
+            set => verlet.Color = value;
+        }
+
+        [Category("Ny Verlet"), DisplayName("Heavy")]
+        [Description("Om nästa nya Verlet ska vara tung: den påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig.")]
+        public bool Heavy
+        {
+            get => verlet.Heavy;
+            set => verlet.Heavy = value;
+        }
+    }
+
     public class VerletProperties
     {
         private readonly SceneVerlet _verlet;
@@ -26,7 +64,7 @@ namespace VerletEditor
         }
 
         [Category("Egenskaper"), DisplayName("Massa (kg)")]
-        [Description("Massa i kilogram. Måste vara större än 0. Används inte för en fast Verlet.")]
+        [Description("Massa i kilogram. Måste vara större än 0. Används inte för en tung Verlet.")]
         public float Mass
         {
             get => _verlet.Mass;
@@ -40,12 +78,12 @@ namespace VerletEditor
             set => _verlet.Color = value;
         }
 
-        [Category("Egenskaper"), DisplayName("Fast")]
-        [Description("En fast Verlet rör sig aldrig: varken gravitationen eller constraints flyttar den.")]
-        public bool Fixed
+        [Category("Egenskaper"), DisplayName("Heavy")]
+        [Description("En tung Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. Ett kryss i mitten visar att den är tung.")]
+        public bool Heavy
         {
-            get => _verlet.Fixed;
-            set => _verlet.Fixed = value;
+            get => _verlet.Heavy;
+            set => _verlet.Heavy = value;
         }
 
         [Category("Position"), DisplayName("x (m)")]
