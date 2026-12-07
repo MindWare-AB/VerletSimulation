@@ -60,34 +60,86 @@ namespace VerletEditor
         public object? Selected
         {
             get => _selected;
-            set => SetSelection(value is SceneVerlet v ? [v] : [], value);
+            set => SetSelection(value is SceneVerlet v ? [v] : [], value is SceneConstraint c ? [c] : [], value);
         }
         private object? _selected;
 
-        /// <summary>Alla markerade Verlets, i den ordning de markerades. Tom när en constraint eller inget är markerat.</summary>
+        /// <summary>Alla markerade Verlets, i den ordning de markerades.</summary>
         [Browsable(false)]
         public IReadOnlyList<SceneVerlet> SelectedVerlets => _selectedVerlets;
         private readonly List<SceneVerlet> _selectedVerlets = new();
 
-        private void SetSelection(List<SceneVerlet> verlets, object? primary)
+        /// <summary>Alla markerade constraints, i den ordning de markerades.</summary>
+        [Browsable(false)]
+        public IReadOnlyList<SceneConstraint> SelectedConstraints => _selectedConstraints;
+        private readonly List<SceneConstraint> _selectedConstraints = new();
+
+        private void SetSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary)
         {
-            if (ReferenceEquals(_selected, primary) && _selectedVerlets.SequenceEqual(verlets)) return;
+            if (ReferenceEquals(_selected, primary) && _selectedVerlets.SequenceEqual(verlets)
+                && _selectedConstraints.SequenceEqual(constraints)) return;
             _selectedVerlets.Clear();
             _selectedVerlets.AddRange(verlets);
+            _selectedConstraints.Clear();
+            _selectedConstraints.AddRange(constraints);
+            _selectedVerletIds.Clear();
+            _selectedVerletIds.UnionWith(verlets.Select(v => v.Id));
+            _selectedConstraintSet.Clear();
+            _selectedConstraintSet.UnionWith(constraints);
             _selected = primary;
             Invalidate();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Ctrl-klick: lägger till Verleten i markeringen, eller tar bort den om den redan är markerad.</summary>
-        private void ToggleSelected(SceneVerlet verlet)
+        /// <summary>
+        /// Ctrl-klick: lägger till en Verlet eller en constraint i markeringen, eller tar bort den om den
+        /// redan är markerad. Det senast tillagda blir det som panelen visar.
+        /// </summary>
+        private void ToggleSelected(object item)
         {
             var verlets = _selectedVerlets.ToList();
-            if (!verlets.Remove(verlet)) verlets.Add(verlet);
-            SetSelection(verlets, verlets.Count > 0 ? verlets[^1] : null);
+            var constraints = _selectedConstraints.ToList();
+            bool added = item switch
+            {
+                SceneVerlet v => verlets.Remove(v) ? false : Add(verlets, v),
+                SceneConstraint c => constraints.Remove(c) ? false : Add(constraints, c),
+                _ => false
+            };
+            object? primary = added ? item
+                : ReferenceEquals(_selected, item) ? (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault()
+                : _selected;
+            SetSelection(verlets, constraints, primary);
+
+            static bool Add<T>(List<T> list, T value) { list.Add(value); return true; }
         }
 
-        private bool IsSelectedVerlet(int id) => _selectedVerlets.Any(v => v.Id == id);
+        /// <summary>Markerar alla Verlets i scenen.</summary>
+        public void SelectAllVerlets()
+        {
+            if (_scene == null) return;
+            CancelPending();
+            var verlets = _scene.Verlets.ToList();
+            SetSelection(verlets, [], verlets.LastOrDefault());
+            StatusMessage = $"{verlets.Count} Verlets markerade.";
+        }
+
+        /// <summary>Markerar alla constraints i scenen. Markerade constraints ritas även om deras typ är dold.</summary>
+        public void SelectAllConstraints()
+        {
+            if (_scene == null) return;
+            CancelPending();
+            var constraints = _scene.Constraints.ToList();
+            SetSelection([], constraints, constraints.LastOrDefault());
+            StatusMessage = $"{constraints.Count} constraints markerade.";
+        }
+
+        // Samma markering som mängder, så att det går snabbt att fråga även när tusentals är markerade.
+        private readonly HashSet<int> _selectedVerletIds = new();
+        private readonly HashSet<SceneConstraint> _selectedConstraintSet = new(ReferenceEqualityComparer.Instance);
+
+        private bool IsSelectedVerlet(int id) => _selectedVerletIds.Contains(id);
+
+        private bool IsSelectedConstraint(SceneConstraint constraint) => _selectedConstraintSet.Contains(constraint);
 
         /// <summary>Skapar en ny Verlet med egenskaperna från panelen. Id och position sätts av SceneView.</summary>
         [Browsable(false)]
@@ -244,7 +296,7 @@ namespace VerletEditor
             var byId = _scene.Verlets.ToDictionary(v => v.Id);
             foreach (var constraint in _scene.Constraints)
             {
-                bool selected = ReferenceEquals(constraint, _selected);
+                bool selected = IsSelectedConstraint(constraint);
                 if (!selected && !IsVisible(constraint)) continue;
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
                 var a = ToScreen(va);
@@ -254,7 +306,8 @@ namespace VerletEditor
                 float ring = inside ? ScreenRadius(va) + 2f * width : 0f;
                 if (selected)
                 {
-                    using var halo = new Pen(Color.Gold, width * 2.5f);
+                    // Den constraint som panelen visar får en bredare guldkant än övriga markerade.
+                    using var halo = new Pen(Color.Gold, width * (ReferenceEquals(constraint, _selected) ? 3f : 2.5f));
                     g.DrawLine(halo, a, b);
                     if (ring > 0f) g.DrawEllipse(halo, a.X - ring, a.Y - ring, 2 * ring, 2 * ring);
                 }
@@ -397,7 +450,7 @@ namespace VerletEditor
             var containers = _scene.ContainerIds();
             var byId = _scene.Verlets.ToDictionary(v => v.Id);
             float tolerance = MathF.Max(HandlePixels * 0.75f, LineWidth * 2f);
-            var visible = _scene.Constraints.Where(c => ReferenceEquals(c, _selected) || IsVisible(c)).Reverse().ToList();
+            var visible = _scene.Constraints.Where(c => IsSelectedConstraint(c) || IsVisible(c)).Reverse().ToList();
 
             foreach (var c in visible.Where(c => c.Type == SceneConstraintType.Inside))
                 if (byId.TryGetValue(c.A, out var inner) &&
@@ -405,7 +458,7 @@ namespace VerletEditor
                     return c;
 
             // Linjen för inuti ritas bara när constrainten eller någon av dess Verlets är markerad.
-            foreach (var c in visible.Where(c => c.Type != SceneConstraintType.Inside || ReferenceEquals(c, _selected)
+            foreach (var c in visible.Where(c => c.Type != SceneConstraintType.Inside || IsSelectedConstraint(c)
                                                  || IsSelectedVerlet(c.A) || IsSelectedVerlet(c.B)))
             {
                 if (!byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) continue;
@@ -634,27 +687,34 @@ namespace VerletEditor
             Invalidate();
         }
 
-        /// <summary>Tar bort det markerade: en Verlet tillsammans med dess constraints, eller en constraint.</summary>
-        public void DeleteSelected()
+        /// <summary>
+        /// Tar bort det markerade: de markerade constraints, och de markerade Verlets tillsammans med
+        /// alla constraints de ingår i. Med <paramref name="verlets"/> eller <paramref name="constraints"/>
+        /// false tas bara den andra sorten bort, som Verlet > Remove och Constraint > Remove gör.
+        /// </summary>
+        public void DeleteSelected(bool verlets = true, bool constraints = true)
         {
-            if (_scene == null || _selected == null) return;
-            switch (_selected)
+            if (_scene == null) return;
+            var removeVerlets = verlets ? _selectedVerlets.ToList() : [];
+            int removedConstraints = constraints ? _scene.Constraints.RemoveAll(IsSelectedConstraint) : 0;
+            if (removeVerlets.Count == 0 && removedConstraints == 0) return;
+
+            var ids = removeVerlets.Select(v => v.Id).ToHashSet();
+            removedConstraints += _scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B));
+            _scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
+
+            StatusMessage = removeVerlets.Count switch
             {
-                case SceneVerlet:
-                    // Alla markerade Verlets tas bort, var och en tillsammans med sina constraints.
-                    var verlets = _selectedVerlets.ToList();
-                    int count = _scene.Constraints.Count(c => verlets.Any(v => c.Involves(v.Id)));
-                    foreach (var v in verlets) _scene.Remove(v);
-                    StatusMessage = verlets.Count == 1
-                        ? $"Verlet {verlets[0].Id} och {count} constraints togs bort."
-                        : $"{verlets.Count} Verlets och {count} constraints togs bort.";
-                    break;
-                case SceneConstraint constraint:
-                    _scene.Constraints.Remove(constraint);
-                    StatusMessage = $"Constraint {NameOf(constraint.Type)} mellan Verlet {constraint.A} och {constraint.B} togs bort.";
-                    break;
-            }
-            Selected = null;
+                0 => $"{removedConstraints} constraints togs bort.",
+                1 => $"Verlet {removeVerlets[0].Id} och {removedConstraints} constraints togs bort.",
+                _ => $"{removeVerlets.Count} Verlets och {removedConstraints} constraints togs bort."
+            };
+
+            // Det som inte togs bort är fortfarande markerat.
+            var keepVerlets = _selectedVerlets.Where(v => !ids.Contains(v.Id)).ToList();
+            var remaining = new HashSet<SceneConstraint>(_scene.Constraints, ReferenceEqualityComparer.Instance);
+            var keepConstraints = _selectedConstraints.Where(remaining.Contains).ToList();
+            SetSelection(keepVerlets, keepConstraints, (object?)keepConstraints.LastOrDefault() ?? keepVerlets.LastOrDefault());
             SceneChanged?.Invoke(this, EventArgs.Empty);
             Invalidate();
         }
@@ -706,13 +766,131 @@ namespace VerletEditor
                 }
 
             var copies = copyOf.Values.ToList();
-            SetSelection(copies, copies[^1]);
+            SetSelection(copies, [], copies[^1]);
             StatusMessage = copies.Count == 1
                 ? $"Verlet {copies[0].Id} är en kopia, med {copiedConstraints} constraints."
                 : $"{copies.Count} Verlets kopierades, med {copiedConstraints} constraints.";
             GrowToFit();
             SceneChanged?.Invoke(this, EventArgs.Empty);
             Invalidate();
+        }
+
+        /// <summary>
+        /// Verlet > Import: lägger till alla Verlets och constraints från <paramref name="imported"/> i den
+        /// öppna scenen, utan att ta bort något som redan finns. De importerade Verlets får nya id efter
+        /// scenens största, så att de inte krockar, och constraints följer med till de nya id:na.
+        /// Positionerna behålls. De importerade Verlets blir markerade efteråt.
+        /// </summary>
+        public void ImportScene(Scene imported, string sourceName)
+        {
+            if (_scene == null) return;
+            CancelPending();
+
+            int nextId = _scene.NextId();
+            var idMap = new Dictionary<int, int>();
+            var copies = new List<SceneVerlet>();
+            foreach (var v in imported.Verlets)
+            {
+                var copy = v.CopyProperties();
+                copy.Id = nextId++;
+                copy.Position = v.Position;
+                idMap[v.Id] = copy.Id;
+                copies.Add(copy);
+            }
+            var constraints = imported.Constraints
+                .Select(c => new SceneConstraint { Type = c.Type, A = idMap[c.A], B = idMap[c.B], Distance = c.Distance })
+                .ToList();
+
+            _scene.Verlets.AddRange(copies);
+            _scene.Constraints.AddRange(constraints);
+
+            SetSelection(copies, [], copies.LastOrDefault());
+            StatusMessage = $"{copies.Count} Verlets och {constraints.Count} constraints importerades från {sourceName}.";
+            GrowToFit();
+            SceneChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
+        }
+
+        /// <summary>Största antal varv för Iterate.</summary>
+        public const int MaxIterations = 1000;
+
+        /// <summary>Hur nära, i meter, en constraint måste vara uppfylld för att Iterate ska räkna den som uppfylld.</summary>
+        public const float IterateTolerance = 0.0001f;
+
+        /// <summary>
+        /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda,
+        /// eller tills <see cref="MaxIterations"/> varv är nådda. Varje varv löser alla constraints en
+        /// gång, med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse
+        /// mellan varven. Fasta Verlets flyttas inte, eftersom deras inversa massa är 0. Till sist skrivs
+        /// de nya positionerna tillbaka till scenen och vyn ritas om.
+        /// </summary>
+        public void IterateConstraints()
+        {
+            if (_scene == null || _scene.Constraints.Count == 0) return;
+            CancelPending();
+
+            var built = SceneBuilder.Build(_scene);
+            int rounds = 0;
+            float worst = WorstError(built.Constraints, out _);
+            while (worst > IterateTolerance && rounds < MaxIterations)
+            {
+                foreach (var c in built.Constraints) c.Solve();
+                rounds++;
+                worst = WorstError(built.Constraints, out _);
+            }
+            WorstError(built.Constraints, out var worstConstraint);
+
+            // SceneBuilder bygger Verlets i samma ordning som scenen.
+            int moved = 0;
+            for (int i = 0; i < _scene.Verlets.Count; i++)
+            {
+                var target = _scene.Verlets[i];
+                var position = built.Verlets[i].Position;
+                if (target.Position == position) continue;
+                target.Position = position;
+                moved++;
+            }
+
+            if (worst <= IterateTolerance)
+                StatusMessage = rounds == 0
+                    ? "Iterate: alla constraints var redan uppfyllda."
+                    : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.";
+            else
+            {
+                int index = worstConstraint != null ? built.Constraints.IndexOf(worstConstraint) : -1;
+                var c = index >= 0 ? _scene.Constraints[index] : null;
+                string which = c != null ? $" i constraint {NameOf(c.Type)} mellan Verlet {c.A} och {c.B}" : "";
+                StatusMessage = $"Iterate: inte alla constraints uppfyllda efter {MaxIterations} varv; största fel {worst * 1000f:F1} mm{which}. {moved} Verlets flyttades.";
+            }
+
+            GrowToFit();
+            if (moved > 0) SceneChanged?.Invoke(this, EventArgs.Empty);
+            SelectionChanged?.Invoke(this, EventArgs.Empty); // så att positionerna i panelen och egenskapsfönstret följer med
+            Invalidate();
+            Update(); // rita om direkt
+        }
+
+        /// <summary>Det största felet i meter bland alla constraints, och vilken constraint det är.</summary>
+        private static float WorstError(List<Constraint> constraints, out Constraint? worstConstraint)
+        {
+            float worst = 0f;
+            worstConstraint = null;
+            foreach (var c in constraints)
+            {
+                float d = Vector3.Distance(c.A.Position, c.B.Position);
+                float error = c switch
+                {
+                    DistanceConstraint dc => MathF.Abs(d - dc.Distance),
+                    InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
+                    _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)
+                };
+                if (error > worst)
+                {
+                    worst = error;
+                    worstConstraint = c;
+                }
+            }
+            return worst;
         }
 
         /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
@@ -749,13 +927,9 @@ namespace VerletEditor
 
             if ((ModifierKeys & Keys.Control) != 0)
             {
-                // Ctrl-klick lägger till en Verlet i markeringen, eller tar bort den om den redan är markerad.
-                // Constraints och tomma platser ändrar inte markeringen.
-                if (hit is SceneVerlet toggled)
-                {
-                    if (_selected is SceneConstraint) Selected = null;
-                    ToggleSelected(toggled);
-                }
+                // Ctrl-klick lägger till en Verlet eller en constraint i markeringen, eller tar bort den om
+                // den redan är markerad. En tom plats ändrar inte markeringen.
+                if (hit is SceneVerlet or SceneConstraint) ToggleSelected(hit);
                 return;
             }
 
@@ -763,7 +937,7 @@ namespace VerletEditor
             if (!(hit is SceneVerlet clicked && _selectedVerlets.Contains(clicked)))
                 Selected = hit;
             else if (!ReferenceEquals(_selected, clicked))
-                SetSelection(_selectedVerlets.ToList(), clicked);
+                SetSelection(_selectedVerlets.ToList(), _selectedConstraints.ToList(), clicked);
 
             // Constraints kan inte dras, de följer med sina Verlets.
             if (hit is SceneVerlet)
@@ -822,6 +996,14 @@ namespace VerletEditor
             else if (e.KeyCode == Keys.Escape || (e.KeyCode == Keys.Enter && _pendingConstraint != null))
             {
                 CancelPending();
+                e.Handled = true;
+            }
+            // Ctrl+A och Ctrl+Skift+A hanteras här och inte som kortkommandon i menyn, så att
+            // Ctrl+A fortsätter markera text i panelens fält och i egenskapsfönstret.
+            else if (e.KeyCode == Keys.A && e.Control)
+            {
+                if (e.Shift) SelectAllConstraints();
+                else SelectAllVerlets();
                 e.Handled = true;
             }
         }

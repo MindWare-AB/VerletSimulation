@@ -52,19 +52,22 @@ namespace VerletEditor
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
 
             newMenuItem.Click += (_, _) => { if (ConfirmDiscard()) SetScene(new Scene(), null); };
-            newDefaultMenuItem.Click += (_, _) => { if (ConfirmDiscard()) SetScene(Scene.CreateDefault(), null); };
             openMenuItem.Click += (_, _) => OpenWithDialog();
             saveMenuItem.Click += (_, _) => Save();
             saveAsMenuItem.Click += (_, _) => SaveAs();
             exitMenuItem.Click += (_, _) => Close();
 
             addVerletMenuItem.Click += (_, _) => sceneView.BeginAddVerlet();
-            removeVerletMenuItem.Click += (_, _) => { if (sceneView.Selected is SceneVerlet) sceneView.DeleteSelected(); };
+            removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false);
             duplicateVerletMenuItem.Click += (_, _) => sceneView.DuplicateSelected();
+            importVerletsMenuItem.Click += (_, _) => ImportWithDialog();
+            selectAllVerletsMenuItem.Click += (_, _) => sceneView.SelectAllVerlets();
+            selectAllConstraintsMenuItem.Click += (_, _) => sceneView.SelectAllConstraints();
+            iterateConstraintsMenuItem.Click += (_, _) => sceneView.IterateConstraints();
             addDistanceMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Distance);
             addInsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Inside);
             addOutsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Outside);
-            removeConstraintMenuItem.Click += (_, _) => { if (sceneView.Selected is SceneConstraint) sceneView.DeleteSelected(); };
+            removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true);
             verletMenu.DropDownOpening += (_, _) => UpdateMenus();
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
 
@@ -80,7 +83,7 @@ namespace VerletEditor
             _path = path;
             _dirty = false;
 
-            // Väldigt många constraints av en typ (som utanför i standardscenen) döljs från start.
+            // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingPanel = true;
             showDistanceCheck.Checked = Count(SceneConstraintType.Distance) <= MaxShownPerType;
             showInsideCheck.Checked = Count(SceneConstraintType.Inside) <= MaxShownPerType;
@@ -134,6 +137,25 @@ namespace VerletEditor
             using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryOpen(dialog.FileName);
+        }
+
+        /// <summary>Verlet > Import: väljer en scenfil och lägger till dess Verlets och constraints i den öppna scenen.</summary>
+        private void ImportWithDialog()
+        {
+            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Importera Verlets från scen" };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            Scene imported;
+            try
+            {
+                imported = Scene.Load(dialog.FileName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, $"Kunde inte importera {Path.GetFileName(dialog.FileName)}:\n\n{ex.Message}",
+                                "Importera", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            sceneView.ImportScene(imported, Path.GetFileName(dialog.FileName));
         }
 
         private bool Save() => _path == null ? SaveAs() : SaveTo(_path);
@@ -204,9 +226,12 @@ namespace VerletEditor
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
         private void UpdateMenus()
         {
-            removeVerletMenuItem.Enabled = sceneView.Selected is SceneVerlet;
+            removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
-            removeConstraintMenuItem.Enabled = sceneView.Selected is SceneConstraint;
+            selectAllVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
+            removeConstraintMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
+            selectAllConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
+            iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
         }
 
@@ -335,15 +360,14 @@ namespace VerletEditor
         private object[] _gridSelection = [];
 
         /// <summary>
-        /// Visar det markerade i egenskapsfönstret: alla markerade Verlets (ändringar gäller då alla),
-        /// eller den markerade constrainten, eller inget. Är det samma som förut uppdateras bara värdena,
-        /// t.ex. när en Verlet dras.
+        /// Visar det markerade i egenskapsfönstret, tillsammans: alla markerade Verlets och alla markerade
+        /// constraints, så att en ändring, t.ex. ett nytt avstånd, gäller alla. Är både Verlets och
+        /// constraints markerade har de inga egenskaper gemensamt, och fönstret blir tomt.
+        /// Är det samma som förut uppdateras bara värdena, t.ex. när en Verlet dras.
         /// </summary>
         private void UpdatePropertyGrid()
         {
-            object[] selection = sceneView.Selected is SceneConstraint constraint
-                ? [constraint]
-                : sceneView.SelectedVerlets.Cast<object>().ToArray();
+            object[] selection = [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints];
 
             if (selection.SequenceEqual(_gridSelection))
             {
@@ -352,11 +376,12 @@ namespace VerletEditor
             }
 
             _gridSelection = selection;
+            bool several = sceneView.SelectedConstraints.Count > 1;
             propertyGrid.SelectedObjects = selection
                 .Select(o => o switch
                 {
                     SceneVerlet v => (object)new VerletProperties(v),
-                    SceneConstraint c => new ConstraintProperties(c, TryChangeType),
+                    SceneConstraint c => new ConstraintProperties(c, TryChangeType, several),
                     _ => o
                 })
                 .ToArray();

@@ -48,7 +48,7 @@ Simuleringen kör en scens Verlets och constraints precis som de står i scenen;
 - en constraint för inuti från varje liten Verlet till skålen, 100 stycken,
 - en constraint för utanför mellan varje par av små Verlets, 4 950 stycken.
 
-Simuleringen startar med standardscenen om ingen scenfil anges.
+Simuleringen startar med standardscenen om ingen scenfil anges. Standardscenen finns bara i simuleringen; editorn startar med en tom scen.
 
 ## Scener som JSON
 
@@ -88,11 +88,12 @@ I editorn byggs scener i 2D av Verlets och constraints:
 - **Verlets** ritas fyllda i sin färg och sorteras efter den koordinat som inte syns. Behållare ritas genomskinliga, så att det som är inuti syns. En fast Verlet har ett kryss i mitten.
 - **Markera och dra:** en Verlet markeras genom att klicka på den, och en behållare genom att klicka på dess kant eller mitt, så att ett klick på en tom plats inuti den inte markerar den. En Verlet kan dras, och den koordinat som inte syns i vyn behålls. Constraints kan inte dras, utan följer med sina Verlets.
 - **Markera en constraint:** en constraint markeras genom att klicka på dess streck, även där strecket går över Verlets, så att en constraint mellan två Verlets som nuddar varandra också går att markera. Nära en Verlets mitt tar klicket Verleten i stället, så att den fortfarande går att markera och dra. En constraint för inuti markeras på ringen runt den inre Verleten.
-- **Markera flera med Ctrl-klick:** Ctrl-klick på en Verlet lägger till den i markeringen, och ett nytt Ctrl-klick på en markerad Verlet tar bort den ur markeringen. Ctrl-klick på en constraint eller en tom plats ändrar inte markeringen. Varje markerad Verlet har en streckad guldring, och den senast markerade, som panelen visar, har en tjockare. Ett vanligt klick på en Verlet som redan är markerad behåller hela markeringen, och drar man den flyttas alla markerade Verlets tillsammans. Ett vanligt klick någon annanstans ersätter markeringen.
-- **Ta bort:** Delete eller knappen i panelen tar bort det markerade. Är flera Verlets markerade tas alla bort, var och en tillsammans med alla constraints den ingår i.
+- **Markera flera med Ctrl-klick:** Ctrl-klick på en Verlet eller på en constraints streck lägger till den i markeringen, och ett nytt Ctrl-klick på något som redan är markerat tar bort det ur markeringen. Verlets och constraints kan vara markerade samtidigt. Ctrl-klick på en tom plats ändrar inte markeringen. Varje markerad Verlet har en streckad guldring och varje markerad constraint en guldfärgad kant; det senast markerade, som panelen visar, har en tjockare. Ett vanligt klick på en Verlet som redan är markerad behåller hela markeringen, och drar man den flyttas alla markerade Verlets tillsammans. Ett vanligt klick någon annanstans ersätter markeringen.
+- **Markera alla:** Verlet > Select All markerar alla Verlets, och Constraint > Select All markerar alla constraints. Markerade constraints ritas även om deras typ är dold under Visa constraints, så att Select All visar alla constraints i scenen. Kortkommandona Ctrl+A och Ctrl+Skift+A fungerar när vyn har fokus; i panelens fält och i egenskapsfönstret markerar Ctrl+A fortfarande text.
+- **Ta bort:** Delete eller knappen i panelen tar bort allt som är markerat: de markerade constraints, och de markerade Verlets, var och en tillsammans med alla constraints den ingår i.
 - **Statusraden** visar antalet Verlets, hur många av dem som är fasta och antalet constraints, och vad användaren ska göra härnäst medan något läggs till.
 
-Fönstret startar maximerat. En scenfil kan också ges som första argument på kommandoraden.
+Fönstret startar maximerat med en **tom scen**. Editorn har ingen inbyggd scen, utan alla Verlets skapar användaren själv, med Verlet > Add, Duplicate eller Import. En scenfil kan också ges som första argument på kommandoraden, och öppnas då i stället.
 
 ### Panelen
 
@@ -102,14 +103,16 @@ Panelen till höger om vyn visar och ändrar egenskaperna för det som är marke
 - **En markerad constraint:** typen, som kan ändras, vilka Verlets den gäller och, för fast avstånd, avståndet. Editorn vägrar ändra typen om resultatet inte går ihop, till exempel inuti för en Verlet som är större än den andra.
 - **Inget markerat:** radie, massa, färg och fast för nästa nya Verlet. När en Verlet ändras får nästa nya samma egenskaper.
 
-Överst i panelen väljs vyn, och under **Visa constraints** vilka typer av constraints som ritas. Det markerades constraints ritas alltid. En typ med fler än 200 constraints döljs från start, eftersom linjerna annars bara blir ett nystan; i standardscenen gäller det de 4 950 constraints för utanför.
+Överst i panelen väljs vyn, och under **Visa constraints** vilka typer av constraints som ritas. Det markerades constraints ritas alltid. En typ med fler än 200 constraints döljs från start, eftersom linjerna annars bara blir ett nystan, till exempel de 4 950 constraints för utanför i en öppnad scen med 100 Verlets i en skål.
 
 ### Egenskapsfönstret
 
 Längst till höger, till höger om panelen, finns ett egenskapsfönster, en PropertyGrid, som visar och ändrar egenskaperna för det som är markerat, grupperade i kategorier och med en kort förklaring under:
 
 - **En markerad Verlet:** id, som inte kan ändras eftersom constraints pekar på det, radie, massa, färg, om den är fast, och positionen x, y och z. En radie eller massa som inte är större än 0 avvisas, och fönstret visar varför och återställer värdet.
-- **Flera markerade Verlets** (med Ctrl-klick): fönstret visar dem alla på en gång, och en ändring gäller alla markerade, till exempel samma färg eller massa på en gång. Värden som skiljer sig mellan dem visas tomma.
+- **Flera markerade Verlets** (med Ctrl-klick eller Select All): fönstret visar dem alla på en gång, och en ändring gäller alla markerade, till exempel samma färg eller massa på en gång. Värden som skiljer sig mellan dem visas tomma.
+- **Flera markerade constraints:** fönstret visar dem tillsammans på samma sätt, så att till exempel ett ändrat avstånd gäller alla markerade constraints för fast avstånd. Är även constraints av andra typer markerade hoppas de över, i stället för att ändringen avvisas för alla; en ensam markerad constraint för inuti eller utanför avvisar fortfarande ett avstånd.
+- **Både Verlets och constraints markerade:** de har inga egenskaper gemensamt, så fönstret är tomt.
 - **En markerad constraint:** typen, A och B, som inte kan ändras, och avståndet, som bara kan ändras för fast avstånd. Typen kan ändras med samma kontroller som i panelen, så att till exempel inuti för en Verlet som inte får plats avvisas.
 - **Inget markerat:** fönstret är tomt. Egenskaperna för nästa nya Verlet finns bara i panelen.
 
@@ -119,21 +122,25 @@ En ändring i egenskapsfönstret ritar om vyn, visar samma värden i panelen och
 
 Menyraden är på engelska och har tre menyer:
 
-- **File:** New Empty Scene (Ctrl+N), New Default Scene (en behållare med 100 Verlets), Open… (Ctrl+O), Save (Ctrl+S), Save As… (Ctrl+Shift+S) och Exit. Editorn frågar om osparade ändringar ska sparas.
+- **File:** New Empty Scene (Ctrl+N), Open… (Ctrl+O), Save (Ctrl+S), Save As… (Ctrl+Shift+S) och Exit. Editorn frågar om osparade ändringar ska sparas.
 - **Verlet:**
   - **Add** (Ctrl+B): nästa klick i vyn placerar en ny Verlet där man klickar, med egenskaperna från panelen, och markerar den. Den koordinat som inte syns i vyn tas från Verleten man klickar på eller inuti, till exempel skålen, så att den nya hamnar i den; annars från den markerade Verleten, annars 0. Esc avbryter.
-  - **Remove** tar bort de markerade Verlets, var och en tillsammans med alla constraints den ingår i. Den går bara att välja när en Verlet är markerad.
+  - **Remove** tar bort de markerade Verlets, var och en tillsammans med alla constraints den ingår i. Markerade constraints som inte gäller dem är kvar. Den går bara att välja när en Verlet är markerad.
   - **Duplicate** (Ctrl+D) gör en kopia av varje markerad Verlet, med nytt id och samma radie, massa, färg och fasthet. Kopiorna flyttas åt sidan i vyns plan med den största radien bland dem, så att de syns bredvid originalen, och den koordinat som inte syns behålls. Kopiorna får också originalens constraints:
     - en constraint mellan två markerade Verlets kopieras mellan kopiorna,
     - en constraint mot en Verlet som inte är markerad kopieras mot samma Verlet, så att en kopia av en boll i skålen också hålls i skålen,
     - en kopia av en Verlet som har constraints för utanför får dessutom en constraint för utanför mot sitt original, så att de inte går igenom varandra.
 
     Kopiorna blir markerade, så att de kan dras på plats direkt, och statusraden säger hur många Verlets och constraints som kopierades. Duplicate går bara att välja när minst en Verlet är markerad.
+  - **Select All** (Ctrl+A i vyn) markerar alla Verlets i scenen.
+  - **Import…** (Ctrl+Shift+I) öppnar en sparad scenfil och lägger till alla dess Verlets och constraints i den öppna scenen, utan att ta bort något som redan finns. Så kan till exempel en skål med bollar som sparats för sig läggas in i en annan scen. De importerade Verlets får nya id efter scenens största, så att de inte krockar, och deras constraints följer med till de nya id:na. Positioner, radie, massa, färg och fasthet behålls, och äldre filversioner görs om som när de öppnas. De importerade Verlets blir markerade efteråt, så att de kan dras på plats direkt, och statusraden säger hur många Verlets och constraints som importerades och från vilken fil. Vyn zoomar ut om de hamnar utanför. Går filen inte att läsa visas ett meddelande och scenen lämnas orörd.
 - **Constraint:**
   - **Add** har en undermeny där typen väljs: Fixed Distance, Inside eller Outside. Sedan klickar användaren på Verlets i vyn; ett klick inuti en behållare väljer behållaren. Den första Verleten får en ring i typens färg medan constraints läggs till. Add går bara att välja när scenen har minst två Verlets.
     - **Fixed Distance** använder markeringen om minst två Verlets är markerade: då läggs en constraint för fast avstånd till direkt mellan varje par av markerade Verlets, så att tre markerade Verlets ger tre constraints och tre röda streck. Ett par som redan har en constraint för fast avstånd hoppas över, och statusraden säger hur många som lades till och hoppades över. Markeringen behålls, så att de nya strecken syns även om fast avstånd är dolt under Visa constraints. Är färre än två Verlets markerade klickar man i stället på den första och sedan på den andra Verleten, och då är det klart; constrainten blir då markerad, och Esc avbryter. I båda fallen får constrainten det avstånd Verlets har när den skapas.
     - **Inside och Outside** gäller en yttre Verlet och hur många andra som helst. Den Verlet som klickas först är den yttre, till exempel skålen. Varje Verlet som klickas sedan får en egen constraint mot den: för Inside ska den klickade vara inuti den yttre, och för Outside får de inte överlappa. Man fortsätter klicka tills man avslutar med Esc eller Enter. De constraints som redan lagts till behålls, och statusraden säger hur många det blev. Medan man klickar ritas den yttre Verletens constraints av den typen även om typen är dold under Visa constraints, så att man ser vilka Verlets som redan är klickade.
-  - **Remove** tar bort den markerade constrainten. Den går bara att välja när en constraint är markerad.
+  - **Remove** tar bort de markerade constraints, men inga Verlets. Den går bara att välja när en constraint är markerad.
+  - **Select All** (Ctrl+Skift+A i vyn) markerar alla constraints i scenen.
+  - **Iterate** (Ctrl+I) flyttar Verlets upprepade gånger tills alla constraints är uppfyllda, eller tills 1 000 varv är nådda. Varje varv löser alla constraints en gång med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse mellan varven, så att det bara är constraints som flyttar något. En constraint räknas som uppfylld när den stämmer på 0,1 mm när. Fasta Verlets flyttas aldrig, eftersom deras inversa massa är 0. När det är klart skrivs de nya positionerna in i scenen, och vyn, panelen och egenskapsfönstret ritas om. Statusraden säger hur många varv det tog och hur många Verlets som flyttades, eller, om gränsen nåddes, vilken constraint som har störst fel och hur stort det är, till exempel ett fast avstånd mellan två fasta Verlets som inte stämmer. Iterate går bara att välja när scenen har constraints.
 
 Två Verlets kan ha flera constraints, men inte två av samma typ. Inuti och utanför kan inte gälla samtidigt: att lägga till inuti tar bort en constraint för utanför mellan samma Verlets, och editorn vägrar lägga till utanför där det redan finns inuti. För Inside måste den klickade Verleten vara mindre än den yttre. Ett klick som inte går, till exempel på en Verlet som redan har samma constraint mot den yttre, hoppas över med ett meddelande i statusraden, och man kan fortsätta klicka.
 
@@ -145,7 +152,7 @@ Constraints ritas ovanpå Verlets, med en färg och en streckning för varje typ
 - **Inuti:** grön, streckad ring runt den inre Verleten. Linjen till behållarens mitt ritas bara när constrainten eller någon av dess Verlets är markerad, eftersom många Verlets i samma behållare annars ger en stjärna av linjer mot mitten.
 - **Utanför:** orange, prickad linje mellan mittpunkterna.
 
-En förklaring av färgerna står i editorns övre vänstra hörn, med "(dold)" efter typer som inte visas. En markerad constraint får en guldfärgad kant. Linjernas bredd följer skärmens DPI, så att de syns lika bra vid hög skalning. Färgerna finns i ConstraintStyle i VerletCore, så att editorn och simuleringen använder samma.
+En förklaring av färgerna står i editorns övre vänstra hörn, med "(dold)" efter typer som inte visas. En markerad constraint får en guldfärgad kant, och är flera markerade har den som panelen visar en bredare. Linjernas bredd följer skärmens DPI, så att de syns lika bra vid hög skalning. Färgerna finns i ConstraintStyle i VerletCore, så att editorn och simuleringen använder samma.
 
 ## Integration
 

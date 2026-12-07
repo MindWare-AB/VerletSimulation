@@ -85,11 +85,17 @@ namespace VerletEditor
     {
         private readonly SceneConstraint _constraint;
         private readonly Func<SceneConstraint, SceneConstraintType, string?> _changeType;
+        private readonly bool _oneOfSeveral;
 
-        public ConstraintProperties(SceneConstraint constraint, Func<SceneConstraint, SceneConstraintType, string?> changeType)
+        /// <param name="oneOfSeveral">
+        /// Sant när flera constraints visas tillsammans. Ett nytt avstånd gäller då de som är fast
+        /// avstånd, och de andra hoppas över i stället för att avvisa ändringen för alla.
+        /// </param>
+        public ConstraintProperties(SceneConstraint constraint, Func<SceneConstraint, SceneConstraintType, string?> changeType, bool oneOfSeveral = false)
         {
             _constraint = constraint;
             _changeType = changeType;
+            _oneOfSeveral = oneOfSeveral;
         }
 
         [Category("Constraint"), DisplayName("Typ")]
@@ -118,9 +124,12 @@ namespace VerletEditor
             get => _constraint.Distance;
             set
             {
-                if (_constraint.Type != SceneConstraintType.Distance)
-                    throw new InvalidOperationException("Bara en constraint för fast avstånd har ett avstånd.");
                 if (!(value > 0f)) throw new ArgumentOutOfRangeException(nameof(value), "Avståndet måste vara större än 0.");
+                if (_constraint.Type != SceneConstraintType.Distance)
+                {
+                    if (_oneOfSeveral) return; // de andra markerade som är fast avstånd får avståndet
+                    throw new InvalidOperationException("Bara en constraint för fast avstånd har ett avstånd.");
+                }
                 _constraint.Distance = value;
             }
         }
