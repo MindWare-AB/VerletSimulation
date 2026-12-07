@@ -32,6 +32,8 @@
             statusPanel = new Panel();
             statusLabel = new BufferedLabel();
             launchStrengthLayout = new TableLayoutPanel();
+            openSceneButton = new Button();
+            defaultSceneButton = new Button();
             launchStrengthLabel = new Label();
             launchStrengthInput = new NumericUpDown();
             statusPanel.SuspendLayout();
@@ -50,7 +52,6 @@
             // 
             // statusPanel
             // 
-            // Fysiktiden ligger till vänster och klickstyrkan till höger, båda med den bredd de behöver.
             statusPanel.BackColor = Color.FromArgb(35, 35, 45);
             statusPanel.Controls.Add(statusLabel);
             statusPanel.Controls.Add(launchStrengthLayout);
@@ -68,7 +69,7 @@
             statusLabel.Location = new Point(0, 0);
             statusLabel.Name = "statusLabel";
             statusLabel.Padding = new Padding(8, 0, 0, 0);
-            statusLabel.Size = new Size(300, 56);
+            statusLabel.Size = new Size(208, 48);
             statusLabel.TabIndex = 0;
             statusLabel.Text = "Fysiksteg: –";
             statusLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -77,11 +78,15 @@
             // 
             launchStrengthLayout.AutoSize = true;
             launchStrengthLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            launchStrengthLayout.ColumnCount = 2;
+            launchStrengthLayout.ColumnCount = 4;
             launchStrengthLayout.ColumnStyles.Add(new ColumnStyle());
             launchStrengthLayout.ColumnStyles.Add(new ColumnStyle());
-            launchStrengthLayout.Controls.Add(launchStrengthLabel, 0, 0);
-            launchStrengthLayout.Controls.Add(launchStrengthInput, 1, 0);
+            launchStrengthLayout.ColumnStyles.Add(new ColumnStyle());
+            launchStrengthLayout.ColumnStyles.Add(new ColumnStyle());
+            launchStrengthLayout.Controls.Add(openSceneButton, 0, 0);
+            launchStrengthLayout.Controls.Add(defaultSceneButton, 1, 0);
+            launchStrengthLayout.Controls.Add(launchStrengthLabel, 2, 0);
+            launchStrengthLayout.Controls.Add(launchStrengthInput, 3, 0);
             launchStrengthLayout.Dock = DockStyle.Right;
             launchStrengthLayout.Location = new Point(300, 0);
             launchStrengthLayout.Name = "launchStrengthLayout";
@@ -90,15 +95,41 @@
             launchStrengthLayout.Size = new Size(500, 56);
             launchStrengthLayout.TabIndex = 1;
             // 
+            // openSceneButton
+            //
+            openSceneButton.Anchor = AnchorStyles.Left;
+            openSceneButton.AutoSize = true;
+            openSceneButton.BackColor = Color.FromArgb(55, 55, 70);
+            openSceneButton.FlatStyle = FlatStyle.Flat;
+            openSceneButton.ForeColor = Color.Gainsboro;
+            openSceneButton.Margin = new Padding(3, 3, 6, 3);
+            openSceneButton.Name = "openSceneButton";
+            openSceneButton.TabIndex = 0;
+            openSceneButton.Text = "Öppna scen…";
+            openSceneButton.UseVisualStyleBackColor = false;
+            //
+            // defaultSceneButton
+            //
+            defaultSceneButton.Anchor = AnchorStyles.Left;
+            defaultSceneButton.AutoSize = true;
+            defaultSceneButton.BackColor = Color.FromArgb(55, 55, 70);
+            defaultSceneButton.FlatStyle = FlatStyle.Flat;
+            defaultSceneButton.ForeColor = Color.Gainsboro;
+            defaultSceneButton.Margin = new Padding(3, 3, 24, 3);
+            defaultSceneButton.Name = "defaultSceneButton";
+            defaultSceneButton.TabIndex = 1;
+            defaultSceneButton.Text = "Standardscen";
+            defaultSceneButton.UseVisualStyleBackColor = false;
+            //
             // launchStrengthLabel
-            // 
+            //
             launchStrengthLabel.Anchor = AnchorStyles.Left;
             launchStrengthLabel.AutoSize = true;
             launchStrengthLabel.ForeColor = Color.Gainsboro;
             launchStrengthLabel.Location = new Point(3, 4);
             launchStrengthLabel.Name = "launchStrengthLabel";
             launchStrengthLabel.Size = new Size(389, 48);
-            launchStrengthLabel.TabIndex = 0;
+            launchStrengthLabel.TabIndex = 2;
             launchStrengthLabel.Text = "Klickstyrka uppåt (m/s):";
             // 
             // launchStrengthInput
@@ -111,7 +142,7 @@
             launchStrengthInput.Maximum = new decimal(new int[] { 500, 0, 0, 0 });
             launchStrengthInput.Name = "launchStrengthInput";
             launchStrengthInput.Size = new Size(90, 55);
-            launchStrengthInput.TabIndex = 1;
+            launchStrengthInput.TabIndex = 3;
             launchStrengthInput.Value = new decimal(new int[] { 80, 0, 0, 0 });
             // 
             // Form1
@@ -124,10 +155,10 @@
             Name = "Form1";
             Text = "Verlet-simulering";
             WindowState = FormWindowState.Maximized;
-            launchStrengthLayout.ResumeLayout(false);
-            launchStrengthLayout.PerformLayout();
             statusPanel.ResumeLayout(false);
             statusPanel.PerformLayout();
+            launchStrengthLayout.ResumeLayout(false);
+            launchStrengthLayout.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)launchStrengthInput).EndInit();
             ResumeLayout(false);
         }
@@ -138,6 +169,8 @@
         private Panel statusPanel;
         private BufferedLabel statusLabel;
         private TableLayoutPanel launchStrengthLayout;
+        private Button openSceneButton;
+        private Button defaultSceneButton;
         private Label launchStrengthLabel;
         private NumericUpDown launchStrengthInput;
     }

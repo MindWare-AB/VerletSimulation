@@ -1,28 +1,151 @@
 # Projektbeskrivning
 
-Det här är 3D-versionen av Verlet-simuleringen, fryst som v2.0. 2D-versionen är fryst som v1.0.
+Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-versionen är fryst som v1.0 och 3D-versionen utan editor som v2.0.
+
+## Projekt
+
+Solution-filen VerletSimulation.slnx innehåller tre projekt, alla i C# och .NET 10:
+
+- **VerletCore** är ett klassbibliotek med det som båda programmen använder: Verlet, Constraint och dess varianter, scenerna (Scene, SceneVerlet, SceneConstraint och SceneBuilder) och ConstraintStyle med färgerna som constraints ritas med.
+- **VerletSimulation** är simuleringen i Windows Forms. Den kör standardscenen eller en scen från en fil.
+- **VerletEditor** är en editor i Windows Forms där man bygger scener av Verlets och constraints och sparar dem som JSON-filer.
+
+VerletSimulations projektfil ligger i solution-mappen, och mapparna VerletCore och VerletEditor är undantagna från den, så att deras kod inte kompileras in i simuleringen.
+
+## Allt är Verlets
+
+En scen består bara av Verlets och constraints mellan dem. Det finns inga särskilda begrepp som skål eller boll:
+
+- **En skål** är en stor, fast Verlet som andra Verlets har en constraint för att vara inuti.
+- **En boll** är en vanlig, rörlig Verlet.
+
+Att en Verlet är en behållare följer bara av constraints: en Verlet som är den yttre i någon constraint för inuti ritas som en genomskinlig behållare, både i editorn och i simuleringen. Alla andra Verlets ritas som fyllda klot.
 
 ## Verlet
 
-En Verlet är ett klot med position x, y och z, radie, massa, hastighet och färg, och en lista med inre Verlets. Positionen anges i meter, med y uppåt.
+En Verlet är ett klot med position x, y och z, radie, massa, hastighet och färg, och kan vara fast eller rörlig. Positionen anges i meter, med y uppåt. En fast Verlet rör sig aldrig: varken gravitationen eller constraints flyttar den, och dess massa används inte.
 
-## Ball
-
-Ball ärver från Verlet och har tre inre Verlets med samma radie, bollens radie gånger roten ur 3 delat med roten ur 3 plus 2 (r = R·√3 / (√3 + 2)), så att de nuddar varandra och precis nuddar bollens kant. De tre ligger i en liksidig triangel i bollens xy-plan. De hålls ihop med constraints för fast avstånd, lika med summan av deras radier, och hålls inuti bollen med constraints för inuti.
+Verlet har också en lista med inre Verlets, och VerletCore har kvar klassen Ball, en Verlet med tre inre Verlets som hålls ihop av constraints. Ingen av dem används längre av scenerna, eftersom en boll nu bara är en vanlig Verlet.
 
 ## Constraint
 
-Det finns en abstrakt basklass Constraint med två Verlets och tre varianter, som alla verkar i 3D:
+Det finns en abstrakt basklass Constraint med två Verlets, A och B, och tre varianter, som alla verkar i 3D:
 
-- fast avstånd mellan dem,
-- den ena ska vara inuti den andra,
-- den ena ska vara utanför den andra.
+- **fast avstånd** mellan deras mittpunkter,
+- **inuti:** A ska ligga helt inuti B,
+- **utanför:** A och B får inte överlappa.
 
-Constraints för inuti och utanför jämför först kvadrerade avstånd, så att par som redan uppfyller villkoret inte behöver räkna någon kvadratrot.
+Korrektionen fördelas efter invers massa, så en tyngre Verlet flyttas mindre och en fast inte alls. Constraints för inuti och utanför jämför först kvadrerade avstånd, så att par som redan uppfyller villkoret inte behöver räkna någon kvadratrot.
 
 ## Simuleringen
 
-Skålen är en stor, fast sfär med radien 4 meter och mitten i origo. Skålen innehåller bara 100 Ball och inget annat. Bollarna placeras från start i ett kubiskt rutnät i skålens nedre del, så att de inte överlappar varandra eller skålens kant, och deras radie krymps tills alla 100 får plats. Varje Ball har ett constraint för att vara inuti skålen och ett constraint för att vara utanför varje annan Ball i skålen, så bollarna stöter mot varandra i 3D. Gravitationen är 9,81 m/s² nedåt i y.
+Simuleringen kör en scens Verlets och constraints precis som de står i scenen; ingenting läggs till automatiskt. Gravitationen är 9,81 m/s² nedåt i y.
+
+**Standardscenen** är byggd på samma sätt som alla andra scener:
+
+- en stor, fast Verlet med radien 4 meter och mitten i origo, som skål,
+- 100 lika stora, rörliga Verlets inuti den, placerade i ett kubiskt rutnät i skålens nedre del så att de inte överlappar varandra eller skålens kant. Deras radie börjar på 10 % av skålens och krymps tills alla 100 får plats, vilket blir 0,40 meter,
+- en constraint för inuti från varje liten Verlet till skålen, 100 stycken,
+- en constraint för utanför mellan varje par av små Verlets, 4 950 stycken.
+
+Simuleringen startar med standardscenen om ingen scenfil anges.
+
+## Scener som JSON
+
+En scen sparas som en JSON-fil med version, Verlets och constraints. Alla positioner, radier och avstånd är i meter med y uppåt, massan i kilogram och färgen som "#RRGGBB" (eller "#AARRGGBB" för genomskinliga färger). Här en skål med två bollar som hålls på fast avstånd från varandra:
+
+```json
+{
+  "version": 3,
+  "verlets": [
+    { "id": 1, "x": 0, "y": 0, "z": 0, "radius": 3, "mass": 1, "color": "#2D3750", "fixed": true },
+    { "id": 2, "x": -1.5, "y": 0.5, "z": 0, "radius": 0.6, "mass": 5, "color": "#FF4500", "fixed": false },
+    { "id": 3, "x": 1.2, "y": 1, "z": 0, "radius": 0.35, "mass": 1, "color": "#FFD700", "fixed": false }
+  ],
+  "constraints": [
+    { "type": "inside", "a": 2, "b": 1 },
+    { "type": "inside", "a": 3, "b": 1 },
+    { "type": "distance", "a": 2, "b": 3, "distance": 2 }
+  ]
+}
+```
+
+- **Verletens id** är ett unikt heltal större än 0. Constraints pekar ut Verlets med sitt id och inte med sin plats i listan, så att de fortsätter peka på rätt Verlets när andra tas bort.
+- **`fixed`** säger om Verleten är fast.
+- **Constraints** har en typ, `distance` (fast avstånd), `inside` (inuti) eller `outside` (utanför), och två Verlets, `a` och `b`. För `inside` är det `a` som ska ligga inuti `b`. Bara fast avstånd har ett `distance`.
+
+När en fil läses kontrolleras den: en nyare version än programmet förstår, text som inte är JSON, ogiltiga färger, radier eller massor som inte är större än 0, Verlets utan unikt id, constraints som pekar på Verlets som inte finns eller på samma Verlet två gånger, okända constrainttyper och fast avstånd utan ett avstånd större än 0 ger alla ett tydligt felmeddelande i stället för att programmet kraschar.
+
+**Äldre filer** går fortfarande att öppna. Version 1 och 2 hade en skål och bollar, där bollarna automatiskt hölls inuti skålen och utanför varandra. De görs om till version 3 så att de beter sig som förut: skålen blir en fast Verlet, bollarna blir rörliga Verlets, och de automatiska constraints skrivs ut, utom utanför mellan bollar som hade en egen constraint. Filer i version 1 saknade id, så bollarna numreras då i ordning. Scenen sparas som version 3 nästa gång.
+
+**SceneBuilder** i VerletCore gör om en scen till simuleringens Verlets och constraints, utan att lägga till något, och tar reda på vilka Verlets som är behållare.
+
+## VerletEditor
+
+I editorn byggs scener i 2D av Verlets och constraints:
+
+- **Vy:** scenen visas ovanifrån (x åt höger, z nedåt) eller från sidan (x åt höger, y uppåt), med ett rutnät om 1 meter, eller 10 meter för mycket stora scener. Vyn anpassas så att hela scenen syns, och zoomar ut om något hamnar utanför.
+- **Verlets** ritas fyllda i sin färg och sorteras efter den koordinat som inte syns. Behållare ritas genomskinliga, så att det som är inuti syns. En fast Verlet har ett kryss i mitten.
+- **Markera och dra:** en Verlet markeras genom att klicka på den, och en behållare genom att klicka på dess kant eller mitt, så att ett klick på en tom plats inuti den inte markerar den. En Verlet kan dras, och den koordinat som inte syns i vyn behålls. Constraints kan inte dras, utan följer med sina Verlets.
+- **Markera en constraint:** en constraint markeras genom att klicka på dess streck, även där strecket går över Verlets, så att en constraint mellan två Verlets som nuddar varandra också går att markera. Nära en Verlets mitt tar klicket Verleten i stället, så att den fortfarande går att markera och dra. En constraint för inuti markeras på ringen runt den inre Verleten.
+- **Markera flera med Ctrl-klick:** Ctrl-klick på en Verlet lägger till den i markeringen, och ett nytt Ctrl-klick på en markerad Verlet tar bort den ur markeringen. Ctrl-klick på en constraint eller en tom plats ändrar inte markeringen. Varje markerad Verlet har en streckad guldring, och den senast markerade, som panelen visar, har en tjockare. Ett vanligt klick på en Verlet som redan är markerad behåller hela markeringen, och drar man den flyttas alla markerade Verlets tillsammans. Ett vanligt klick någon annanstans ersätter markeringen.
+- **Ta bort:** Delete eller knappen i panelen tar bort det markerade. Är flera Verlets markerade tas alla bort, var och en tillsammans med alla constraints den ingår i.
+- **Statusraden** visar antalet Verlets, hur många av dem som är fasta och antalet constraints, och vad användaren ska göra härnäst medan något läggs till.
+
+Fönstret startar maximerat. En scenfil kan också ges som första argument på kommandoraden.
+
+### Panelen
+
+Panelen till höger om vyn visar och ändrar egenskaperna för det som är markerat:
+
+- **En markerad Verlet:** radie, massa, färg, om den är fast, och positionen x, y och z. Är flera Verlets markerade visar panelen den senast markerade, och ändringar gäller bara den.
+- **En markerad constraint:** typen, som kan ändras, vilka Verlets den gäller och, för fast avstånd, avståndet. Editorn vägrar ändra typen om resultatet inte går ihop, till exempel inuti för en Verlet som är större än den andra.
+- **Inget markerat:** radie, massa, färg och fast för nästa nya Verlet. När en Verlet ändras får nästa nya samma egenskaper.
+
+Överst i panelen väljs vyn, och under **Visa constraints** vilka typer av constraints som ritas. Det markerades constraints ritas alltid. En typ med fler än 200 constraints döljs från start, eftersom linjerna annars bara blir ett nystan; i standardscenen gäller det de 4 950 constraints för utanför.
+
+### Egenskapsfönstret
+
+Längst till höger, till höger om panelen, finns ett egenskapsfönster, en PropertyGrid, som visar och ändrar egenskaperna för det som är markerat, grupperade i kategorier och med en kort förklaring under:
+
+- **En markerad Verlet:** id, som inte kan ändras eftersom constraints pekar på det, radie, massa, färg, om den är fast, och positionen x, y och z. En radie eller massa som inte är större än 0 avvisas, och fönstret visar varför och återställer värdet.
+- **Flera markerade Verlets** (med Ctrl-klick): fönstret visar dem alla på en gång, och en ändring gäller alla markerade, till exempel samma färg eller massa på en gång. Värden som skiljer sig mellan dem visas tomma.
+- **En markerad constraint:** typen, A och B, som inte kan ändras, och avståndet, som bara kan ändras för fast avstånd. Typen kan ändras med samma kontroller som i panelen, så att till exempel inuti för en Verlet som inte får plats avvisas.
+- **Inget markerat:** fönstret är tomt. Egenskaperna för nästa nya Verlet finns bara i panelen.
+
+En ändring i egenskapsfönstret ritar om vyn, visar samma värden i panelen och markerar scenen som ändrad. Egenskapsfönstret följer i sin tur med när en Verlet dras eller ändras i panelen. Klasserna som egenskapsfönstret visar, VerletProperties och ConstraintProperties, finns i VerletEditor och skriver direkt till scenens Verlets och constraints, så att VerletCore inte behöver veta något om egenskapsfönstret.
+
+### Menyer
+
+Menyraden är på engelska och har tre menyer:
+
+- **File:** New Empty Scene (Ctrl+N), New Default Scene (en behållare med 100 Verlets), Open… (Ctrl+O), Save (Ctrl+S), Save As… (Ctrl+Shift+S) och Exit. Editorn frågar om osparade ändringar ska sparas.
+- **Verlet:**
+  - **Add** (Ctrl+B): nästa klick i vyn placerar en ny Verlet där man klickar, med egenskaperna från panelen, och markerar den. Den koordinat som inte syns i vyn tas från Verleten man klickar på eller inuti, till exempel skålen, så att den nya hamnar i den; annars från den markerade Verleten, annars 0. Esc avbryter.
+  - **Remove** tar bort de markerade Verlets, var och en tillsammans med alla constraints den ingår i. Den går bara att välja när en Verlet är markerad.
+  - **Duplicate** (Ctrl+D) gör en kopia av varje markerad Verlet, med nytt id och samma radie, massa, färg och fasthet. Kopiorna flyttas åt sidan i vyns plan med den största radien bland dem, så att de syns bredvid originalen, och den koordinat som inte syns behålls. Kopiorna får också originalens constraints:
+    - en constraint mellan två markerade Verlets kopieras mellan kopiorna,
+    - en constraint mot en Verlet som inte är markerad kopieras mot samma Verlet, så att en kopia av en boll i skålen också hålls i skålen,
+    - en kopia av en Verlet som har constraints för utanför får dessutom en constraint för utanför mot sitt original, så att de inte går igenom varandra.
+
+    Kopiorna blir markerade, så att de kan dras på plats direkt, och statusraden säger hur många Verlets och constraints som kopierades. Duplicate går bara att välja när minst en Verlet är markerad.
+- **Constraint:**
+  - **Add** har en undermeny där typen väljs: Fixed Distance, Inside eller Outside. Sedan klickar användaren på Verlets i vyn; ett klick inuti en behållare väljer behållaren. Den första Verleten får en ring i typens färg medan constraints läggs till. Add går bara att välja när scenen har minst två Verlets.
+    - **Fixed Distance** använder markeringen om minst två Verlets är markerade: då läggs en constraint för fast avstånd till direkt mellan varje par av markerade Verlets, så att tre markerade Verlets ger tre constraints och tre röda streck. Ett par som redan har en constraint för fast avstånd hoppas över, och statusraden säger hur många som lades till och hoppades över. Markeringen behålls, så att de nya strecken syns även om fast avstånd är dolt under Visa constraints. Är färre än två Verlets markerade klickar man i stället på den första och sedan på den andra Verleten, och då är det klart; constrainten blir då markerad, och Esc avbryter. I båda fallen får constrainten det avstånd Verlets har när den skapas.
+    - **Inside och Outside** gäller en yttre Verlet och hur många andra som helst. Den Verlet som klickas först är den yttre, till exempel skålen. Varje Verlet som klickas sedan får en egen constraint mot den: för Inside ska den klickade vara inuti den yttre, och för Outside får de inte överlappa. Man fortsätter klicka tills man avslutar med Esc eller Enter. De constraints som redan lagts till behålls, och statusraden säger hur många det blev. Medan man klickar ritas den yttre Verletens constraints av den typen även om typen är dold under Visa constraints, så att man ser vilka Verlets som redan är klickade.
+  - **Remove** tar bort den markerade constrainten. Den går bara att välja när en constraint är markerad.
+
+Två Verlets kan ha flera constraints, men inte två av samma typ. Inuti och utanför kan inte gälla samtidigt: att lägga till inuti tar bort en constraint för utanför mellan samma Verlets, och editorn vägrar lägga till utanför där det redan finns inuti. För Inside måste den klickade Verleten vara mindre än den yttre. Ett klick som inte går, till exempel på en Verlet som redan har samma constraint mot den yttre, hoppas över med ett meddelande i statusraden, och man kan fortsätta klicka.
+
+### Hur constraints ritas
+
+Constraints ritas ovanpå Verlets, med en färg och en streckning för varje typ, så att typerna går att skilja åt även utan att se färgerna:
+
+- **Fast avstånd:** röd, heldragen linje mellan mittpunkterna.
+- **Inuti:** grön, streckad ring runt den inre Verleten. Linjen till behållarens mitt ritas bara när constrainten eller någon av dess Verlets är markerad, eftersom många Verlets i samma behållare annars ger en stjärna av linjer mot mitten.
+- **Utanför:** orange, prickad linje mellan mittpunkterna.
+
+En förklaring av färgerna står i editorns övre vänstra hörn, med "(dold)" efter typer som inte visas. En markerad constraint får en guldfärgad kant. Linjernas bredd följer skärmens DPI, så att de syns lika bra vid hög skalning. Färgerna finns i ConstraintStyle i VerletCore, så att editorn och simuleringen använder samma.
 
 ## Integration
 
@@ -30,11 +153,11 @@ Simuleringen använder positions-Verlet i 3D. Hastigheten lagras inte separat, u
 
 ## Kamera och mus
 
-Simuleringen ritas med perspektiv från en kamera som kretsar runt skålen och från start tittar på den snett ovanifrån.
+Simuleringen ritas med perspektiv från en kamera som från start tittar snett ovanifrån på mitten av scenen. Kameran riktas mot mitten av alla Verlets, och avståndet och zoomen anpassas efter en sfär som rymmer dem.
 
-- **Musdrag med vänster knapp** vrider kameran runt skålen.
+- **Musdrag med vänster knapp** vrider kameran runt scenen.
 - **Scrollhjulet** zoomar in och ut.
-- **Ett klick på en Ball**, utan att dra, ger den en kraftig hastighet rakt uppåt. Vilken boll som träffas avgörs genom att följa en stråle från kameran genom muspekaren; den närmaste bollen som strålen träffar får hastighetsspiken. Det görs genom att flytta bollens och dess tre inre Verlets förra position nedåt, så att skillnaden mot nuvarande position blir en hastighet uppåt. Tidigare hastighet ersätts.
+- **Ett klick på en rörlig Verlet**, utan att dra, ger den en kraftig hastighet rakt uppåt. Vilken Verlet som träffas avgörs genom att följa en stråle från kameran genom muspekaren; den närmaste som strålen träffar får hastighetsspiken. Fasta Verlets och behållare räknas inte, så att ett klick genom skålen träffar Verlets inuti den. Det görs genom att flytta Verletens förra position nedåt, så att skillnaden mot nuvarande position blir en hastighet uppåt. Tidigare hastighet ersätts.
 
 Klickstyrkan är en inställning i statuspanelen, "Klickstyrka uppåt (m/s)", från 0 till 500 m/s i steg om 5 och 80 m/s från start. Den sparas inte mellan körningar.
 
@@ -42,20 +165,22 @@ Klickstyrkan är en inställning i statuspanelen, "Klickstyrka uppåt (m/s)", fr
 
 Fysiken och ritningen är skilda åt:
 
-- **Simulation** sköter fysiken: gravitation, rörelse, constraints, att skjuta upp en Ball och att hitta vilken Ball en stråle träffar. Den vet ingenting om ritning.
+- **Simulation** sköter fysiken: gravitation, rörelse, constraints, att skjuta upp en Verlet och att hitta vilken Verlet en stråle träffar. Den vet ingenting om ritning.
 - **Camera** beskriver kameran: var den står, vart den tittar, perspektivprojektion till skärmen och strålen från kameran genom en punkt på skärmen.
 - **SimulationView** är en egen UserControl som bara ritar simuleringen och tar emot musen för kameran. Den är dubbelbuffrad så att ritningen blir mjuk och utan flimmer. Vid ett klick utan drag skickar den strålen genom muspekaren vidare till Form1.
-- **Form1** innehåller SimulationView med Dock Fill. Form1 bygger upp skålen med bollarna och deras constraints, ställer in kameran, och kör timern som stegar fysiken och ber SimulationView rita om. Fönstret startar maximerat. Form1 tar emot strålen från ett klick och låter Simulation ta reda på vilken Ball den träffar.
-- **Statuspanelen** ligger i Form1, dockad överst ovanför SimulationView. Den visar hur lång tid varje fysiksteg tar att beräkna i millisekunder, mätt med Stopwatch runt anropet till Simulation, så att ritningen inte räknas med. Den visar också ett medelvärde över den senaste sekunden och hur många steg det var under den sekunden. Texten är dubbelbuffrad och uppdateras högst fyra gånger per sekund, så att den inte flimrar. Fysiktiden ligger till vänster och inställningen för klickstyrkan till höger, båda med den bredd de behöver.
+- **Form1** innehåller SimulationView med Dock Fill. Form1 laddar en scen med SceneBuilder, skapar en ny Simulation för den och ställer in kameran efter scenens storlek. Den kör timern som stegar fysiken och ber SimulationView rita om. Fönstret startar maximerat, och titeln visar vilken scen som körs. Form1 tar emot strålen från ett klick och låter Simulation ta reda på vilken Verlet den träffar.
+- **Statuspanelen** ligger i Form1, dockad överst ovanför SimulationView. Den visar hur lång tid varje fysiksteg tar att beräkna i millisekunder, mätt med Stopwatch runt anropet till Simulation, så att ritningen inte räknas med. Den visar också ett medelvärde över den senaste sekunden och hur många steg det var under den sekunden. Texten är dubbelbuffrad och uppdateras högst fyra gånger per sekund, så att den inte flimrar. Fysiktiden ligger till vänster. Till höger finns knapparna "Öppna scen…" och "Standardscen" och inställningen för klickstyrkan, alla med den bredd de behöver.
+
+En scenfil kan också ges som första argument på kommandoraden när simuleringen startas.
 
 ## Ritning
 
 SimulationView ritar enligt följande:
 
-- **Skålen** ritas som ett genomskinligt trådnät med breddgrader och längdgrader. Den bakre halvan ritas före bollarna och den främre halvan efter, så att bollarna syns inuti skålen.
-- **Bollarna** sorteras bakifrån och fram och ritas som skuggade klot, med en enkel ljuskälla snett uppifrån, från vänster och framifrån, så att de ser runda ut. Varje klot har en ljus punkt mot ljuskällan och mörknar mot kanten. Klotet ritas en gång för varje storlek i pixlar och återanvänds sedan, och ritas om när kameran vridits så att ljuspunkten flyttat sig.
-- **Bollarnas inre Verlets** och constraints ritas inte, eftersom de ligger dolda inuti de ogenomskinliga kloten.
+- **Behållare**, alltså Verlets som andra ska vara inuti, ritas som genomskinliga trådnät med breddgrader och längdgrader. Den bakre halvan ritas före de andra Verlets och den främre halvan efter, så att det som är inuti syns.
+- **Övriga Verlets** sorteras bakifrån och fram och ritas som skuggade klot, med en enkel ljuskälla snett uppifrån, från vänster och framifrån, så att de ser runda ut. Varje klot har en ljus punkt mot ljuskällan och mörknar mot kanten. Klotet ritas en gång för varje färg och storlek i pixlar och återanvänds sedan, och ritas om när kameran vridits så att ljuspunkten flyttat sig.
+- **Constraints för fast avstånd** ritas sist, som röda linjer mellan mittpunkterna, så att de syns genom kloten. Linjernas bredd följer skärmens DPI. Constraints för inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte; i standardscenen skulle de 4 950 linjerna för utanför dölja allt.
 
 ## Teknik och första test
 
-Projektet började i 2D med C# och Windows Forms och är nu tredimensionellt, fortfarande i Windows Forms med egen perspektivritning. Första testet är 100 Ball som ska kollidera nere i botten av skålen.
+Projektet började i 2D med C# och Windows Forms och är nu tredimensionellt, fortfarande i Windows Forms med egen perspektivritning, och har fått en generell editor för scener och ett gemensamt klassbibliotek. Första testet är 100 Verlets som ska kollidera nere i botten av en stor, fast Verlet, vilket är standardscenen.

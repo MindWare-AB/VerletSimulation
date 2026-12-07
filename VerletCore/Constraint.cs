@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace VerletSimulation
+namespace VerletCore
 {
     /// <summary>
     /// Basklass för en constraint mellan två Verlets. Solve() flyttar Verlets

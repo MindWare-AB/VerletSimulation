@@ -1,17 +1,16 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Numerics;
 
 namespace VerletSimulation
 {
     public partial class Form1 : Form
     {
-        private const int BallCount = 100;
+        private const string SceneFileFilter = "Verlet-scen (*.json)|*.json|Alla filer (*.*)|*.*";
 
-        /// <summary>Skålens radie i meter. Skålen är en sfär med mitten i origo.</summary>
-        private const float BowlRadius = 4f;
+        private Simulation _simulation = new();
 
-        private readonly Simulation _simulation = new();
-        private readonly Verlet _container;
+        // Verlets som ett klick kan skjuta upp: rörliga och inte behållare för andra Verlets.
+        private List<Verlet> _launchable = new();
         private readonly System.Windows.Forms.Timer _timer = new();
         private readonly Stopwatch _clock = new();
 
@@ -19,39 +18,18 @@ namespace VerletSimulation
         private readonly Stopwatch _stepTimer = new();
         private readonly Queue<(double time, double ms)> _recentSteps = new();
 
-        public Form1()
+        /// <param name="scenePath">En scenfil att öppna från start, eller null för standardscenen.</param>
+        public Form1(string? scenePath = null)
         {
             InitializeComponent();
 
-            // Stor, fast sfär som skål.
-            _container = new Verlet(0, 0, 0, BowlRadius, 0, Color.FromArgb(45, 55, 80)) { IsFixed = true };
-
-            // Skålen innehåller bara Ball, placerade så att ingen överlappar en annan eller skålens kant.
-            var (ballRadius, positions) = PlaceBalls(_container, BallCount);
-            foreach (var p in positions)
-                _container.Inner.Add(new Ball(p.X, p.Y, p.Z, ballRadius, 3f,
-                                              Color.FromArgb(70, 150, 230), Color.DeepSkyBlue));
-            _simulation.Verlets.Add(_container);
-
-            var balls = _container.Inner.OfType<Ball>().ToList();
-            foreach (var ball in balls)
-            {
-                _simulation.Constraints.AddRange(ball.Constraints);
-                _simulation.Constraints.Add(new InsideConstraint(ball, _container));
-            }
-
-            // Varje Ball ska vara utanför varje annan Ball i skålen (ett constraint per par).
-            for (int i = 0; i < balls.Count; i++)
-                for (int j = i + 1; j < balls.Count; j++)
-                    _simulation.Constraints.Add(new OutsideConstraint(balls[i], balls[j]));
-
-            // Kameran tittar på skålen snett ovanifrån och kan zoomas från nära mitten till långt utanför.
-            simulationView.Simulation = _simulation;
-            simulationView.Camera.Target = _container.Position;
-            simulationView.Camera.MinDistance = BowlRadius * 0.25f;
-            simulationView.Camera.MaxDistance = BowlRadius * 10f;
-            simulationView.Camera.Distance = BowlRadius * 3f;
             simulationView.RayClicked += OnRayClicked;
+            openSceneButton.Click += (_, _) => OpenSceneWithDialog();
+            defaultSceneButton.Click += (_, _) => LoadScene(Scene.CreateDefault(), null);
+
+            // Standardscenen är en stor fast Verlet med 100 små inuti. En scenfil kan ges på kommandoraden.
+            if (scenePath == null || !TryLoadSceneFile(scenePath))
+                LoadScene(Scene.CreateDefault(), null);
 
             _timer.Interval = 15;
             _timer.Tick += OnTick;
@@ -60,49 +38,85 @@ namespace VerletSimulation
         }
 
         /// <summary>
-        /// Klick på en Ball ger den och dess inre Verlets en kraftig hastighet rakt uppåt.
-        /// Bollen som träffas är den första som strålen från kameran genom muspekaren går igenom.
+        /// Bygger en ny simulering ur scenens Verlets och constraints. Kameran riktas mot mitten
+        /// av alla Verlets och anpassas efter hur stor plats de tar.
         /// </summary>
-        private void OnRayClicked(Vector3 origin, Vector3 direction)
+        private void LoadScene(Scene scene, string? path)
         {
-            var ball = Simulation.FirstHit(_container.Inner.OfType<Ball>(), origin, direction);
-            if (ball == null) return;
+            var built = SceneBuilder.Build(scene);
 
-            _simulation.LaunchUp(ball, (float)launchStrengthInput.Value);
+            var simulation = new Simulation();
+            simulation.Verlets.AddRange(built.Verlets);
+            simulation.Constraints.AddRange(built.Constraints);
+            simulationView.Containers = built.Containers;
+            _simulation = simulation;
+            _launchable = built.Verlets.Where(v => !v.IsFixed && !built.Containers.Contains(v)).ToList();
+
+            // Kameran tittar snett ovanifrån på en sfär som rymmer alla Verlets.
+            var (center, radius) = BoundingSphere(built.Verlets);
+            var camera = simulationView.Camera;
+            camera.Target = center;
+            camera.MinDistance = radius * 0.25f;
+            camera.MaxDistance = radius * 10f;
+            camera.Distance = radius * 3f;
+            simulationView.Simulation = simulation;
+
+            _recentSteps.Clear();
+            _clock.Restart();
+            Text = path == null ? "Verlet-simulering – standardscen" : $"Verlet-simulering – {Path.GetFileName(path)}";
+            simulationView.Invalidate();
+        }
+
+        /// <summary>Mitten av alla Verlets och radien på en sfär runt mitten som rymmer dem, minst 1 m.</summary>
+        private static (Vector3 center, float radius) BoundingSphere(List<Verlet> verlets)
+        {
+            if (verlets.Count == 0) return (Vector3.Zero, 4f);
+            var min = new Vector3(float.MaxValue);
+            var max = new Vector3(float.MinValue);
+            foreach (var v in verlets)
+            {
+                min = Vector3.Min(min, v.Position - new Vector3(v.Radius));
+                max = Vector3.Max(max, v.Position + new Vector3(v.Radius));
+            }
+            var center = (min + max) / 2f;
+            float radius = verlets.Max(v => Vector3.Distance(v.Position, center) + v.Radius);
+            return (center, MathF.Max(radius, 1f));
+        }
+
+        /// <summary>Öppnar en scenfil. Visar felet och returnerar false om den inte gick att öppna eller köra.</summary>
+        private bool TryLoadSceneFile(string path)
+        {
+            try
+            {
+                LoadScene(Scene.Load(path), path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, $"Kunde inte öppna scenen {Path.GetFileName(path)}:\n\n{ex.Message}",
+                                "Öppna scen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+        }
+
+        private void OpenSceneWithDialog()
+        {
+            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen" };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+                TryLoadSceneFile(dialog.FileName);
         }
 
         /// <summary>
-        /// Väljer en bollradie och startpositioner i ett kubiskt rutnät inuti skålen.
-        /// Radien börjar på 10 % av skålens radie och krymps tills alla bollar får plats,
-        /// med ett litet mellanrum till varandra och till skålens kant.
-        /// Bollarna placeras i de lägsta positionerna i rutnätet.
+        /// Klick på en rörlig Verlet ger den en kraftig hastighet rakt uppåt. Verleten som träffas
+        /// är den första som strålen från kameran genom muspekaren går igenom. Behållare räknas
+        /// inte, så att ett klick genom skålen träffar Verlets inuti den.
         /// </summary>
-        private static (float radius, List<Vector3> positions) PlaceBalls(Verlet bowl, int count)
+        private void OnRayClicked(Vector3 origin, Vector3 direction)
         {
-            const float gap = 0.02f; // meter
-            float radius = bowl.Radius * 0.10f;
+            var verlet = Simulation.FirstHit(_launchable, origin, direction);
+            if (verlet == null) return;
 
-            while (true)
-            {
-                float spacing = 2f * radius + gap;
-                float maxDistance = bowl.Radius - radius - gap;
-                int n = (int)(maxDistance / spacing);
-                var candidates = new List<Vector3>();
-
-                for (int i = -n; i <= n; i++)
-                    for (int j = -n; j <= n; j++)
-                        for (int k = -n; k <= n; k++)
-                        {
-                            var offset = new Vector3(i, j, k) * spacing;
-                            if (offset.Length() <= maxDistance)
-                                candidates.Add(bowl.Position + offset);
-                        }
-
-                if (candidates.Count >= count || radius < 0.001f)
-                    return (radius, candidates.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Z).Take(count).ToList());
-
-                radius *= 0.95f;
-            }
+            _simulation.LaunchUp(verlet, (float)launchStrengthInput.Value);
         }
 
         private void OnTick(object? sender, EventArgs e)

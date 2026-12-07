@@ -6,8 +6,8 @@ namespace VerletSimulation
 {
     /// <summary>
     /// Dubbelbuffrad kontroll som ritar en Simulation i 3D med perspektiv från en Camera.
-    /// Verlets på översta nivån (skålen) ritas som genomskinliga trådnät och deras inre
-    /// Verlets (bollarna) som skuggade klot, sorterade bakifrån och fram.
+    /// Verlets som andra Verlets ska vara inuti (t.ex. skålen) ritas som genomskinliga trådnät
+    /// och alla andra som skuggade klot, sorterade bakifrån och fram.
     /// Musdrag med vänster knapp vrider kameran, scrollhjulet zoomar och ett klick
     /// utan drag skickar strålen genom muspekaren med RayClicked. Fysiken ligger i Simulation.
     /// </summary>
@@ -21,6 +21,14 @@ namespace VerletSimulation
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Camera Camera { get; } = new();
+
+        /// <summary>
+        /// Verlets som andra Verlets ska vara inuti. De ritas som genomskinliga trådnät,
+        /// så att det som finns inuti syns; alla andra Verlets ritas som skuggade klot.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IReadOnlySet<Verlet> Containers { get; set; } = new HashSet<Verlet>();
 
         /// <summary>Riktning mot ljuskällan i världen: snett uppifrån, från vänster och framifrån.</summary>
         private static readonly Vector3 LightDirection = Vector3.Normalize(new Vector3(-0.4f, 0.8f, 0.45f));
@@ -55,21 +63,35 @@ namespace VerletSimulation
             var view = new SizeF(ClientSize.Width, ClientSize.Height);
             if (view.Width <= 0 || view.Height <= 0) return;
 
-            // Skålens bakre halva ritas först, så att bollarna hamnar framför den.
-            foreach (var bowl in Simulation.Verlets)
-                DrawWireSphere(g, bowl, view, backHalf: true);
+            var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
+            var containers = all.Where(Containers.Contains).ToList();
 
-            // Bollarna sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
-            var balls = Simulation.Verlets
-                .SelectMany(v => v.Inner)
-                .Select(b => (ball: b, depth: Camera.Depth(b.Position)))
+            // Behållarnas bakre halvor ritas först, så att det som är inuti hamnar framför dem.
+            foreach (var container in containers)
+                DrawWireSphere(g, container, view, backHalf: true);
+
+            // Övriga Verlets sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
+            var solids = all
+                .Where(v => !Containers.Contains(v))
+                .Select(v => (verlet: v, depth: Camera.Depth(v.Position)))
                 .OrderByDescending(x => x.depth);
-            foreach (var (ball, _) in balls)
-                DrawShadedSphere(g, ball, view);
+            foreach (var (verlet, _) in solids)
+                DrawShadedSphere(g, verlet, view);
 
-            // Skålens främre halva ritas sist, ovanpå bollarna.
-            foreach (var bowl in Simulation.Verlets)
-                DrawWireSphere(g, bowl, view, backHalf: false);
+            // Behållarnas främre halvor ritas ovanpå.
+            foreach (var container in containers)
+                DrawWireSphere(g, container, view, backHalf: false);
+
+            // Constraints för fast avstånd ritas sist, som röda linjer, så att de syns genom kloten.
+            // Inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte.
+            float width = 2f * DeviceDpi / 96f;
+            using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Distance), width);
+            foreach (var constraint in Simulation.Constraints.OfType<DistanceConstraint>())
+            {
+                if (Camera.Project(constraint.A.Position, view, out var a, out _) &&
+                    Camera.Project(constraint.B.Position, view, out var b, out _))
+                    g.DrawLine(pen, a, b);
+            }
         }
 
         /// <summary>Ritar ett klot som en förritad bild av ett skuggat klot i bollens färg och storlek.</summary>

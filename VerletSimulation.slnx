@@ -1,3 +1,5 @@
 <Solution>
+  <Project Path="VerletCore/VerletCore.csproj" />
+  <Project Path="VerletEditor/VerletEditor.csproj" />
   <Project Path="VerletSimulation.csproj" />
 </Solution>

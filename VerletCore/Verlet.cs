@@ -1,6 +1,7 @@
+using System.Drawing;
 using System.Numerics;
 
-namespace VerletSimulation
+namespace VerletCore
 {
     /// <summary>
     /// En sfärisk partikel i simuleringen.
@@ -31,8 +32,8 @@ namespace VerletSimulation
         /// <summary>Verlets som ligger inuti den här Verleten, t.ex. bollarna i skålen eller de tre inre i en Ball.</summary>
         public List<Verlet> Inner { get; } = new();
 
-        // Position före senaste delsteget. Skillnaden mot Position är Verletens hastighet.
-        internal Vector3 PreviousPosition;
+        /// <summary>Position före senaste delsteget. Skillnaden mot Position är Verletens hastighet.</summary>
+        public Vector3 PreviousPosition { get; set; }
 
         public Verlet(float x, float y, float z, float radius, float mass, Color color)
         {

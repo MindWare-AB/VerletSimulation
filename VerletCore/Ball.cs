@@ -1,4 +1,6 @@
-namespace VerletSimulation
+using System.Drawing;
+
+namespace VerletCore
 {
     /// <summary>
     /// En boll: en Verlet med tre inre Verlets av samma radie som nuddar varandra
