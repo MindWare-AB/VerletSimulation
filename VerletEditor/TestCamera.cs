@@ -1,0 +1,208 @@
+using System.Numerics;
+using VerletSimulation;
+
+namespace VerletEditor
+{
+    /// <summary>
+    /// Fritt rörlig kamera i testsimuleringen under Test > Scene, likt kameran i TriRandomLandscape men
+    /// utan mark. Scenen visas i 3D av simuleringsfönstrets egen vy; den här klassen styr dess kamera.
+    ///
+    /// Kameran står i en punkt och tittar på en fokuspunkt rakt fram, på oförändrat avstånd:
+    /// - vänster- och högerpil vrider den 2 grader åt vänster och höger,
+    /// - upp- och nerpil flyttar den framåt och bakåt i blickriktningen,
+    /// - Page Up och Page Down flyttar den rakt uppåt och nedåt.
+    /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
+    /// TriRandomLandscape. Kameran startar som simuleringsfönstret ställer den, så att hela scenen syns.
+    /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
+    /// </summary>
+    public sealed class TestCamera : IMessageFilter
+    {
+        /// <summary>Hur många grader vänster- och högerpil vrider kameran per steg.</summary>
+        public const float TurnDegrees = 2f;
+
+        /// <summary>Millisekunder mellan stegen när en tangent hålls nere.</summary>
+        public const int StepInterval = 30;
+
+        private const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;
+
+        private readonly Form _window;
+        private readonly SimulationView _view;
+        private readonly ToolStripStatusLabel _status;
+        private readonly System.Windows.Forms.Timer _timer = new() { Interval = StepInterval };
+        private readonly HashSet<Keys> _held = [];
+        private readonly float _moveStep;
+        private string _shown = "";
+        private string? _pending;                          // den senaste texten, som visas vid nästa tick
+        private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 250 };
+
+        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status)
+        {
+            _window = window;
+            _view = view;
+            _status = status;
+            // Simuleringsfönstret ställer kameran på tre gånger scenens radie; ett steg är en femtiondel av radien.
+            _moveStep = MathF.Max(0.001f, view.Camera.Distance / 3f / 50f);
+            _timer.Tick += (_, _) => Step();
+        }
+
+        /// <summary>
+        /// Kopplar kameran till simuleringsvyn i VerletSimulations fönster och lägger till statusraden.
+        /// Returnerar false om vyn inte hittas.
+        /// </summary>
+        public static bool Install(Form window)
+        {
+            var view = FindView(window);
+            if (view == null) return false;
+
+            // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
+            var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
+            var strip = new StatusStrip
+            {
+                SizingGrip = false,
+                BackColor = Color.FromArgb(35, 35, 45),
+                ForeColor = Color.Gainsboro,
+                Renderer = new SolidRenderer()
+            };
+            strip.Items.Add(label);
+            window.Controls.Add(strip); // läggs sist, så att den dockas nertill före vyn
+
+            var camera = new TestCamera(window, view, label);
+            // Piltangenterna når annars knapparna och sifferfältet i fönstret och byter fokus.
+            Application.AddMessageFilter(camera);
+            window.Deactivate += (_, _) => camera.StopAll();
+            window.FormClosed += (_, _) =>
+            {
+                Application.RemoveMessageFilter(camera);
+                camera._timer.Dispose();
+                camera._statusTimer.Dispose();
+            };
+            // Texten byts högst fyra gånger per sekund, och bara när den har ändrats.
+            camera._statusTimer.Tick += (_, _) => camera.ApplyStatus();
+            camera._statusTimer.Start();
+            // Kameran kan också ändras med musen, som vrider kring fokuspunkten och zoomar.
+            view.Paint += (_, _) => camera.ShowStatus();
+            camera.ShowStatus();
+            camera.ApplyStatus();
+            return true;
+        }
+
+        private static SimulationView? FindView(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+                if ((c as SimulationView ?? FindView(c)) is { } found) return found;
+            return null;
+        }
+
+        private static bool IsCameraKey(Keys key) =>
+            key is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.PageUp or Keys.PageDown;
+
+        /// <summary>Tar tangenterna i fönstret innan knapparna och fälten gör det.</summary>
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (m.Msg != WM_KEYDOWN && m.Msg != WM_KEYUP) return false;
+            var key = (Keys)(int)m.WParam & Keys.KeyCode;
+            if (!IsCameraKey(key) || !BelongsToWindow(m.HWnd)) return false;
+
+            if (m.Msg == WM_KEYDOWN)
+            {
+                // Första steget tas direkt, sedan sköter timern resten. Windows egna tangentupprepningar
+                // ignoreras, eftersom tangenten redan hålls.
+                if (_held.Add(key) && !_timer.Enabled)
+                {
+                    Step();
+                    _timer.Start();
+                }
+            }
+            else
+            {
+                _held.Remove(key);
+                if (_held.Count == 0) _timer.Stop();
+            }
+            return true;
+        }
+
+        private bool BelongsToWindow(IntPtr handle) =>
+            !_window.IsDisposed && (handle == _window.Handle || Control.FromHandle(handle) is { } c && _window.Contains(c));
+
+        private void StopAll()
+        {
+            _held.Clear();
+            _timer.Stop();
+        }
+
+        /// <summary>Ett steg för varje kameratangent som hålls nere.</summary>
+        private void Step()
+        {
+            int Held(Keys plus, Keys minus) => (_held.Contains(plus) ? 1 : 0) - (_held.Contains(minus) ? 1 : 0);
+            int turn = Held(Keys.Right, Keys.Left);
+            int move = Held(Keys.Up, Keys.Down);
+            int lift = Held(Keys.PageUp, Keys.PageDown);
+            if (turn == 0 && move == 0 && lift == 0) return;
+
+            var camera = _view.Camera;
+            var eye = camera.Eye;
+            var look = camera.Forward;
+            float focus = camera.Distance;
+
+            // Vridning kring den lodräta axeln; högerpil vrider åt höger sett ovanifrån.
+            if (turn != 0)
+                look = Vector3.Normalize(Vector3.Transform(look, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turn * TurnDegrees * MathF.PI / 180f)));
+            eye += look * (move * _moveStep) + Vector3.UnitY * (lift * _moveStep);
+
+            SetCamera(camera, eye, look, focus);
+            _view.Invalidate();
+            ShowStatus();
+        }
+
+        /// <summary>
+        /// Ställer simuleringsvyns kamera, som kretsar kring en punkt, så att den står i <paramref name="eye"/>
+        /// och tittar i riktningen <paramref name="look"/> på fokuspunkten <paramref name="focus"/> meter bort.
+        /// </summary>
+        private static void SetCamera(Camera camera, Vector3 eye, Vector3 look, float focus)
+        {
+            camera.MinDistance = MathF.Min(camera.MinDistance, focus);
+            camera.MaxDistance = MathF.Max(camera.MaxDistance, focus);
+            camera.Distance = focus;
+            camera.Target = eye + look * focus;
+            // Kameran står i Target + Distance · (cos Pitch · sin Yaw, sin Pitch, cos Pitch · cos Yaw).
+            var back = -look;
+            camera.Pitch = MathF.Asin(Math.Clamp(back.Y, -1f, 1f));
+            camera.Yaw = MathF.Atan2(back.X, back.Z);
+        }
+
+        /// <summary>Visar kamerans position och fokuspunkten i statusraden, om de har ändrats.</summary>
+        private void ShowStatus()
+        {
+            var camera = _view.Camera;
+            var look = camera.Forward;
+            float heading = (MathF.Atan2(look.X, -look.Z) * 180f / MathF.PI + 360f) % 360f;
+            float pitch = MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) * 180f / MathF.PI;
+            string text = $"Kamera: {Format(camera.Eye)} m    Fokus: {Format(camera.Target)} m    " +
+                          $"Riktning {heading:0}°    Lutning {pitch:0.0}°    " +
+                          "←/→ vrider, ↑/↓ framåt/bakåt, Page Up/Down upp/ner";
+            _pending = text;
+        }
+
+        /// <summary>Visar den senaste texten från ShowStatus i statusraden, om den skiljer sig från den som visas.</summary>
+        private void ApplyStatus()
+        {
+            if (_pending == null || _pending == _shown) return;
+            _shown = _pending;
+            _status.Text = _pending;
+        }
+
+        /// <summary>Ritar statusraden med en enda fast bakgrundsfärg, utan toning och utan kantlinje.</summary>
+        private sealed class SolidRenderer : ToolStripProfessionalRenderer
+        {
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+            {
+                using var brush = new SolidBrush(e.ToolStrip.BackColor);
+                e.Graphics.FillRectangle(brush, e.AffectedBounds);
+            }
+
+            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
+        }
+
+        private static string Format(Vector3 p) => $"({p.X:0.00}, {p.Y:0.00}, {p.Z:0.00})";
+    }
+}

@@ -53,7 +53,30 @@ namespace VerletSimulation
             BackColor = Color.FromArgb(20, 20, 28);
         }
 
+        /// <summary>Om constraints för fast avstånd ritas som röda linjer. Av från början.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool ShowConstraints { get; set; }
+
+        /// <summary>Hur lång tid den senaste ritningen av scenen tog, i millisekunder.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public double LastPaintMs { get; private set; }
+
         protected override void OnPaint(PaintEventArgs e)
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                PaintScene(e);
+            }
+            finally
+            {
+                LastPaintMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+        }
+
+        private void PaintScene(PaintEventArgs e)
         {
             base.OnPaint(e);
             if (Simulation == null) return;
@@ -64,26 +87,29 @@ namespace VerletSimulation
             if (view.Width <= 0 || view.Height <= 0) return;
 
             var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
-            var containers = all.Where(Containers.Contains).ToList();
+            // Behållare och genomskinliga Verlets ritas som trådnät, så att det som ligger inuti syns.
+            var containers = all.Where(v => Containers.Contains(v) || v.IsTransparent).ToList();
 
-            // Behållarnas bakre halvor ritas först, så att det som är inuti hamnar framför dem.
+            // Trådnätens bakre halvor ritas först, så att det som är inuti hamnar framför dem.
             foreach (var container in containers)
                 DrawWireSphere(g, container, view, backHalf: true);
 
             // Övriga Verlets sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
             var solids = all
-                .Where(v => !Containers.Contains(v))
+                .Where(v => !Containers.Contains(v) && !v.IsTransparent)
                 .Select(v => (verlet: v, depth: Camera.Depth(v.Position)))
                 .OrderByDescending(x => x.depth);
             foreach (var (verlet, _) in solids)
                 DrawShadedSphere(g, verlet, view);
 
-            // Behållarnas främre halvor ritas ovanpå.
+            // Trådnätens främre halvor ritas ovanpå.
             foreach (var container in containers)
                 DrawWireSphere(g, container, view, backHalf: false);
 
             // Constraints för fast avstånd ritas sist, som röda linjer, så att de syns genom kloten.
             // Inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte.
+            // De är många och tar mycket av ritningstiden, så de ritas bara när de slagits på (tangenten C).
+            if (!ShowConstraints) return;
             float width = 2f * DeviceDpi / 96f;
             using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Distance), width);
             foreach (var constraint in Simulation.Constraints.OfType<DistanceConstraint>())
@@ -176,8 +202,11 @@ namespace VerletSimulation
             const int step = 15; // grader mellan linjerna
             float centerDepth = Camera.Depth(sphere.Position);
 
-            using var pen = new Pen(backHalf ? Color.FromArgb(45, 110, 150, 220)
-                                             : Color.FromArgb(80, 140, 180, 255), 1f);
+            // En genomskinlig Verlet ritas i sin egen färg, en behållare i blått.
+            using var pen = sphere.IsTransparent
+                ? new Pen(Color.FromArgb(backHalf ? 70 : 150, sphere.Color), 1f)
+                : new Pen(backHalf ? Color.FromArgb(45, 110, 150, 220)
+                                   : Color.FromArgb(80, 140, 180, 255), 1f);
 
             // Sammanhängande segment på rätt halva samlas till polylinjer, som ritas i ett anrop var.
             var run = new List<PointF>(segments + 1);

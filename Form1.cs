@@ -16,20 +16,37 @@ namespace VerletSimulation
 
         // Mätning av hur lång tid varje fysiksteg tar att beräkna.
         private readonly Stopwatch _stepTimer = new();
-        private readonly Queue<(double time, double ms)> _recentSteps = new();
+        private readonly Queue<(double time, StepStats stats, double paintMs)> _recentSteps = new();
+
+        // Statusraden längst ner: tid per del av steget och vad som räknades, se ShowStepTime.
+        private readonly BufferedLabel _measureLabel = new()
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = false,
+            BackColor = Color.FromArgb(35, 35, 45),
+            ForeColor = Color.Gainsboro,
+            Padding = new Padding(8, 0, 8, 0),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Text = "Mätning: –"
+        };
 
         /// <param name="scenePath">En scenfil att öppna från start, eller null för standardscenen.</param>
         public Form1(string? scenePath = null)
         {
             InitializeComponent();
+            // Fönstrets egen bakgrund är annars systemets ljusa grå, som syns vitt om något i fönstret
+            // för ett ögonblick lämnar en yta fri. Samma mörka färg som statusraderna.
+            BackColor = statusPanel.BackColor;
+            _measureLabel.Height = _measureLabel.Font.Height * 2 + LogicalToDeviceUnits(8);
+            Controls.Add(_measureLabel);
 
             simulationView.RayClicked += OnRayClicked;
             openSceneButton.Click += (_, _) => OpenSceneWithDialog();
-            defaultSceneButton.Click += (_, _) => LoadScene(Scene.CreateDefault(), null);
+            defaultSceneButton.Click += (_, _) => LoadDefaultScene();
 
-            // Standardscenen är en stor tung Verlet med 100 små inuti. En scenfil kan ges på kommandoraden.
+            // Standardscenen är skålen med 100 bollar inuti, från mappen Verlets på skrivbordet. En scenfil kan ges på kommandoraden.
             if (scenePath == null || !TryLoadSceneFile(scenePath))
-                LoadScene(Scene.CreateDefault(), null);
+                LoadDefaultScene();
 
             _timer.Interval = 15;
             _timer.Tick += OnTick;
@@ -84,6 +101,32 @@ namespace VerletSimulation
         }
 
         /// <summary>Öppnar en scenfil. Visar felet och returnerar false om den inte gick att öppna eller köra.</summary>
+        /// <summary>Mappen Verlets på skrivbordet, där skålen och bollen sparats med VerletEditor.</summary>
+        private static string DefaultSceneFolder =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Verlets");
+
+        private const string BowlFile = "bowl.json", BallFile = "ball.json";
+
+        /// <summary>
+        /// Standardscenen: skålen från bowl.json och bollen från ball.json i mappen Verlets på skrivbordet,
+        /// med bollen kopierad 100 gånger inuti skålen. Går filerna inte att läsa visas varför, och
+        /// simuleringen blir tom.
+        /// </summary>
+        private void LoadDefaultScene()
+        {
+            string folder = DefaultSceneFolder;
+            try
+            {
+                LoadScene(Scene.CreateDefault(Path.Combine(folder, BowlFile), Path.Combine(folder, BallFile)), null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, $"Kunde inte bygga standardscenen av {BowlFile} och {BallFile} i {folder}:\n\n{ex.Message}",
+                                "Standardscen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                LoadScene(new Scene(), null);
+            }
+        }
+
         private bool TryLoadSceneFile(string path)
         {
             try
@@ -132,17 +175,33 @@ namespace VerletSimulation
                 _stepTimer.Restart();
                 _simulation.Step(dt);
                 _stepTimer.Stop();
-                ShowStepTime(_stepTimer.Elapsed.TotalMilliseconds);
+                ShowStepTime(_stepTimer.Elapsed.TotalMilliseconds, _simulation.LastStats, simulationView.LastPaintMs);
             }
 
             simulationView.Invalidate();
         }
 
-        /// <summary>Visar senaste stegets tid och medelvärdet över den senaste sekunden i statuspanelen.</summary>
-        private void ShowStepTime(double ms)
+        /// <summary>Tangenten C slår på och av ritningen av constraint-strecken, var fokus än är i fönstret.</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.C)
+            {
+                simulationView.ShowConstraints = !simulationView.ShowConstraints;
+                simulationView.Invalidate();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>
+        /// Visar senaste stegets tid och medelvärdet över den senaste sekunden i statuspanelen, och längst ner
+        /// medelvärdena för kollisioner, constraints, integrering och ritning, och antalet Verlets, constraints,
+        /// kollisionspar och kollisionstester per steg. Ritningen är den senaste, som gjordes efter förra steget.
+        /// </summary>
+        private void ShowStepTime(double ms, StepStats stats, double paintMs)
         {
             double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-            _recentSteps.Enqueue((now, ms));
+            _recentSteps.Enqueue((now, stats, paintMs));
             while (_recentSteps.Peek().time < now - 1.0)
                 _recentSteps.Dequeue();
 
@@ -150,8 +209,16 @@ namespace VerletSimulation
             if (now - _lastStatusUpdate < 0.25) return;
             _lastStatusUpdate = now;
 
-            double average = _recentSteps.Average(s => s.ms);
-            statusLabel.Text = $"Fysiksteg: {ms:F2} ms    Medel senaste sekunden: {average:F2} ms ({_recentSteps.Count} steg)";
+            double average = _recentSteps.Average(s => s.stats.TotalMs);
+            statusLabel.SetText($"Fysiksteg: {ms:F2} ms    Medel senaste sekunden: {average:F2} ms ({_recentSteps.Count} steg)");
+
+            double Avg(Func<StepStats, double> part) => _recentSteps.Average(s => part(s.stats));
+            double paint = _recentSteps.Average(s => s.paintMs);
+            _measureLabel.SetText(
+                $"Per steg, medel senaste sekunden:  kollisioner {Avg(s => s.CollisionMs):F2} ms   constraints {Avg(s => s.ConstraintMs):F2} ms   " +
+                $"integrering {Avg(s => s.IntegrationMs):F2} ms   ritning {paint:F2} ms\n" +
+                $"{stats.VerletCount:N0} Verlets   {stats.ConstraintCount:N0} constraints   {stats.CollisionCount:N0} kollisionspar   " +
+                $"{stats.RingTests:N0} ringtester och {stats.CollisionTests:N0} kollisionstester per steg ({_simulation.SubSteps} delsteg × {_simulation.SolverIterations} varv)");
         }
         private double _lastStatusUpdate;
 

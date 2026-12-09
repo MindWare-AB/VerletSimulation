@@ -32,6 +32,9 @@ namespace VerletCore
         /// </summary>
         public bool IsHeavy { get; set; }
 
+        /// <summary>Ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns. Påverkar inte fysiken.</summary>
+        public bool IsTransparent { get; set; }
+
         /// <summary>Verlets som ligger inuti den här Verleten, t.ex. bollarna i skålen eller de tre inre i en Ball.</summary>
         public List<Verlet> Inner { get; } = new();
 

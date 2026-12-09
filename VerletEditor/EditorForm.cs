@@ -15,6 +15,9 @@ namespace VerletEditor
         private string? _path;
         private bool _dirty;
 
+        // Rörelsedata från File > Import Motion, som sparas i scenfilen så att gången kan spelas upp senare.
+        private SceneMotion? _motion;
+
         /// <summary>Texten som visas i ett popup-fönster när programmet startar, en punkt per rad.</summary>
         private static readonly string HelpText = string.Join("\n\n",
         [
@@ -60,6 +63,7 @@ namespace VerletEditor
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            showAngleMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             hScrollBar.ValueChanged += (_, _) => ApplyScroll();
             vScrollBar.ValueChanged += (_, _) => ApplyScroll();
             zoomTrackBar.ValueChanged += (_, _) =>
@@ -78,14 +82,19 @@ namespace VerletEditor
             removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false);
             duplicateVerletMenuItem.Click += (_, _) => sceneView.DuplicateSelected();
             importVerletsMenuItem.Click += (_, _) => ImportWithDialog();
+            importMotionMenuItem.Click += (_, _) => ImportMotionWithDialog();
             deselectAllVerletsMenuItem.Click += (_, _) => sceneView.DeselectAllVerlets();
             deselectAllConstraintsMenuItem.Click += (_, _) => sceneView.DeselectAllConstraints();
             selectAllVerletsMenuItem.Click += (_, _) => sceneView.SelectAllVerlets();
             selectAllConstraintsMenuItem.Click += (_, _) => sceneView.SelectAllConstraints();
             iterateConstraintsMenuItem.Click += (_, _) => sceneView.IterateConstraints();
+            iterateSettingsMenuItem.Click += (_, _) => ChangeIterateSettings();
+            sceneView.IterationFailed += (_, message) =>
+                MessageBox.Show(this, message, "Iterate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             addDistanceMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Distance);
             addInsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Inside);
             addOutsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Outside);
+            addAngleMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Angle);
             removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true);
             verletMenu.DropDownOpening += (_, _) => UpdateMenus();
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
@@ -103,6 +112,15 @@ namespace VerletEditor
         {
             base.OnShown(e);
             BeginInvoke(() => { using var dialog = new InfoDialog(HelpText, "VerletEditor"); dialog.ShowDialog(this); });
+        }
+
+        /// <summary>Constraint > Iterate Settings: ändrar största antal varv och toleransen för Iterate.</summary>
+        private void ChangeIterateSettings()
+        {
+            using var dialog = new IterateSettingsDialog(sceneView.MaxIterations, sceneView.IterateTolerance);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            sceneView.MaxIterations = dialog.Rounds;
+            sceneView.IterateTolerance = dialog.Tolerance;
         }
 
         // ---- Test ----
@@ -135,8 +153,8 @@ namespace VerletEditor
             if (!TestCollisions.Install(window, _scene))
                 MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                                 "Test", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            // Klick zoomar in och högerklick zoomar ut, kring punkten man klickar på; se TestZoom.
-            TestZoom.Install(window);
+            // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
+            TestCamera.Install(window);
             window.Show(this);
         }
 
@@ -215,12 +233,14 @@ namespace VerletEditor
             _scene = scene;
             _path = path;
             _dirty = false;
+            _motion = null;
 
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingControls = true;
             showDistanceMenuItem.Checked = Count(SceneConstraintType.Distance) <= MaxShownPerType;
             showInsideMenuItem.Checked = Count(SceneConstraintType.Inside) <= MaxShownPerType;
             showOutsideMenuItem.Checked = Count(SceneConstraintType.Outside) <= MaxShownPerType;
+            showAngleMenuItem.Checked = Count(SceneConstraintType.Angle) <= MaxShownPerType;
             _updatingControls = false;
             UpdateVisibleTypes();
 
@@ -246,6 +266,7 @@ namespace VerletEditor
             if (showDistanceMenuItem.Checked) visible.Add(SceneConstraintType.Distance);
             if (showInsideMenuItem.Checked) visible.Add(SceneConstraintType.Inside);
             if (showOutsideMenuItem.Checked) visible.Add(SceneConstraintType.Outside);
+            if (showAngleMenuItem.Checked) visible.Add(SceneConstraintType.Angle);
             sceneView.Invalidate();
         }
 
@@ -255,11 +276,13 @@ namespace VerletEditor
             {
                 // Scenens egen Verlet tas bort medan scenen redigeras; vyn ritar den och Save lägger tillbaka den.
                 var scene = Scene.Load(path);
+                var motion = SceneMotion.ReadFrom(path);
                 SceneRoot.Detach(scene);
                 SetScene(scene, path);
+                _motion = motion;
                 return true;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
                 MessageBox.Show(this, $"Kunde inte öppna {Path.GetFileName(path)}:\n\n{ex.Message}",
                                 "Öppna scen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -273,6 +296,108 @@ namespace VerletEditor
             using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryOpen(dialog.FileName);
+        }
+
+        /// <summary>Ungefär hur lång en människa blir i editorns enheter, i meter.</summary>
+        private const float MotionPersonHeight = 1.8f;
+
+        /// <summary>Radien på en led och den sammanlagda massan för hela skelettet.</summary>
+        private const float MotionJointRadius = 0.04f, MotionTotalMass = 70f;
+
+        /// <summary>
+        /// File > Import Motion: väljer ett skelett (asf) och en rörelse (amc), t.ex. från CMU-databasen i
+        /// mappen MotionData. Skelettets ställning i första bildrutan blir Verlets och constraints: varje
+        /// led en Verlet och varje ben en constraint för fast avstånd med benets längd. Det skalas så att
+        /// människan blir ungefär 1,8 meter lång och ställs på y = 0 vid origo. Rörelsedatan sparas
+        /// sedan med scenen, så att gången kan spelas upp senare.
+        /// </summary>
+        private void ImportMotionWithDialog()
+        {
+            const string filter = "Skelett och rörelse (*.asf;*.amc)|*.asf;*.amc|Alla filer (*.*)|*.*";
+            string? folder = FindMotionDataFolder();
+            using var dialog = new OpenFileDialog
+            {
+                Filter = filter,
+                Multiselect = true,
+                Title = "Importera rörelse: välj skelettet (asf) och rörelsen (amc)",
+                InitialDirectory = folder ?? ""
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            string? asf = dialog.FileNames.FirstOrDefault(f => f.EndsWith(".asf", StringComparison.OrdinalIgnoreCase));
+            string? amc = dialog.FileNames.FirstOrDefault(f => f.EndsWith(".amc", StringComparison.OrdinalIgnoreCase));
+            // Valdes bara den ena frågas efter den andra, i samma mapp.
+            string start = Path.GetDirectoryName(dialog.FileName) ?? "";
+            asf ??= AskFor("asf", "Välj skelettet (asf) till rörelsen", start);
+            amc ??= AskFor("amc", "Välj rörelsen (amc) till skelettet", start);
+            if (asf == null || amc == null) return;
+
+            SceneMotion motion;
+            try
+            {
+                motion = SceneMotion.Load(asf, amc);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
+            {
+                MessageBox.Show(this, $"Kunde inte läsa rörelsen:\n\n{ex.Message}", "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Ställningen i första bildrutan, skalad till ungefär 1,8 m och ställd på y = 0 vid origo.
+            var positions = motion.JointPositions(0);
+            float minY = positions.Values.Min(p => p.Y), maxY = positions.Values.Max(p => p.Y);
+            float height = maxY - minY;
+            if (!(height > 0f))
+            {
+                MessageBox.Show(this, "Skelettet har ingen höjd i första bildrutan.", "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            float scale = MotionPersonHeight / height;
+            var root = positions[SceneMotion.RootName];
+            var offset = new System.Numerics.Vector3(-root.X * scale, MotionJointRadius - minY * scale, -root.Z * scale);
+            motion.Scale = scale;
+            motion.Offset = [offset.X, offset.Y, offset.Z];
+
+            // Vänster sida blå och höger sida orange, så att det går att se vilken som är vilken.
+            static Color ColorOf(string name) =>
+                name.StartsWith('l') && name != "lowerback" && name != "lowerneck" ? Color.FromArgb(70, 150, 230)
+                : name.StartsWith('r') && name != SceneMotion.RootName ? Color.FromArgb(235, 130, 60)
+                : Color.FromArgb(200, 200, 210);
+            var joints = positions.Select(kv => (kv.Key, kv.Value * scale + offset, ColorOf(kv.Key))).ToList();
+            var bones = motion.Skeleton.Bones.Select(b => (b.Parent, b.Name)).ToList();
+            // En vinkel vid varje led där två ben möts, med gränser från ledens limits eller annars från rörelsen.
+            var angles = motion.JointAngles()
+                .Select(a => (a.A, a.Joint, a.B, (float)a.Min, (float)a.Max))
+                .ToList();
+            var ids = sceneView.AddSkeleton(joints, bones, angles, MotionJointRadius, MotionTotalMass / joints.Count, Path.GetFileName(amc));
+
+            motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
+            if (_motion != null)
+                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar.",
+                                "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _motion = motion;
+            MarkDirty();
+
+            string? AskFor(string extension, string title, string directory)
+            {
+                using var ask = new OpenFileDialog
+                {
+                    Filter = $"{extension}-fil (*.{extension})|*.{extension}|Alla filer (*.*)|*.*",
+                    Title = title,
+                    InitialDirectory = directory
+                };
+                return ask.ShowDialog(this) == DialogResult.OK ? ask.FileName : null;
+            }
+        }
+
+        /// <summary>Mappen MotionData bredvid projektet, letad uppåt från programmets mapp, eller null.</summary>
+        private static string? FindMotionDataFolder()
+        {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "MotionData");
+                if (Directory.Exists(candidate)) return candidate;
+            }
+            return null;
         }
 
         /// <summary>Verlet > Import: väljer en scenfil och lägger till dess Verlets och constraints i den öppna scenen.</summary>
@@ -313,6 +438,7 @@ namespace VerletEditor
             try
             {
                 SceneRoot.SaveWithRoot(_scene, path);
+                if (_motion != null) SceneMotion.AppendTo(path, _motion);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -397,6 +523,8 @@ namespace VerletEditor
             var b = _scene.Find(constraint.B);
             if (a == null || b == null) return "Constrainten pekar på en Verlet som inte finns.";
             if (type == constraint.Type) return null;
+            if (type == SceneConstraintType.Angle || constraint.Type == SceneConstraintType.Angle)
+                return "En vinkel gäller tre Verlets och kan inte bytas till en constraint mellan två, eller tvärtom. Lägg till en ny med Constraint > Add.";
 
             string? problem =
                 _scene.Constraints.Any(c => c != constraint && c.Type == type && c.Connects(a.Id, b.Id))

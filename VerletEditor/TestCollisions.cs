@@ -114,6 +114,12 @@ namespace VerletEditor
             var rebuilt = new List<Constraint>();
             foreach (var c in simulation.Constraints)
             {
+                // En vinkel löses som den är, mellan de tre Verlets den gäller; ringarna är tunga och rör sig inte av den.
+                if (c is AngleConstraint)
+                {
+                    rebuilt.Add(c);
+                    continue;
+                }
                 compositeOf.TryGetValue(c.A, out var ca);
                 compositeOf.TryGetValue(c.B, out var cb);
                 if (c is InsideConstraint && cb != null && cb.Descendants.Contains(c.A)) continue; // inre mot sin egen ring
@@ -154,6 +160,7 @@ namespace VerletEditor
             var nested = new HashSet<(int, int)>();
             foreach (var c in simulation.Constraints)
             {
+                if (c is AngleConstraint) continue; // ändpunkterna i en vinkel kan fortfarande stöta i varandra
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }

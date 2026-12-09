@@ -129,7 +129,8 @@ namespace VerletEditor
             _scene == null ? [] : _scene.Verlets.Where(v => v.Parent != null).Select(v => v.Id).ToHashSet();
 
         /// <summary>En constraint mellan inre Verlets, eller mellan en inre och något annat, kan inte markeras.</summary>
-        private static bool IsInternal(SceneConstraint c, HashSet<int> inner) => inner.Contains(c.A) || inner.Contains(c.B);
+        private static bool IsInternal(SceneConstraint c, HashSet<int> inner) =>
+            inner.Contains(c.A) || inner.Contains(c.B) || (c.Joint is int joint && inner.Contains(joint));
 
         /// <summary>Alla Verlets inuti de givna, på alla nivåer, men inte de givna själva.</summary>
         private List<SceneVerlet> DescendantsOf(IEnumerable<SceneVerlet> verlets)
@@ -272,6 +273,7 @@ namespace VerletEditor
         private bool _placingVerlet;
         private SceneConstraintType? _pendingConstraint;
         private SceneVerlet? _pendingFirst;   // för inuti och utanför: den yttre, t.ex. skålen
+        private SceneVerlet? _pendingJoint;   // för vinkel: ledpunkten, den andra som klickades
         private int _pendingAdded;            // hur många constraints som lagts till mot den yttre
 
         public SceneView()
@@ -290,6 +292,7 @@ namespace VerletEditor
         {
             SceneConstraintType.Distance => "fast avstånd",
             SceneConstraintType.Inside => "inuti",
+            SceneConstraintType.Angle => "vinkel",
             _ => "utanför"
         };
 
@@ -450,7 +453,7 @@ namespace VerletEditor
                 float r = ScreenRadius(v);
                 using var fill = new SolidBrush(Color.FromArgb(22, v.Color));
                 using var pen = new Pen(v.Color, width * 1.5f);
-                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                if (!v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
                 if (v.Heavy) DrawPin(g, c, v.Color);
             }
@@ -475,12 +478,32 @@ namespace VerletEditor
             var byId = _scene.Verlets.ToDictionary(v => v.Id);
             var related = RelatedIds();
             // De framhävda ritas sist, så att de ligger ovanpå de andra.
-            foreach (var constraint in _scene.Constraints.OrderBy(c => related.Contains(c.A) || related.Contains(c.B)))
+            bool Related(SceneConstraint c) => related.Contains(c.A) || related.Contains(c.B) || (c.Joint is int j && related.Contains(j));
+            foreach (var constraint in _scene.Constraints.OrderBy(Related))
             {
                 bool selected = IsSelectedConstraint(constraint);
-                bool highlighted = related.Contains(constraint.A) || related.Contains(constraint.B);
+                bool highlighted = Related(constraint);
                 if (!selected && !highlighted && !IsVisible(constraint)) continue;
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
+                // Vinkel: en liten båge vid ledpunkten, mellan riktningarna mot ändpunkterna.
+                if (constraint.Type == SceneConstraintType.Angle)
+                {
+                    if (ArcOf(constraint, byId) is not { } arc) continue;
+                    void DrawArc(Pen p) => g.DrawArc(p, arc.Center.X - arc.Radius, arc.Center.Y - arc.Radius, 2 * arc.Radius, 2 * arc.Radius, arc.Start, arc.Sweep);
+                    if (highlighted)
+                    {
+                        using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
+                        DrawArc(glow);
+                    }
+                    if (selected)
+                    {
+                        using var halo = new Pen(Color.Gold, width * (ReferenceEquals(constraint, _selected) ? 3f : 2.5f));
+                        DrawArc(halo);
+                    }
+                    using var arcPen = new Pen(ColorOf(constraint.Type), highlighted ? width * 1.6f : width);
+                    DrawArc(arcPen);
+                    continue;
+                }
                 // Att de inre ligger inuti sin egen sammansatta Verlet syns redan på dess ring, utom när
                 // den sammansatta är markerad och alla dess constraints framhävs.
                 if (constraint.Type == SceneConstraintType.Inside && va.Parent == vb.Id && !highlighted) continue;
@@ -518,6 +541,56 @@ namespace VerletEditor
                 using var pen = new Pen(ColorOf(type), width * 1.5f);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
+            // Ledpunkten för en vinkel som håller på att läggas till får en dubbel ring.
+            if (_pendingJoint != null && _pendingConstraint is { } angleType)
+            {
+                var c = ToScreen(_pendingJoint);
+                using var pen = new Pen(ColorOf(angleType), width * 1.5f);
+                foreach (float extra in new[] { 2f, 4f })
+                {
+                    float r = ScreenRadius(_pendingJoint) + extra * width;
+                    g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+                }
+            }
+        }
+
+        /// <summary>Var en vinkel ritas i vyn: en båge kring ledpunkten, i grader medurs som Graphics.DrawArc.</summary>
+        private readonly record struct Arc(PointF Center, float Radius, float Start, float Sweep);
+
+        /// <summary>
+        /// Bågen för en vinkel: kring ledpunkten, från riktningen mot A till riktningen mot B den kortaste
+        /// vägen, med en radie strax utanför ledpunkten och högst en bit in på de kortaste av strecken. Null
+        /// om en Verlet saknas, eller om en ändpunkt ligger på ledpunkten i vyn.
+        /// </summary>
+        private Arc? ArcOf(SceneConstraint c, Dictionary<int, SceneVerlet> byId)
+        {
+            if (c.Joint is not int jointId || !byId.TryGetValue(jointId, out var joint) ||
+                !byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) return null;
+            PointF j = ToScreen(joint), a = ToScreen(va), b = ToScreen(vb);
+            float la = MathF.Sqrt((a.X - j.X) * (a.X - j.X) + (a.Y - j.Y) * (a.Y - j.Y)), lb = MathF.Sqrt((b.X - j.X) * (b.X - j.X) + (b.Y - j.Y) * (b.Y - j.Y));
+            if (la < 1f || lb < 1f) return null;
+            float scale = DeviceDpi / 96f;
+            float radius = MathF.Max(ScreenRadius(joint) + 4f * scale, MathF.Min(16f * scale, 0.45f * MathF.Min(la, lb)));
+            float start = MathF.Atan2(a.Y - j.Y, a.X - j.X) * 180f / MathF.PI;
+            float end = MathF.Atan2(b.Y - j.Y, b.X - j.X) * 180f / MathF.PI;
+            float sweep = end - start;
+            while (sweep > 180f) sweep -= 360f;
+            while (sweep <= -180f) sweep += 360f;
+            if (MathF.Abs(sweep) < 1f) sweep = sweep < 0f ? -1f : 1f; // syns även när strecken ligger på varandra i vyn
+            return new Arc(j, radius, start, sweep);
+        }
+
+        /// <summary>Om punkten ligger på bågen, inom <paramref name="tolerance"/> pixlar.</summary>
+        private static bool OnArc(Arc arc, Point p, float tolerance)
+        {
+            if (MathF.Abs(Distance(arc.Center, p) - arc.Radius) > tolerance) return false;
+            float angle = MathF.Atan2(p.Y - arc.Center.Y, p.X - arc.Center.X) * 180f / MathF.PI;
+            float from = arc.Sweep >= 0f ? arc.Start : arc.Start + arc.Sweep;
+            float offset = angle - from;
+            while (offset < 0f) offset += 360f;
+            while (offset >= 360f) offset -= 360f;
+            float slack = arc.Radius > 0f ? tolerance / arc.Radius * 180f / MathF.PI : 0f;
+            return offset <= MathF.Abs(arc.Sweep) + slack || offset >= 360f - slack;
         }
 
         /// <summary>
@@ -544,7 +617,7 @@ namespace VerletEditor
                 float r = ScreenRadius(v);
                 using var fill = new SolidBrush(Color.FromArgb(45, Lighten(v.Color, 0.35f)));
                 using var pen = new Pen(Lighten(v.Color, 0.6f), width);
-                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                if (!v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
                 if (v.Heavy) DrawPin(g, c, Lighten(v.Color, 0.6f));
             }
@@ -552,6 +625,14 @@ namespace VerletEditor
             {
                 var c = ToScreen(v);
                 float r = ScreenRadius(v);
+                if (v.Transparent)
+                {
+                    // Genomskinlig: bara kantlinjen i Verletens färg, så att det som ligger inuti syns.
+                    using var outline = new Pen(v.Color, 1.5f);
+                    g.DrawEllipse(outline, c.X - r, c.Y - r, 2 * r, 2 * r);
+                    if (v.Heavy) DrawPin(g, c, v.Color);
+                    continue;
+                }
                 using var fill = new SolidBrush(v.Color);
                 using var pen = new Pen(Darken(v.Color), 1.5f);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
@@ -568,6 +649,7 @@ namespace VerletEditor
         private bool IsVisible(SceneConstraint constraint) =>
             VisibleConstraintTypes.Contains(constraint.Type) ||
             IsSelectedVerlet(constraint.A) || IsSelectedVerlet(constraint.B) ||
+            (constraint.Joint is int joint && IsSelectedVerlet(joint)) ||
             (_pendingFirst != null && constraint.Type == _pendingConstraint && constraint.Involves(_pendingFirst.Id));
 
         /// <summary>Ett kors i mitten visar att Verleten är tung (Heavy) och aldrig rör sig.</summary>
@@ -718,6 +800,14 @@ namespace VerletEditor
             // Alla constraints, även inuti, träffas på strecket mellan mittpunkterna.
             foreach (var c in visible)
             {
+                // Vinkel: på bågen vid ledpunkten.
+                if (c.Type == SceneConstraintType.Angle)
+                {
+                    if (ArcOf(c, byId) is { } arc && OnArc(arc, screen, tolerance) &&
+                        !(byId.TryGetValue(c.Joint!.Value, out var joint) && InsideComposite(joint)))
+                        return c;
+                    continue;
+                }
                 if (!byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) continue;
                 PointF a = ToScreen(va), b = ToScreen(vb);
                 if (DistanceToSegment(screen, a, b) > tolerance) continue;
@@ -813,9 +903,27 @@ namespace VerletEditor
         {
             if (_scene == null) return;
             CancelPending();
-            if (_scene.Verlets.Count < 2)
+            if (_scene.Verlets.Count < (type == SceneConstraintType.Angle ? 3 : 2))
             {
-                StatusMessage = "Det behövs minst två Verlets för en constraint.";
+                StatusMessage = type == SceneConstraintType.Angle
+                    ? "Det behövs minst tre Verlets för en vinkel."
+                    : "Det behövs minst två Verlets för en constraint.";
+                return;
+            }
+
+            // Vinkel med tre markerade Verlets: den som markerades i mitten är ledpunkten, direkt.
+            if (type == SceneConstraintType.Angle && _selectedVerlets.Count == 3)
+            {
+                if (TryAddAngle(_selectedVerlets[0], _selectedVerlets[1], _selectedVerlets[2], out var problem) is { } added)
+                    Selected = added;
+                else
+                    ReportError(problem!);
+                Invalidate();
+                return;
+            }
+            if (type == SceneConstraintType.Angle && _selectedVerlets.Count > 3)
+            {
+                ReportError($"Markera exakt tre Verlets för en vinkel, inte {_selectedVerlets.Count}: en ändpunkt, ledpunkten och den andra ändpunkten, i den ordningen.");
                 return;
             }
 
@@ -855,6 +963,7 @@ namespace VerletEditor
             {
                 SceneConstraintType.Distance => "Add constraint fast avstånd: klicka på första Verleten. Esc avbryter.",
                 SceneConstraintType.Inside => "Add constraint inuti: klicka på en Verlet, och sedan på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc avbryter.",
+                SceneConstraintType.Angle => "Add constraint vinkel: klicka på den första ändpunkten, sedan på ledpunkten och sist på den andra ändpunkten. Esc avbryter.",
                 _ => $"Add constraint {NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter."
             };
             Focus();
@@ -918,6 +1027,7 @@ namespace VerletEditor
             _placingVerlet = false;
             _pendingConstraint = null;
             _pendingFirst = null;
+            _pendingJoint = null;
             _pendingAdded = 0;
             StatusMessage = summary;
             Invalidate();
@@ -1064,9 +1174,111 @@ namespace VerletEditor
             Invalidate();
         }
 
+        /// <summary>Standardintervallet för en ny vinkel: vinkeln den har nu, plus och minus så här många grader.</summary>
+        public const float DefaultAngleRange = 30f;
+
+        /// <summary>
+        /// Lägger till en vinkel vid <paramref name="joint"/> mellan ändpunkterna <paramref name="a"/> och
+        /// <paramref name="b"/>, med vinkeln de har nu plus och minus <see cref="DefaultAngleRange"/> grader som
+        /// minsta och största vinkel. Returnerar den, eller null och varför inte.
+        /// </summary>
+        private SceneConstraint? TryAddAngle(SceneVerlet a, SceneVerlet joint, SceneVerlet b, out string? problem)
+        {
+            problem = null;
+            var three = new[] { a, joint, b };
+            for (int i = 0; i < 3; i++)
+                for (int k = i + 1; k < 3; k++)
+                {
+                    if (ReferenceEquals(three[i], three[k]))
+                    {
+                        problem = "En vinkel behöver tre olika Verlets.";
+                        return null;
+                    }
+                    if (CrossingProblem(three[i], three[k]) is { } crossing)
+                    {
+                        problem = crossing + " Ingen vinkel skapades.";
+                        return null;
+                    }
+                }
+            if (_scene!.Constraints.Any(c => c.Type == SceneConstraintType.Angle && c.Joint == joint.Id && c.Connects(a.Id, b.Id)))
+            {
+                problem = $"Det finns redan en vinkel vid Verlet {joint.Id} mellan Verlet {a.Id} och {b.Id}.";
+                return null;
+            }
+            float angle = AngleConstraint.AngleAt(a.Position, joint.Position, b.Position);
+            if (float.IsNaN(angle))
+            {
+                problem = $"Verlet {(Vector3.Distance(a.Position, joint.Position) < 1e-6f ? a.Id : b.Id)} ligger på ledpunkten {joint.Id}, så det finns ingen vinkel att hålla.";
+                return null;
+            }
+            var constraint = new SceneConstraint
+            {
+                Type = SceneConstraintType.Angle,
+                A = a.Id,
+                B = b.Id,
+                Joint = joint.Id,
+                MinAngle = MathF.Round(MathF.Max(0f, angle - DefaultAngleRange), 1),
+                MaxAngle = MathF.Round(MathF.Min(180f, angle + DefaultAngleRange), 1)
+            };
+            _scene.Constraints.Add(constraint);
+            StatusMessage = $"Vinkel tillagd vid Verlet {joint.Id} mellan Verlet {a.Id} och {b.Id}: nu {angle:0.#}°, tillåtet {constraint.MinAngle:0.#}–{constraint.MaxAngle:0.#}°. Ändra gränserna i egenskapsfönstret.";
+            SceneChanged?.Invoke(this, EventArgs.Empty);
+            return constraint;
+        }
+
+        /// <summary>
+        /// Ett klick medan en vinkel läggs till: först den ena ändpunkten, sedan ledpunkten och sist den
+        /// andra ändpunkten. Efter det tredje klicket läggs vinkeln till och markeras.
+        /// </summary>
+        private void PickForAngle(SceneVerlet verlet)
+        {
+            if (_pendingFirst == null)
+            {
+                _pendingFirst = verlet;
+                StatusMessage = $"Verlet {verlet.Id} är den första ändpunkten: klicka på ledpunkten. Esc avbryter.";
+            }
+            else if (_pendingJoint == null)
+            {
+                if (ReferenceEquals(verlet, _pendingFirst))
+                {
+                    StatusMessage = $"Verlet {verlet.Id} är redan vald. Klicka på ledpunkten, eller Esc.";
+                    return;
+                }
+                _pendingJoint = verlet;
+                StatusMessage = $"Verlet {verlet.Id} är ledpunkten: klicka på den andra ändpunkten. Esc avbryter.";
+            }
+            else
+            {
+                if (ReferenceEquals(verlet, _pendingFirst) || ReferenceEquals(verlet, _pendingJoint))
+                {
+                    StatusMessage = $"Verlet {verlet.Id} är redan vald. Klicka på den andra ändpunkten, eller Esc.";
+                    return;
+                }
+                if (TryAddAngle(_pendingFirst, _pendingJoint, verlet, out var problem) is { } added)
+                {
+                    string message = StatusMessage;
+                    _pendingConstraint = null;
+                    _pendingFirst = null;
+                    _pendingJoint = null;
+                    Selected = added;
+                    StatusMessage = message;
+                }
+                else
+                {
+                    ReportError(problem! + " Klicka på en annan ändpunkt, eller Esc.");
+                }
+            }
+            Invalidate();
+        }
+
         private void PickForConstraint(SceneVerlet verlet, SceneConstraintType type)
         {
             if (_scene == null) return;
+            if (type == SceneConstraintType.Angle)
+            {
+                PickForAngle(verlet);
+                return;
+            }
             if (_pendingFirst == null)
             {
                 _pendingFirst = verlet;
@@ -1150,7 +1362,7 @@ namespace VerletEditor
 
             // En sammansatt Verlet tas bort tillsammans med allt den innehåller.
             var ids = WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
-            removedConstraints += _scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B));
+            removedConstraints += _scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B) || (c.Joint is int j && ids.Contains(j)));
             _scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
 
             StatusMessage = removeVerlets.Count switch
@@ -1202,13 +1414,18 @@ namespace VerletEditor
             foreach (var c in _scene.Constraints.ToList())
             {
                 bool a = copyOf.TryGetValue(c.A, out var copyA), b = copyOf.TryGetValue(c.B, out var copyB);
-                if (!a && !b) continue;
+                SceneVerlet? copyJoint = null;
+                bool joint = c.Joint is int j && copyOf.TryGetValue(j, out copyJoint);
+                if (!a && !b && !joint) continue;
                 _scene.Constraints.Add(new SceneConstraint
                 {
                     Type = c.Type,
                     A = a ? copyA!.Id : c.A,
                     B = b ? copyB!.Id : c.B,
-                    Distance = c.Distance
+                    Distance = c.Distance,
+                    Joint = joint ? copyJoint!.Id : c.Joint,
+                    MinAngle = c.MinAngle,
+                    MaxAngle = c.MaxAngle
                 });
                 copiedConstraints++;
             }
@@ -1245,6 +1462,61 @@ namespace VerletEditor
         /// får en constraint för inuti mot ringen. De importerade Verlets och constraints får nya id efter
         /// scenens största, så att de inte krockar, och positionerna behålls. Den sammansatta blir markerad.
         /// </summary>
+        /// <summary>
+        /// File > Import Motion: lägger till ett skelett som Verlets och constraints. Varje led blir en
+        /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. De nya
+        /// Verlets markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// </summary>
+        public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
+                                                   IReadOnlyList<(string a, string b)> bones,
+                                                   IReadOnlyList<(string a, string joint, string b, float min, float max)> angles,
+                                                   float radius, float mass, string sourceName)
+        {
+            if (_scene == null) return [];
+            CancelPending();
+            var ids = new Dictionary<string, int>();
+            var added = new List<SceneVerlet>();
+            foreach (var (name, position, color) in joints)
+            {
+                var verlet = new SceneVerlet { Id = _scene.NextId(), Position = position, Radius = radius, Mass = mass, Color = color };
+                _scene.Verlets.Add(verlet);
+                added.Add(verlet);
+                ids[name] = verlet.Id;
+            }
+            int constraints = 0;
+            foreach (var (a, b) in bones)
+            {
+                var va = _scene.Find(ids[a])!;
+                var vb = _scene.Find(ids[b])!;
+                _scene.Constraints.Add(new SceneConstraint
+                {
+                    Type = SceneConstraintType.Distance,
+                    A = va.Id,
+                    B = vb.Id,
+                    Distance = MathF.Max(0.001f, Vector3.Distance(va.Position, vb.Position))
+                });
+                constraints++;
+            }
+            // En vinkel vid varje led som har två ben, med ledpunkten i mitten.
+            foreach (var (a, joint, b, min, max) in angles)
+                _scene.Constraints.Add(new SceneConstraint
+                {
+                    Type = SceneConstraintType.Angle,
+                    A = ids[a],
+                    B = ids[b],
+                    Joint = ids[joint],
+                    MinAngle = Math.Clamp(min, 0f, 180f),
+                    MaxAngle = Math.Clamp(max, 0f, 180f)
+                });
+            ResetCompositePositions();
+            SetSelection(added, [], added.LastOrDefault());
+            StatusMessage = $"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {constraints} ben constraints för fast avstånd och {angles.Count} vinklar vid lederna.";
+            GrowToFit();
+            SceneChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
+            return ids;
+        }
+
         public void ImportScene(Scene imported, string sourceName)
         {
             if (_scene == null) return;
@@ -1270,7 +1542,8 @@ namespace VerletEditor
                 Radius = radius,
                 Mass = root?.Mass ?? top.Sum(v => v.Mass),
                 Color = root?.Color ?? CompositeColor,
-                Heavy = root?.Heavy ?? false
+                Heavy = root?.Heavy ?? false,
+                Transparent = root?.Transparent ?? false
             };
 
             var idMap = new Dictionary<int, int>();
@@ -1288,7 +1561,11 @@ namespace VerletEditor
                 copy.Parent = v.Parent is int parent ? idMap[parent] : composite.Id;
 
             var constraints = imported.Constraints
-                .Select(c => new SceneConstraint { Type = c.Type, A = idMap[c.A], B = idMap[c.B], Distance = c.Distance })
+                .Select(c => new SceneConstraint
+                {
+                    Type = c.Type, A = idMap[c.A], B = idMap[c.B], Distance = c.Distance,
+                    Joint = c.Joint is int j ? idMap[j] : null, MinAngle = c.MinAngle, MaxAngle = c.MaxAngle
+                })
                 .ToList();
             // Varje Verlet på översta nivån hålls inuti ringen, så att den sammansatta hänger ihop i simuleringen.
             constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = idMap[v.Id], B = composite.Id }));
@@ -1305,18 +1582,35 @@ namespace VerletEditor
             Invalidate();
         }
 
-        /// <summary>Största antal varv för Iterate.</summary>
-        public const int MaxIterations = 1000;
+        /// <summary>Standardvärdet för största antal varv i Iterate.</summary>
+        public const int DefaultMaxIterations = 1000;
 
-        /// <summary>Hur nära, i meter, en constraint måste vara uppfylld för att Iterate ska räkna den som uppfylld.</summary>
-        public const float IterateTolerance = 0.0001f;
+        /// <summary>Standardvärdet för toleransen i Iterate: 0,1 mm.</summary>
+        public const float DefaultIterateTolerance = 0.0001f;
+
+        /// <summary>Största antal varv för Iterate. Ändras under Constraint > Iterate Settings.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int MaxIterations { get; set; } = DefaultMaxIterations;
 
         /// <summary>
-        /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda,
-        /// eller tills <see cref="MaxIterations"/> varv är nådda. Varje varv löser alla constraints en
-        /// gång, med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse
-        /// mellan varven. Tunga Verlets flyttas inte, eftersom deras inversa massa är 0. Till sist skrivs
-        /// de nya positionerna tillbaka till scenen och vyn ritas om.
+        /// Hur nära, i meter, varje constraint måste vara uppfylld för att Iterate ska räkna den som
+        /// uppfylld. Ändras under Constraint > Iterate Settings.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float IterateTolerance { get; set; } = DefaultIterateTolerance;
+
+        /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
+        public event EventHandler<string>? IterationFailed;
+
+        /// <summary>
+        /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda inom
+        /// <see cref="IterateTolerance"/>. Varje varv löser alla constraints en gång, med samma constraint-klasser
+        /// som simuleringen, men utan gravitation och utan rörelse mellan varven. Tunga Verlets flyttas inte,
+        /// eftersom deras inversa massa är 0. Lyckas det skrivs de nya positionerna tillbaka till scenen och vyn
+        /// ritas om. Är inte alla constraints uppfyllda när <see cref="MaxIterations"/> varv är nådda avbryts
+        /// iterationen: scenen lämnas som den var, och ett felmeddelande med det största felet visas.
         /// </summary>
         public void IterateConstraints()
         {
@@ -1332,7 +1626,24 @@ namespace VerletEditor
                 rounds++;
                 worst = WorstError(built.Constraints, out _);
             }
-            WorstError(built.Constraints, out var worstConstraint);
+
+            if (worst > IterateTolerance)
+            {
+                WorstError(built.Constraints, out var worstConstraint);
+                int index = worstConstraint != null ? built.Constraints.IndexOf(worstConstraint) : -1;
+                var c = index >= 0 ? _scene.Constraints[index] : null;
+                string which = c == null ? "" : c.Type == SceneConstraintType.Angle
+                    ? $", i vinkeln vid Verlet {c.Joint} mellan Verlet {c.A} och {c.B}"
+                    : $", i constraint {NameOf(c.Type)} mellan Verlet {c.A} och {c.B}";
+                StatusMessage = $"Iterate avbröts: ingen lösning efter {MaxIterations} varv; största fel {FormatError(worst)}.";
+                IterationFailed?.Invoke(this,
+                    $"Ingen lösning hittades där alla constraints är uppfyllda.\n\n" +
+                    $"Efter {MaxIterations:N0} varv är det största felet {FormatError(worst)}{which}. " +
+                    $"Toleransen är {FormatError(IterateTolerance)}.\n\n" +
+                    "Iterationen avbröts, och scenen har inte ändrats. Antalet varv och toleransen kan ändras under Constraint > Iterate Settings.");
+                Invalidate();
+                return;
+            }
 
             // SceneBuilder bygger Verlets i samma ordning som scenen.
             int moved = 0;
@@ -1345,26 +1656,21 @@ namespace VerletEditor
                 moved++;
             }
 
-            if (worst <= IterateTolerance)
-                StatusMessage = rounds == 0
-                    ? "Iterate: alla constraints var redan uppfyllda."
-                    : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.";
-            else
-            {
-                int index = worstConstraint != null ? built.Constraints.IndexOf(worstConstraint) : -1;
-                var c = index >= 0 ? _scene.Constraints[index] : null;
-                string which = c != null ? $" i constraint {NameOf(c.Type)} mellan Verlet {c.A} och {c.B}" : "";
-                StatusMessage = $"Iterate: inte alla constraints uppfyllda efter {MaxIterations} varv; största fel {worst * 1000f:F1} mm{which}. {moved} Verlets flyttades.";
-            }
+            StatusMessage = rounds == 0
+                ? "Iterate: alla constraints var redan uppfyllda."
+                : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.";
 
             ResetCompositePositions(); // de inre har flyttats av sina constraints, inte med ringen
             GrowToFit();
             if (moved > 0) SceneChanged?.Invoke(this, EventArgs.Empty);
-            SelectionChanged?.Invoke(this, EventArgs.Empty); // så att positionerna i panelen och egenskapsfönstret följer med
+            SelectionChanged?.Invoke(this, EventArgs.Empty); // så att positionerna i egenskapsfönstret följer med
             Invalidate();
             Update(); // rita om direkt
         }
 
+        /// <summary>Ett fel i meter som text: i millimeter, eller i meter när det är stort.</summary>
+        private static string FormatError(float meters) =>
+            meters >= 1f ? $"{meters:0.###} m" : $"{meters * 1000f:0.###} mm";
         /// <summary>Det största felet i meter bland alla constraints, och vilken constraint det är.</summary>
         private static float WorstError(List<Constraint> constraints, out Constraint? worstConstraint)
         {
@@ -1376,6 +1682,9 @@ namespace VerletEditor
                 float error = c switch
                 {
                     DistanceConstraint dc => MathF.Abs(d - dc.Distance),
+                    // Vinkel: felet i grader som båglängd i meter vid den närmaste ändpunkten.
+                    AngleConstraint ac => ac.AngleError * MathF.PI / 180f *
+                        MathF.Min(Vector3.Distance(ac.A.Position, ac.Joint.Position), Vector3.Distance(ac.B.Position, ac.Joint.Position)),
                     InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
                     _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)
                 };

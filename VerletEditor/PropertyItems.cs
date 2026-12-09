@@ -43,6 +43,14 @@ namespace VerletEditor
             get => verlet.Heavy;
             set => verlet.Heavy = value;
         }
+
+        [Category("Ny Verlet"), DisplayName("Transparent")]
+        [Description("Om nästa nya Verlet ska vara genomskinlig: den ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns.")]
+        public bool Transparent
+        {
+            get => verlet.Transparent;
+            set => verlet.Transparent = value;
+        }
     }
 
     public class VerletProperties
@@ -84,6 +92,14 @@ namespace VerletEditor
         {
             get => _verlet.Heavy;
             set => _verlet.Heavy = value;
+        }
+
+        [Category("Egenskaper"), DisplayName("Transparent")]
+        [Description("En genomskinlig Verlet ritas bara som en kantlinje utan fyllning, i editorn och i testsimuleringen, så att det som ligger inuti syns. Påverkar inte simuleringen.")]
+        public bool Transparent
+        {
+            get => _verlet.Transparent;
+            set => _verlet.Transparent = value;
         }
 
         [Category("Position"), DisplayName("x (m)")]
@@ -137,7 +153,7 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("Typ")]
-        [Description("Distance: fast avstånd. Inside: A ska vara inuti B. Outside: A och B får inte överlappa.")]
+        [Description("Distance: fast avstånd. Inside: A ska vara inuti B. Outside: A och B får inte överlappa. Angle: vinkeln vid ledpunkten mellan A och B hålls mellan minsta och största vinkel; en vinkel kan inte bytas till en annan typ eller tvärtom.")]
         public SceneConstraintType Type
         {
             get => _constraint.Type;
@@ -155,6 +171,45 @@ namespace VerletEditor
         [Category("Constraint"), DisplayName("B (Verlet-id)"), ReadOnly(true)]
         public int B => _constraint.B;
 
+        [Category("Constraint"), DisplayName("Ledpunkt (Verlet-id)"), ReadOnly(true)]
+        [Description("För Angle: Verleten där vinkeln mellan riktningarna mot A och B mäts.")]
+        public int? Joint => _constraint.Joint;
+
+        [Category("Constraint"), DisplayName("Minsta vinkel (°)")]
+        [Description("För Angle: den minsta tillåtna vinkeln vid ledpunkten, 0–180 grader. 180° är rakt.")]
+        public float? MinAngle
+        {
+            get => _constraint.MinAngle;
+            set => SetAngle(value, isMin: true);
+        }
+
+        [Category("Constraint"), DisplayName("Största vinkel (°)")]
+        [Description("För Angle: den största tillåtna vinkeln vid ledpunkten, 0–180 grader. 180° är rakt.")]
+        public float? MaxAngle
+        {
+            get => _constraint.MaxAngle;
+            set => SetAngle(value, isMin: false);
+        }
+
+        private void SetAngle(float? value, bool isMin)
+        {
+            if (_constraint.Type != SceneConstraintType.Angle)
+            {
+                if (_oneOfSeveral) return; // de andra markerade som är vinklar får värdet
+                throw new InvalidOperationException("Bara en vinkel har en minsta och en största vinkel.");
+            }
+            if (value is not float angle || !(angle >= 0f && angle <= 180f))
+                throw new ArgumentOutOfRangeException(nameof(value), "Vinkeln måste vara mellan 0 och 180 grader.");
+            float other = (isMin ? _constraint.MaxAngle : _constraint.MinAngle) ?? (isMin ? 180f : 0f);
+            if (isMin ? angle > other : angle < other)
+            {
+                if (_oneOfSeveral) return; // gäller bara de markerade vinklar där det går ihop
+                throw new ArgumentOutOfRangeException(nameof(value), isMin
+                    ? $"Den minsta vinkeln får inte vara större än den största, {other:0.#}°."
+                    : $"Den största vinkeln får inte vara mindre än den minsta, {other:0.#}°.");
+            }
+            if (isMin) _constraint.MinAngle = angle; else _constraint.MaxAngle = angle;
+        }
         [Category("Constraint"), DisplayName("Avstånd (m)")]
         [Description("Avståndet mellan mittpunkterna. Gäller bara fast avstånd (Distance).")]
         public float? Distance
@@ -172,6 +227,8 @@ namespace VerletEditor
             }
         }
 
-        public override string ToString() => $"Constraint {_constraint.Type} {_constraint.A}–{_constraint.B}";
+        public override string ToString() => _constraint.Type == SceneConstraintType.Angle
+            ? $"Constraint Angle {_constraint.A}–{_constraint.Joint}–{_constraint.B}"
+            : $"Constraint {_constraint.Type} {_constraint.A}–{_constraint.B}";
     }
 }

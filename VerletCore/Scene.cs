@@ -35,6 +35,12 @@ namespace VerletCore
         public bool Heavy { get; set; }
 
         /// <summary>
+        /// En genomskinlig Verlet ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns.
+        /// Påverkar bara hur den ritas, inte simuleringen. Saknas fältet i en äldre scenfil är det false.
+        /// </summary>
+        public bool Transparent { get; set; }
+
+        /// <summary>
         /// Id för den sammansatta Verlet som den här Verleten ingår i, eller null. En sammansatt Verlet
         /// är en vanlig Verlet, en ring, som de Verlets som pekar på den ligger inuti. Simuleringen
         /// bryr sig inte om fältet, utan använder bara Verlets och constraints; editorn behandlar den
@@ -51,7 +57,7 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent };
     }
 
     /// <summary>De tre sorternas constraints mellan två Verlets.</summary>
@@ -62,10 +68,12 @@ namespace VerletCore
         /// <summary>A ska ligga helt inuti B.</summary>
         Inside,
         /// <summary>A och B får inte överlappa.</summary>
-        Outside
+        Outside,
+        /// <summary>Vinkeln vid ledpunkten Joint, mellan riktningarna mot A och B, hålls mellan MinAngle och MaxAngle.</summary>
+        Angle
     }
 
-    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id.</summary>
+    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint.</summary>
     public class SceneConstraint
     {
         public SceneConstraintType Type { get; set; }
@@ -76,7 +84,19 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? Distance { get; set; }
 
-        public bool Involves(int id) => A == id || B == id;
+        /// <summary>Ledpunkten för en vinkel, mellan ändpunkterna A och B; används inte för de andra typerna.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Joint { get; set; }
+
+        /// <summary>Minsta vinkel vid ledpunkten i grader, 0–180, för vinkel; används inte för de andra typerna.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? MinAngle { get; set; }
+
+        /// <summary>Största vinkel vid ledpunkten i grader, 0–180, för vinkel; används inte för de andra typerna.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? MaxAngle { get; set; }
+
+        public bool Involves(int id) => A == id || B == id || Joint == id;
 
         public bool Connects(int a, int b) => (A == a && B == b) || (A == b && B == a);
     }
@@ -88,6 +108,7 @@ namespace VerletCore
         {
             SceneConstraintType.Distance => Color.FromArgb(235, 70, 70),   // röd
             SceneConstraintType.Inside => Color.FromArgb(80, 220, 120),    // grön
+            SceneConstraintType.Angle => Color.FromArgb(200, 110, 255),    // lila
             _ => Color.FromArgb(255, 170, 40)                              // orange
         };
 
@@ -95,6 +116,7 @@ namespace VerletCore
         {
             DistanceConstraint => SceneConstraintType.Distance,
             InsideConstraint => SceneConstraintType.Inside,
+            AngleConstraint => SceneConstraintType.Angle,
             _ => SceneConstraintType.Outside
         };
     }
@@ -228,6 +250,15 @@ namespace VerletCore
                     throw new InvalidDataException($"En constraint måste gälla två olika Verlets (id {c.A}).");
                 if (c.Type == SceneConstraintType.Distance && !(c.Distance > 0f))
                     throw new InvalidDataException($"Constrainten för fast avstånd mellan Verlet {c.A} och {c.B} saknar ett avstånd större än 0.");
+                if (c.Type == SceneConstraintType.Angle)
+                {
+                    if (c.Joint is not int joint || !ids.Contains(joint))
+                        throw new InvalidDataException($"Vinkeln mellan Verlet {c.A} och {c.B} saknar en ledpunkt som finns.");
+                    if (joint == c.A || joint == c.B)
+                        throw new InvalidDataException($"Vinkelns ledpunkt {joint} måste vara en annan Verlet än ändpunkterna {c.A} och {c.B}.");
+                    if (c.MinAngle is not float min || c.MaxAngle is not float max || !(min >= 0f) || !(max <= 180f) || min > max)
+                        throw new InvalidDataException($"Vinkeln vid Verlet {joint} måste ha en minsta och en största vinkel mellan 0 och 180 grader, och den minsta får inte vara större än den största.");
+                }
             }
         }
 
@@ -236,33 +267,95 @@ namespace VerletCore
         public static Scene Load(string path) => FromJson(File.ReadAllText(path));
 
         /// <summary>
-        /// Standardscenen: en stor tung Verlet med radien <paramref name="containerRadius"/> meter som skål,
-        /// och <paramref name="count"/> lika stora rörliga Verlets i ett kubiskt rutnät i dess nedre del.
-        /// Varje liten Verlet har en constraint för att vara inuti den stora och en för att vara utanför
-        /// varje annan liten Verlet. Radien börjar på 10 % av skålens och krymps tills alla får plats.
+        /// Standardscenen, byggd av två scener sparade med VerletEditor: skålen från <paramref name="bowlPath"/>
+        /// och bollen från <paramref name="ballPath"/>. Bollen kopieras <paramref name="count"/> gånger, med
+        /// sina egna Verlets och constraints, i ett kubiskt rutnät i skålens nedre del, som förut. Varje
+        /// kopias Verlets hålls inuti skålen och utanför de andra kopiornas Verlets.
         /// </summary>
-        public static Scene CreateDefault(int count = 100, float containerRadius = 4f)
+        public static Scene CreateDefault(string bowlPath, string ballPath, int count = 100)
         {
+            var bowlScene = WithoutSceneRoot(Load(bowlPath));
+            var ballScene = WithoutSceneRoot(Load(ballPath));
+
+            // Skålen är den största tunga Verleten i filen, eller annars den största som något ska vara inuti.
+            var targets = bowlScene.ContainerIds();
+            var bowlSource = bowlScene.Verlets.Where(v => v.Heavy).MaxBy(v => v.Radius)
+                ?? bowlScene.Verlets.Where(v => targets.Contains(v.Id)).MaxBy(v => v.Radius)
+                ?? throw new InvalidDataException($"{Path.GetFileName(bowlPath)} har ingen skål: ingen tung Verlet och ingen som något ska vara inuti.");
+            if (ballScene.Verlets.Count == 0)
+                throw new InvalidDataException($"{Path.GetFileName(ballPath)} innehåller inga Verlets.");
+
             var scene = new Scene();
-            var container = new SceneVerlet
+            var bowl = bowlSource.CopyProperties();
+            bowl.Id = 1;
+            bowl.Position = bowlSource.Position;
+            scene.Verlets.Add(bowl);
+
+            // Bollens mitt och radie: den minsta axelparallella lådan runt dess Verlets, och avståndet ut till den yttersta.
+            var min = new Vector3(float.MaxValue);
+            var max = new Vector3(float.MinValue);
+            foreach (var v in ballScene.Verlets)
             {
-                Id = 1,
-                Radius = containerRadius,
-                Mass = 1f,
-                Color = DefaultContainerColor,
-                Heavy = true
-            };
-            scene.Verlets.Add(container);
+                min = Vector3.Min(min, v.Position - new Vector3(v.Radius));
+                max = Vector3.Max(max, v.Position + new Vector3(v.Radius));
+            }
+            var ballCenter = (min + max) / 2f;
+            float ballRadius = ballScene.Verlets.Max(v => Vector3.Distance(v.Position, ballCenter) + v.Radius);
 
-            var (radius, positions) = PlaceInside(container.Position, containerRadius, count);
-            foreach (var p in positions)
-                scene.Verlets.Add(new SceneVerlet { Id = scene.Verlets.Count + 1, Position = p, Radius = radius, Mass = 3f, Color = DefaultVerletColor });
+            var positions = PlaceInside(bowl.Position, bowl.Radius, ballRadius, count);
+            if (positions.Count < count)
+                throw new InvalidDataException(
+                    $"Bara {positions.Count} av {count} bollar med radien {ballRadius:0.###} m får plats i skålen med radien {bowl.Radius:0.###} m.");
 
-            var small = scene.Verlets.Skip(1).ToList();
-            AddContainment(scene, container, small);
+            // Ringarna i en sammansatt boll följer med sina inre Verlets; det är de inre som stöter i skålen och i varandra.
+            var ballRings = ballScene.ContainerIds();
+            var contents = new List<SceneVerlet>();
+            foreach (var position in positions)
+            {
+                var idMap = new Dictionary<int, int>();
+                foreach (var v in ballScene.Verlets)
+                {
+                    var copy = v.CopyProperties();
+                    copy.Id = scene.Verlets.Count + 1;
+                    copy.Position = v.Position - ballCenter + position;
+                    scene.Verlets.Add(copy);
+                    idMap[v.Id] = copy.Id;
+                    if (!ballRings.Contains(v.Id)) contents.Add(copy);
+                }
+                foreach (var v in ballScene.Verlets.Where(v => v.Parent != null))
+                    scene.Find(idMap[v.Id])!.Parent = idMap[v.Parent!.Value];
+                foreach (var c in ballScene.Constraints)
+                    scene.Constraints.Add(new SceneConstraint
+                    {
+                        Type = c.Type,
+                        A = idMap[c.A],
+                        B = idMap[c.B],
+                        Distance = c.Distance,
+                        Joint = c.Joint is int j ? idMap[j] : null,
+                        MinAngle = c.MinAngle,
+                        MaxAngle = c.MaxAngle
+                    });
+            }
+
+            AddContainment(scene, bowl, contents);
             return scene;
         }
 
+        /// <summary>
+        /// En scen utan den ring runt hela scenen som VerletEditor sparar: den enda Verleten på översta nivån,
+        /// när den har inre Verlets. Ringen och dess constraints tas bort, och dess inre hamnar på översta nivån.
+        /// En scen utan en sådan ring lämnas som den är.
+        /// </summary>
+        private static Scene WithoutSceneRoot(Scene scene)
+        {
+            var top = scene.Verlets.Where(v => v.Parent == null).ToList();
+            if (top.Count != 1 || !scene.Verlets.Any(v => v.Parent == top[0].Id)) return scene;
+            var root = top[0];
+            scene.Constraints.RemoveAll(c => c.Involves(root.Id));
+            foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
+            scene.Verlets.Remove(root);
+            return scene;
+        }
         /// <summary>
         /// Lägger till constraints så att <paramref name="contents"/> hålls inuti <paramref name="container"/>
         /// och utanför varandra, utom för par som redan har en constraint.
@@ -282,34 +375,28 @@ namespace VerletCore
                 }
         }
 
-        private static (float radius, List<Vector3> positions) PlaceInside(Vector3 center, float containerRadius, int count)
+        /// <summary>
+        /// Platser för upp till <paramref name="count"/> klot med radien <paramref name="radius"/> inuti ett klot
+        /// med radien <paramref name="containerRadius"/>, i ett kubiskt rutnät, de lägsta först.
+        /// </summary>
+        private static List<Vector3> PlaceInside(Vector3 center, float containerRadius, float radius, int count)
         {
             const float gap = 0.02f; // meter
-            float radius = containerRadius * 0.10f;
-
-            while (true)
-            {
-                float spacing = 2f * radius + gap;
-                float maxDistance = containerRadius - radius - gap;
-                int n = (int)(maxDistance / spacing);
-                var candidates = new List<Vector3>();
-
-                for (int i = -n; i <= n; i++)
-                    for (int j = -n; j <= n; j++)
-                        for (int k = -n; k <= n; k++)
-                        {
-                            var offset = new Vector3(i, j, k) * spacing;
-                            if (offset.Length() <= maxDistance)
-                                candidates.Add(center + offset);
-                        }
-
-                if (candidates.Count >= count || radius < 0.001f)
-                    return (radius, candidates.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Z).Take(count).ToList());
-
-                radius *= 0.95f;
-            }
+            float spacing = 2f * radius + gap;
+            float maxDistance = containerRadius - radius - gap;
+            var candidates = new List<Vector3>();
+            if (maxDistance < 0f) return candidates;
+            int n = (int)(maxDistance / spacing);
+            for (int i = -n; i <= n; i++)
+                for (int j = -n; j <= n; j++)
+                    for (int k = -n; k <= n; k++)
+                    {
+                        var offset = new Vector3(i, j, k) * spacing;
+                        if (offset.Length() <= maxDistance)
+                            candidates.Add(center + offset);
+                    }
+            return candidates.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Z).Take(count).ToList();
         }
-
         private class VersionOnly
         {
             public int Version { get; set; }
@@ -418,7 +505,7 @@ namespace VerletCore
             var verlets = new List<Verlet>();
             foreach (var v in scene.Verlets)
             {
-                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsHeavy = v.Heavy };
+                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsHeavy = v.Heavy, IsTransparent = v.Transparent };
                 verlets.Add(verlet);
                 byId[v.Id] = verlet;
             }
@@ -432,6 +519,7 @@ namespace VerletCore
                 {
                     SceneConstraintType.Distance => new DistanceConstraint(a, b, c.Distance ?? Vector3.Distance(a.Position, b.Position)),
                     SceneConstraintType.Inside => new InsideConstraint(a, b),
+                    SceneConstraintType.Angle => new AngleConstraint(a, byId[c.Joint!.Value], b, c.MinAngle ?? 0f, c.MaxAngle ?? 180f),
                     _ => new OutsideConstraint(a, b)
                 });
                 if (c.Type == SceneConstraintType.Inside) containers.Add(b);
