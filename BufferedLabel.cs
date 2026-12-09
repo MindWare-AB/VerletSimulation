@@ -43,7 +43,19 @@ namespace VerletSimulation
         // Bakgrunden ritas i OnPaint, i samma buffert som texten.
         protected override void OnPaintBackground(PaintEventArgs pevent) { }
 
+        /// <summary>Hur lång tid den senaste ritningen av etiketten tog, i millisekunder.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public double LastPaintMs { get; private set; }
+
         protected override void OnPaint(PaintEventArgs e)
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            PaintLabel(e);
+            LastPaintMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+
+        private void PaintLabel(PaintEventArgs e)
         {
             var back = BackColor.A == 255 ? BackColor : Parent?.BackColor ?? SystemColors.Control;
             using (var brush = new SolidBrush(back))

@@ -205,12 +205,17 @@ namespace VerletSimulation
             while (_recentSteps.Peek().time < now - 1.0)
                 _recentSteps.Dequeue();
 
-            // Texten uppdateras högst fyra gånger per sekund, så att den hinner läsas och inte flimrar.
-            if (now - _lastStatusUpdate < 0.25) return;
+            // Texten uppdateras högst en gång per sekund, så att den hinner läsas och inte kostar tid varje bildruta.
+            if (now - _lastStatusUpdate < 1.0) return;
             _lastStatusUpdate = now;
+            long rebuildStart = Stopwatch.GetTimestamp();
 
+            // Statusradernas egen kostnad: förra ombyggnaden av texterna (formatering, textbyte och den
+            // layout det ger) och den senaste ritningen av dem, som görs efter ombyggnaden.
+            double statusPaint = statusLabel.LastPaintMs + _measureLabel.LastPaintMs;
             double average = _recentSteps.Average(s => s.stats.TotalMs);
-            statusLabel.SetText($"Fysiksteg: {ms:F2} ms    Medel senaste sekunden: {average:F2} ms ({_recentSteps.Count} steg)");
+            statusLabel.SetText($"Fysiksteg: {ms:F2} ms    Medel senaste sekunden: {average:F2} ms ({_recentSteps.Count} steg)    " +
+                                $"Statusrader: ombyggnad {_lastStatusRebuildMs:F2} ms, ritning {statusPaint:F2} ms");
 
             double Avg(Func<StepStats, double> part) => _recentSteps.Average(s => part(s.stats));
             double paint = _recentSteps.Average(s => s.paintMs);
@@ -219,8 +224,10 @@ namespace VerletSimulation
                 $"integrering {Avg(s => s.IntegrationMs):F2} ms   ritning {paint:F2} ms\n" +
                 $"{stats.VerletCount:N0} Verlets   {stats.ConstraintCount:N0} constraints   {stats.CollisionCount:N0} kollisionspar   " +
                 $"{stats.RingTests:N0} ringtester och {stats.CollisionTests:N0} kollisionstester per steg ({_simulation.SubSteps} delsteg × {_simulation.SolverIterations} varv)");
+            _lastStatusRebuildMs = Stopwatch.GetElapsedTime(rebuildStart).TotalMilliseconds;
         }
         private double _lastStatusUpdate;
+        private double _lastStatusRebuildMs;
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
