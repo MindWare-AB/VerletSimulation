@@ -8,18 +8,26 @@ namespace VerletEditor
     /// utan mark. Scenen visas i 3D av simuleringsfönstrets egen vy; den här klassen styr dess kamera.
     ///
     /// Kameran står i en punkt och tittar på en fokuspunkt rakt fram, på oförändrat avstånd:
-    /// - vänster- och högerpil vrider den 2 grader åt vänster och höger,
+    /// - vänster- och högerpil vrider den åt vänster och höger,
     /// - upp- och nerpil flyttar den framåt och bakåt i blickriktningen,
     /// - Page Up och Page Down flyttar den rakt uppåt och nedåt.
     /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
-    /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot skålen, så att hela den syns, och följer
-    /// aldrig efter Verlets som rör sig bort.
+    /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot kroppen, så att den fyller
+    /// vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut, och följer aldrig efter Verlets som rör sig bort.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed class TestCamera : IMessageFilter
     {
-        /// <summary>Hur många grader vänster- och högerpil vrider kameran per steg.</summary>
+        /// <summary>Hur många grader vänster- och högerpil vrider kameran per steg, vid vanligt synfält.</summary>
         public const float TurnDegrees = 2f;
+
+        /// <summary>
+        /// Synfältet i grader: så litet att bilden nästan blir en parallellprojektion, utan perspektivets böjda ringar.
+        /// </summary>
+        public const float FieldOfViewDegrees = 4f;
+
+        /// <summary>Synfältet som <see cref="TurnDegrees"/> är tänkt för; ett mindre ger lika mycket mindre vridning per steg.</summary>
+        private const float NormalFieldOfViewDegrees = 50f;
 
         /// <summary>Millisekunder mellan stegen när en tangent hålls nere.</summary>
         public const int StepInterval = 30;
@@ -36,22 +44,22 @@ namespace VerletEditor
         private string? _pending;                          // den senaste texten, som visas vid nästa tick
         private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 250 };
 
-        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status)
+        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius)
         {
             _window = window;
             _view = view;
             _status = status;
-            // Install ställer kameran på tre gånger skålens radie; ett steg är en femtiondel av radien.
-            _moveStep = MathF.Max(0.001f, view.Camera.Distance / 3f / 50f);
+            // Ett steg är en femtiondel av det kameran visar; framåt och bakåt i stället en del av avståndet, se Step.
+            _moveStep = MathF.Max(0.001f, radius / 50f);
             _timer.Tick += (_, _) => Step();
         }
 
         /// <summary>
         /// Kopplar kameran till simuleringsvyn i VerletSimulations fönster och lägger till statusraden.
-        /// Kameran riktas mot skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
-        /// oavsett var andra Verlets finns. Returnerar false om vyn inte hittas.
+        /// Golvlinjen läggs vid botten av skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
+        /// och kameran zoomas in på kroppen, med mitten <paramref name="focus"/> och radien <paramref name="focusRadius"/>. Returnerar false om vyn inte hittas.
         /// </summary>
-        public static bool Install(Form window, Vector3 center, float radius)
+        public static bool Install(Form window, Vector3 center, float radius, Vector3 focus, float focusRadius)
         {
             var view = FindView(window);
             if (view == null) return false;
@@ -62,10 +70,12 @@ namespace VerletEditor
             // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
             view.ShowConstraints = true;
             view.Floor = (center - Vector3.UnitY * radius, radius); // golvlinje vid skålens botten
-            view.Camera.Target = center;
-            view.Camera.MinDistance = radius * 0.25f;
-            view.Camera.MaxDistance = radius * 10f;
-            view.Camera.Distance = radius * 3f;
+            view.Camera.Target = focus;
+            view.Camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
+            float distance = focusRadius * 1.15f / MathF.Tan(view.Camera.FieldOfView / 2f); // kroppen och lite marginal fyller höjden
+            view.Camera.MinDistance = distance * 0.1f;
+            view.Camera.MaxDistance = distance * 10f * MathF.Max(1f, radius / focusRadius);
+            view.Camera.Distance = distance;
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
             var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
@@ -79,7 +89,7 @@ namespace VerletEditor
             strip.Items.Add(label);
             window.Controls.Add(strip); // läggs sist, så att den dockas nertill före vyn
 
-            var camera = new TestCamera(window, view, label);
+            var camera = new TestCamera(window, view, label, focusRadius);
             // Piltangenterna når annars knapparna och sifferfältet i fönstret och byter fokus.
             Application.AddMessageFilter(camera);
             window.Deactivate += (_, _) => camera.StopAll();
@@ -159,8 +169,8 @@ namespace VerletEditor
 
             // Vridning kring den lodräta axeln; högerpil vrider åt höger sett ovanifrån.
             if (turn != 0)
-                look = Vector3.Normalize(Vector3.Transform(look, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turn * TurnDegrees * MathF.PI / 180f)));
-            eye += look * (move * _moveStep) + Vector3.UnitY * (lift * _moveStep);
+                look = Vector3.Normalize(Vector3.Transform(look, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turn * TurnDegrees * FieldOfViewDegrees / NormalFieldOfViewDegrees * MathF.PI / 180f)));
+            eye += look * (move * focus / 150f) + Vector3.UnitY * (lift * _moveStep);
 
             SetCamera(camera, eye, look, focus);
             _view.Invalidate();

@@ -69,6 +69,17 @@ namespace VerletEditor
             return motion;
         }
 
+        /// <summary>
+        /// Läser bara skelettet (asf), i dess viloställning: en enda bildruta utan värden, så att roten står i
+        /// skelettfilens utgångsläge och alla vinklar är noll.
+        /// </summary>
+        public static SceneMotion LoadRestPose(string asfPath) => new()
+        {
+            SkeletonFile = Path.GetFileName(asfPath),
+            Skeleton = MotionSkeleton.Parse(File.ReadAllText(asfPath)),
+            Frames = [[]]
+        };
+
         private void ParseFrames(string[] lines)
         {
             var dofCount = Skeleton.Bones.ToDictionary(b => b.Name, b => b.Dof.Count);
