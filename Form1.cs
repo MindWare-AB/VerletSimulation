@@ -198,12 +198,18 @@ namespace VerletSimulation
             simulationView.Invalidate();
         }
 
-        /// <summary>Tangenten C slår på och av ritningen av constraint-strecken, var fokus än är i fönstret.</summary>
+        /// <summary>Tangenten C slår på och av ritningen av constraint-strecken och V av vinklarna, var fokus än är i fönstret.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == Keys.C)
             {
                 simulationView.ShowConstraints = !simulationView.ShowConstraints;
+                simulationView.Invalidate();
+                return true;
+            }
+            if (keyData == Keys.V)
+            {
+                simulationView.ShowAngles = !simulationView.ShowAngles;
                 simulationView.Invalidate();
                 return true;
             }

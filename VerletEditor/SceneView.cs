@@ -1364,6 +1364,7 @@ namespace VerletEditor
             var ids = WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
             removedConstraints += _scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B) || (c.Joint is int j && ids.Contains(j)));
             _scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
+            _scene.DropBrokenTwists();
 
             StatusMessage = removeVerlets.Count switch
             {
@@ -1413,20 +1414,8 @@ namespace VerletEditor
             int copiedConstraints = 0;
             foreach (var c in _scene.Constraints.ToList())
             {
-                bool a = copyOf.TryGetValue(c.A, out var copyA), b = copyOf.TryGetValue(c.B, out var copyB);
-                SceneVerlet? copyJoint = null;
-                bool joint = c.Joint is int j && copyOf.TryGetValue(j, out copyJoint);
-                if (!a && !b && !joint) continue;
-                _scene.Constraints.Add(new SceneConstraint
-                {
-                    Type = c.Type,
-                    A = a ? copyA!.Id : c.A,
-                    B = b ? copyB!.Id : c.B,
-                    Distance = c.Distance,
-                    Joint = joint ? copyJoint!.Id : c.Joint,
-                    MinAngle = c.MinAngle,
-                    MaxAngle = c.MaxAngle
-                });
+                if (!copyOf.Keys.Any(c.Involves)) continue;
+                _scene.Constraints.Add(c.CopyFor(id => copyOf.TryGetValue(id, out var copied) ? copied.Id : id));
                 copiedConstraints++;
             }
             // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring.
@@ -1469,7 +1458,7 @@ namespace VerletEditor
         /// </summary>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
-                                                   IReadOnlyList<(string a, string joint, string b, float min, float max)> angles,
+                                                   IReadOnlyList<MotionAngle> angles,
                                                    float radius, float mass, string sourceName)
         {
             if (_scene == null) return [];
@@ -1492,7 +1481,7 @@ namespace VerletEditor
         public static Dictionary<string, int> AddSkeletonTo(Scene scene,
                                                             IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                             IReadOnlyList<(string a, string b)> bones,
-                                                            IReadOnlyList<(string a, string joint, string b, float min, float max)> angles,
+                                                            IReadOnlyList<MotionAngle> angles,
                                                             float radius, float mass)
         {
             var ids = new Dictionary<string, int>();
@@ -1515,15 +1504,18 @@ namespace VerletEditor
                 });
             }
             // En vinkel vid varje led som har två ben, med ledpunkten i mitten.
-            foreach (var (a, joint, b, min, max) in angles)
+            foreach (var angle in angles)
                 scene.Constraints.Add(new SceneConstraint
                 {
                     Type = SceneConstraintType.Angle,
-                    A = ids[a],
-                    B = ids[b],
-                    Joint = ids[joint],
-                    MinAngle = Math.Clamp(min, 0f, 180f),
-                    MaxAngle = Math.Clamp(max, 0f, 180f)
+                    A = ids[angle.A],
+                    B = ids[angle.B],
+                    Joint = ids[angle.Joint],
+                    MinAngle = Math.Clamp((float)angle.Min, 0f, 180f),
+                    MaxAngle = Math.Clamp((float)angle.Max, 0f, 180f),
+                    Twist = angle.Twist is { } t
+                        ? new SceneTwist { Min = (float)t.Min, Max = (float)t.Max, Axis = t.Axis, Origin = ids[t.Origin], Left = ids[t.Left], Right = ids[t.Right] }
+                        : null
                 });
             return ids;
         }
@@ -1572,11 +1564,7 @@ namespace VerletEditor
                 copy.Parent = v.Parent is int parent ? idMap[parent] : composite.Id;
 
             var constraints = imported.Constraints
-                .Select(c => new SceneConstraint
-                {
-                    Type = c.Type, A = idMap[c.A], B = idMap[c.B], Distance = c.Distance,
-                    Joint = c.Joint is int j ? idMap[j] : null, MinAngle = c.MinAngle, MaxAngle = c.MaxAngle
-                })
+                .Select(c => c.CopyFor(id => idMap[id]))
                 .ToList();
             // Varje Verlet på översta nivån hålls inuti ringen, så att den sammansatta hänger ihop i simuleringen.
             constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = idMap[v.Id], B = composite.Id }));
@@ -1694,7 +1682,7 @@ namespace VerletEditor
                 {
                     DistanceConstraint dc => MathF.Abs(d - dc.Distance),
                     // Vinkel: felet i grader som båglängd i meter vid den närmaste ändpunkten.
-                    AngleConstraint ac => ac.AngleError * MathF.PI / 180f *
+                    AngleConstraint ac => MathF.Max(ac.AngleError, MathF.Abs(ac.TwistError) * MathF.Sin(ac.Angle * MathF.PI / 180f)) * MathF.PI / 180f *
                         MathF.Min(Vector3.Distance(ac.A.Position, ac.Joint.Position), Vector3.Distance(ac.B.Position, ac.Joint.Position)),
                     InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
                     _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)

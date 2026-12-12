@@ -29,11 +29,14 @@ Verlet har också en lista med inre Verlets, och VerletCore har kvar klassen Bal
 
 ## Constraint
 
-Det finns en abstrakt basklass Constraint med två Verlets, A och B, och tre varianter, som alla verkar i 3D:
+Det finns en abstrakt basklass Constraint med två Verlets, A och B, och fyra varianter, som alla verkar i 3D:
 
 - **fast avstånd** mellan deras mittpunkter,
 - **inuti:** A ska ligga helt inuti B,
-- **utanför:** A och B får inte överlappa.
+- **utanför:** A och B får inte överlappa,
+- **vinkel (Angle):** har även en ledpunkt mellan A och B. Böjningen är vinkeln vid leden mellan riktningarna mot A och B. Vridningen är riktningen mot B kring axeln mot A, mätt från en axel i kroppens lokala koordinatsystem, som byggs av roten och de båda höfterna. Båda har ett minsta och ett största värde.
+
+En kropp från en rörelsefil får en vinkel för varje par av grannar till en led, och gränserna är det minsta och största värdet i filens alla bildrutor. Är leden rak har vridningen ingen betydelse och begränsas inte. Utan rörelse (Rest Pose) kommer böjningens gränser från skelettfilens limits, och vridningen är fri. När en vinkel är utanför flyttas A och B så lite som möjligt efter massorna, och leden och höfterna får motkraften, så att kroppen inte driver sig själv. Vridningens gräns bromsar bara och ger ingen egen fart. Vinklarna ritas som lila bågar; View > Show Angle visar och döljer dem i editorn och testfönstret, och tangenten V i simuleringsfönstret.
 
 Korrektionen fördelas efter invers massa, så en tyngre Verlet flyttas mindre och en fast inte alls. Constraints för inuti och utanför jämför först kvadrerade avstånd, så att par som redan uppfyller villkoret inte behöver räkna någon kvadratrot.
 
@@ -73,7 +76,7 @@ En scen sparas som en JSON-fil med version, Verlets och constraints. Alla positi
 - **Verletens id** är ett unikt heltal större än 0. Constraints pekar ut Verlets med sitt id och inte med sin plats i listan, så att de fortsätter peka på rätt Verlets när andra tas bort.
 - **`fixed`** säger om Verleten är fast.
 - **`parent`** finns bara på en Verlet som ingår i en sammansatt Verlet, och är då den sammansatta Verletens id. Fältet utelämnas annars, så att filer utan sammansatta Verlets ser ut som förut, och simuleringen bryr sig inte om det.
-- **Constraints** har en typ, `distance` (fast avstånd), `inside` (inuti) eller `outside` (utanför), och två Verlets, `a` och `b`. För `inside` är det `a` som ska ligga inuti `b`. Bara fast avstånd har ett `distance`.
+- **Constraints** har en typ, `distance` (fast avstånd), `inside` (inuti), `outside` (utanför) eller `angle` (vinkel), och två Verlets, `a` och `b`. För `inside` är det `a` som ska ligga inuti `b`. Bara fast avstånd har ett `distance`. En vinkel har ledpunkten `joint`, böjningens gränser `minAngle` och `maxAngle` i grader och, om vridningen är begränsad, `twist` med `min`, `max`, referensaxeln `axis` och de tre Verlets `origin`, `left` och `right` som kroppens koordinatsystem byggs av. `max` kan vara över 180 när intervallet går förbi 180.
 
 När en fil läses kontrolleras den: en nyare version än programmet förstår, text som inte är JSON, ogiltiga färger, radier eller massor som inte är större än 0, Verlets utan unikt id, constraints som pekar på Verlets som inte finns eller på samma Verlet två gånger, en `parent` som pekar på en Verlet som inte finns eller i en ring tillbaka till Verleten själv, okända constrainttyper och fast avstånd utan ett avstånd större än 0 ger alla ett tydligt felmeddelande i stället för att programmet kraschar.
 

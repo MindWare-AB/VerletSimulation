@@ -175,7 +175,7 @@ namespace VerletEditor
         [Description("För Angle: Verleten där vinkeln mellan riktningarna mot A och B mäts.")]
         public int? Joint => _constraint.Joint;
 
-        [Category("Constraint"), DisplayName("Minsta vinkel (°)")]
+        [Category("Constraint"), DisplayName("Minsta böjning (°)")]
         [Description("För Angle: den minsta tillåtna vinkeln vid ledpunkten, 0–180 grader. 180° är rakt.")]
         public float? MinAngle
         {
@@ -183,7 +183,7 @@ namespace VerletEditor
             set => SetAngle(value, isMin: true);
         }
 
-        [Category("Constraint"), DisplayName("Största vinkel (°)")]
+        [Category("Constraint"), DisplayName("Största böjning (°)")]
         [Description("För Angle: den största tillåtna vinkeln vid ledpunkten, 0–180 grader. 180° är rakt.")]
         public float? MaxAngle
         {
@@ -210,6 +210,43 @@ namespace VerletEditor
             }
             if (isMin) _constraint.MinAngle = angle; else _constraint.MaxAngle = angle;
         }
+
+        [Category("Constraint"), DisplayName("Minsta vridning (°)")]
+        [Description("För Angle: den minsta tillåtna vridningen av riktningen mot B kring axeln mot A, -180 till 180 grader från referensen. Tom om vridningen är fri.")]
+        public float? MinTwist
+        {
+            get => _constraint.Twist?.Min;
+            set => SetTwist(value, isMin: true);
+        }
+
+        [Category("Constraint"), DisplayName("Största vridning (°)")]
+        [Description("För Angle: den största tillåtna vridningen av riktningen mot B kring axeln mot A, högst 360 grader över den minsta. Den är över 180 när intervallet går förbi 180.")]
+        public float? MaxTwist
+        {
+            get => _constraint.Twist?.Max;
+            set => SetTwist(value, isMin: false);
+        }
+
+        [Category("Constraint"), DisplayName("Vridning mäts från"), ReadOnly(true)]
+        [Description("För Angle: referensaxeln i kroppens lokala koordinatsystem och de tre Verlets det byggs av. X går åt vänster, Y uppåt och Z framåt i kroppen.")]
+        public string TwistReference => _constraint.Twist is { } t ? $"{t.Axis} i Verlet {t.Origin}, {t.Left}, {t.Right}" : "";
+
+        private void SetTwist(float? value, bool isMin)
+        {
+            if (_constraint.Twist is not { } twist)
+            {
+                if (_oneOfSeveral) return; // de andra markerade som har en vridning får värdet
+                throw new InvalidOperationException("Den här constrainten har ingen vridning. Bara vinklar i en kropp från en rörelsefil har en.");
+            }
+            float min = isMin ? value ?? float.NaN : twist.Min, max = isMin ? twist.Max : value ?? float.NaN;
+            if (!(min >= -180f) || !(min <= 180f) || !(max >= min) || !(max <= min + 360f))
+            {
+                if (_oneOfSeveral) return;
+                throw new ArgumentOutOfRangeException(nameof(value), "Den minsta vridningen måste vara mellan -180 och 180 grader, och den största mellan den minsta och 360 grader över den.");
+            }
+            (twist.Min, twist.Max) = (min, max);
+        }
+
         [Category("Constraint"), DisplayName("Avstånd (m)")]
         [Description("Avståndet mellan mittpunkterna. Gäller bara fast avstånd (Distance).")]
         public float? Distance

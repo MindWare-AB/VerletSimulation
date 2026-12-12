@@ -75,6 +75,11 @@ namespace VerletSimulation
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool ShowConstraints { get; set; }
 
+        /// <summary>Om vinklar ritas som lila bågar vid lederna. Av från början.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool ShowAngles { get; set; }
+
         /// <summary>Hur lång tid den senaste ritningen av scenen tog, i millisekunder.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -134,6 +139,7 @@ namespace VerletSimulation
             // Constraints för fast avstånd ritas sist, som röda linjer, så att de syns genom kloten.
             // Inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte.
             // De är många och tar mycket av ritningstiden, så de ritas bara när de slagits på (tangenten C).
+            if (ShowAngles) DrawAngles(g, view);
             if (!ShowConstraints) return;
             float width = 2f * DeviceDpi / 96f;
             using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Distance), width);
@@ -142,6 +148,35 @@ namespace VerletSimulation
                 if (Camera.Project(constraint.A.Position, view, out var a, out _) &&
                     Camera.Project(constraint.B.Position, view, out var b, out _))
                     g.DrawLine(pen, a, b);
+            }
+        }
+
+        /// <summary>Ritar varje vinkel som en båge kring leden, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
+        private void DrawAngles(Graphics g, SizeF view)
+        {
+            const int segments = 10;
+            using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Angle), 1.5f * DeviceDpi / 96f);
+            var points = new PointF[segments + 1];
+            foreach (var angle in Simulation!.Constraints.OfType<AngleConstraint>())
+            {
+                Vector3 joint = angle.Joint.Position, u = angle.A.Position - joint, v = angle.B.Position - joint;
+                float lu = u.Length(), lv = v.Length();
+                if (lu < 1e-6f || lv < 1e-6f) continue;
+                u /= lu;
+                v /= lv;
+                Vector3 side = v - u * Vector3.Dot(u, v);
+                if (side.Length() < 1e-3f) // rak eller hopfälld led: bågen kan ligga åt vilket håll som helst
+                    side = Vector3.Cross(u, MathF.Abs(u.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX);
+                side = Vector3.Normalize(side);
+                float sweep = MathF.Acos(Math.Clamp(Vector3.Dot(u, v), -1f, 1f));
+                float radius = MathF.Max(angle.Joint.Radius * 1.3f, 0.3f * MathF.Min(lu, lv));
+                bool visible = true;
+                for (int i = 0; i <= segments && visible; i++)
+                {
+                    float t = sweep * i / segments;
+                    visible = Camera.Project(joint + radius * (u * MathF.Cos(t) + side * MathF.Sin(t)), view, out points[i], out _);
+                }
+                if (visible) g.DrawLines(pen, points);
             }
         }
 

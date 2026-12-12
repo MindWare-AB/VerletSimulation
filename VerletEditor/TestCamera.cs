@@ -48,6 +48,14 @@ namespace VerletEditor
         private static readonly Dictionary<Form, TestCamera> Installed = [];
         private readonly Action<Camera> _setStartView;
 
+        /// <summary>Visar eller döljer vinklarna i ett testfönster, som View > Show Angle i editorn.</summary>
+        public static void ShowAngles(Form window, bool show)
+        {
+            if (!Installed.TryGetValue(window, out var camera)) return;
+            camera._view.ShowAngles = show;
+            camera._view.Invalidate();
+        }
+
         /// <summary>Ställer tillbaka kameran i ett testfönster till startvyn. Gör ingenting om fönstret inte har någon.</summary>
         public static void ResetView(Form window)
         {

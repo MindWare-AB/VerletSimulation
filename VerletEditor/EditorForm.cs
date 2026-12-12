@@ -172,6 +172,7 @@ namespace VerletEditor
             // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
             var ring = scene.Find(scene.Find(joints[SceneMotion.RootName])!.Parent!.Value)!;
             TestCamera.Install(window, bowl.Position, bowl.Radius, ring.Position, ring.Radius);
+            TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
             PrepareStart(window, scene, joints, bowl);
             HideBodyRing(window, scene, joints);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
@@ -411,7 +412,8 @@ namespace VerletEditor
                 lines.Add("    " + c.Type switch
                 {
                     SceneConstraintType.Distance => FormattableString.Invariant($"fast avstånd: {NameOf(c.A)} – {NameOf(c.B)}, {c.Distance:0.000} m"),
-                    SceneConstraintType.Angle => FormattableString.Invariant($"vinkel: {NameOf(c.A)} – {NameOf(c.B)} vid {NameOf(c.Joint ?? 0)}, {c.MinAngle:0.0}–{c.MaxAngle:0.0}°"),
+                    SceneConstraintType.Angle => FormattableString.Invariant($"vinkel: {NameOf(c.A)} – {NameOf(c.B)} vid {NameOf(c.Joint ?? 0)}, böjning {c.MinAngle:0.0}–{c.MaxAngle:0.0}°, ") +
+                        (c.Twist is { } t ? FormattableString.Invariant($"vridning {t.Min:0.0} till {t.Max:0.0}° från {t.Axis}") : "fri vridning"),
                     SceneConstraintType.Inside => $"inuti: {NameOf(c.A)} i {NameOf(c.B)}",
                     _ => $"utanför: {NameOf(c.A)} – {NameOf(c.B)}"
                 });
@@ -573,6 +575,7 @@ namespace VerletEditor
             if (showOutsideMenuItem.Checked) visible.Add(SceneConstraintType.Outside);
             if (showAngleMenuItem.Checked) visible.Add(SceneConstraintType.Angle);
             sceneView.Invalidate();
+            foreach (var window in OwnedForms) TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
         }
 
         private bool TryOpen(string path)
@@ -652,7 +655,7 @@ namespace VerletEditor
         private sealed record MotionBody(SceneMotion Motion,
                                          List<(string name, System.Numerics.Vector3 position, Color color)> Joints,
                                          List<(string a, string b)> Bones,
-                                         List<(string a, string joint, string b, float min, float max)> Angles)
+                                         List<MotionAngle> Angles)
         {
             /// <summary>Massan för varje led, så att hela kroppen väger <see cref="MotionTotalMass"/>.</summary>
             public float JointMass => MotionTotalMass / Joints.Count;
@@ -700,10 +703,8 @@ namespace VerletEditor
                 : Color.FromArgb(200, 200, 210);
             var joints = positions.Select(kv => (kv.Key, kv.Value * scale + offset, ColorOf(kv.Key))).ToList();
             var bones = motion.Skeleton.Bones.Select(b => (b.Parent, b.Name)).ToList();
-            // En vinkel vid varje led där två ben möts, med gränser från ledens limits eller annars från rörelsen.
-            var angles = motion.JointAngles()
-                .Select(a => (a.A, a.Joint, a.B, (float)a.Min, (float)a.Max))
-                .ToList();
+            // En vinkel för varje par av grannar till en led, med gränser från rörelsens alla bildrutor.
+            var angles = motion.JointAngles();
             return new MotionBody(motion, joints, bones, angles);
         }
 

@@ -73,6 +73,27 @@ namespace VerletCore
         Angle
     }
 
+    /// <summary>
+    /// Gränserna för vridningen i en vinkel: riktningen mot B kring axeln mot A, i grader från referensaxeln i
+    /// koordinatsystemet som tre Verlets i kroppen bildar, se <see cref="TwistGeometry"/>.
+    /// </summary>
+    public class SceneTwist
+    {
+        /// <summary>Minsta vridvinkel i grader, -180 till 180.</summary>
+        public float Min { get; set; }
+
+        /// <summary>Största vridvinkel i grader, högst 360 över den minsta; över 180 när intervallet går förbi 180.</summary>
+        public float Max { get; set; }
+
+        /// <summary>Id för de tre Verlets som kroppens koordinatsystem byggs av, t.ex. roten och vänster och höger höft.</summary>
+        public int Origin { get; set; }
+        public int Left { get; set; }
+        public int Right { get; set; }
+
+        /// <summary>Axeln i kroppens koordinatsystem som vridningen mäts från.</summary>
+        public BodyAxis Axis { get; set; }
+    }
+
     /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint.</summary>
     public class SceneConstraint
     {
@@ -95,6 +116,25 @@ namespace VerletCore
         /// <summary>Största vinkel vid ledpunkten i grader, 0–180, för vinkel; används inte för de andra typerna.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? MaxAngle { get; set; }
+
+        /// <summary>Gränserna för vridningen i en vinkel, eller null om bara böjningen är begränsad.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SceneTwist? Twist { get; set; }
+
+        /// <summary>En kopia som pekar på andra Verlets: varje id byts mot det som <paramref name="map"/> ger.</summary>
+        public SceneConstraint CopyFor(Func<int, int> map) => new()
+        {
+            Type = Type,
+            A = map(A),
+            B = map(B),
+            Distance = Distance,
+            Joint = Joint is int joint ? map(joint) : null,
+            MinAngle = MinAngle,
+            MaxAngle = MaxAngle,
+            Twist = Twist is { } t
+                ? new SceneTwist { Min = t.Min, Max = t.Max, Axis = t.Axis, Origin = map(t.Origin), Left = map(t.Left), Right = map(t.Right) }
+                : null
+        };
 
         public bool Involves(int id) => A == id || B == id || Joint == id;
 
@@ -158,6 +198,15 @@ namespace VerletCore
         {
             Verlets.Remove(verlet);
             Constraints.RemoveAll(c => c.Involves(verlet.Id));
+            DropBrokenTwists();
+        }
+
+        /// <summary>Tar bort gränserna för vridning som mäts från en Verlet som inte finns längre. Böjningen behåller sina.</summary>
+        public void DropBrokenTwists()
+        {
+            var ids = Verlets.Select(v => v.Id).ToHashSet();
+            foreach (var c in Constraints)
+                if (c.Twist is { } t && !(ids.Contains(t.Origin) && ids.Contains(t.Left) && ids.Contains(t.Right))) c.Twist = null;
         }
 
         /// <summary>Id för Verlets som någon annan Verlet ska vara inuti, dvs. B i en constraint för inuti.</summary>
@@ -258,6 +307,13 @@ namespace VerletCore
                         throw new InvalidDataException($"Vinkelns ledpunkt {joint} måste vara en annan Verlet än ändpunkterna {c.A} och {c.B}.");
                     if (c.MinAngle is not float min || c.MaxAngle is not float max || !(min >= 0f) || !(max <= 180f) || min > max)
                         throw new InvalidDataException($"Vinkeln vid Verlet {joint} måste ha en minsta och en största vinkel mellan 0 och 180 grader, och den minsta får inte vara större än den största.");
+                    if (c.Twist is { } t)
+                    {
+                        if (!ids.Contains(t.Origin) || !ids.Contains(t.Left) || !ids.Contains(t.Right) || t.Origin == t.Left || t.Origin == t.Right || t.Left == t.Right)
+                            throw new InvalidDataException($"Vridningen vid Verlet {joint} måste mätas från tre olika Verlets som finns.");
+                        if (!(t.Min >= -180f) || !(t.Min <= 180f) || !(t.Max >= t.Min) || !(t.Max <= t.Min + 360f))
+                            throw new InvalidDataException($"Vridningen vid Verlet {joint} måste ha en minsta vinkel mellan -180 och 180 grader och en största som är högst 360 grader större.");
+                    }
                 }
             }
         }
@@ -325,16 +381,7 @@ namespace VerletCore
                 foreach (var v in ballScene.Verlets.Where(v => v.Parent != null))
                     scene.Find(idMap[v.Id])!.Parent = idMap[v.Parent!.Value];
                 foreach (var c in ballScene.Constraints)
-                    scene.Constraints.Add(new SceneConstraint
-                    {
-                        Type = c.Type,
-                        A = idMap[c.A],
-                        B = idMap[c.B],
-                        Distance = c.Distance,
-                        Joint = c.Joint is int j ? idMap[j] : null,
-                        MinAngle = c.MinAngle,
-                        MaxAngle = c.MaxAngle
-                    });
+                    scene.Constraints.Add(c.CopyFor(id => idMap[id]));
             }
 
             AddContainment(scene, bowl, contents);
@@ -515,13 +562,16 @@ namespace VerletCore
             foreach (var c in scene.Constraints)
             {
                 Verlet a = byId[c.A], b = byId[c.B];
-                constraints.Add(c.Type switch
+                Constraint built = c.Type switch
                 {
                     SceneConstraintType.Distance => new DistanceConstraint(a, b, c.Distance ?? Vector3.Distance(a.Position, b.Position)),
                     SceneConstraintType.Inside => new InsideConstraint(a, b),
                     SceneConstraintType.Angle => new AngleConstraint(a, byId[c.Joint!.Value], b, c.MinAngle ?? 0f, c.MaxAngle ?? 180f),
                     _ => new OutsideConstraint(a, b)
-                });
+                };
+                if (built is AngleConstraint angle && c.Twist is { } t)
+                    angle.SetTwist(byId[t.Origin], byId[t.Left], byId[t.Right], t.Axis, t.Min, t.Max);
+                constraints.Add(built);
                 if (c.Type == SceneConstraintType.Inside) containers.Add(b);
             }
 
