@@ -47,6 +47,10 @@ namespace VerletEditor
         /// <summary>Alla bildrutor; varje bildruta har värdena för alla kanaler efter varandra.</summary>
         public List<double[]> Frames { get; set; } = [];
 
+        /// <summary>Numret i rörelsefilen för den första inlästa bildrutan, normalt 1. Sparas inte i scenfilen.</summary>
+        [JsonIgnore]
+        public int FirstFrameNumber { get; private set; }
+
         // ---- Inläsning ----
 
         /// <summary>Läser ett skelett (asf) och en rörelse (amc).</summary>
@@ -77,8 +81,9 @@ namespace VerletEditor
                 var line = raw.Trim();
                 if (line.Length == 0 || line[0] == '#' || line[0] == ':') continue;
                 var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 1 && int.TryParse(parts[0], out _))
+                if (parts.Length == 1 && int.TryParse(parts[0], out int number))
                 {
+                    if (frames.Count == 0) FirstFrameNumber = number;
                     frame = [];
                     frames.Add(frame);
                     continue;

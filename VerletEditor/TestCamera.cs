@@ -61,6 +61,7 @@ namespace VerletEditor
             view.Camera.Pitch = 0f;
             // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
             view.ShowConstraints = true;
+            view.Floor = (center - Vector3.UnitY * radius, radius); // golvlinje vid skålens botten
             view.Camera.Target = center;
             view.Camera.MinDistance = radius * 0.25f;
             view.Camera.MaxDistance = radius * 10f;

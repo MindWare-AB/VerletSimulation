@@ -327,7 +327,7 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Loggar var huvudet och fötterna är efter inläsningen: i filens koordinater, i scenen och på skärmen,
+        /// Loggar vilken bildruta som visas, rotens läge och vinklar, och var huvudet och fötterna är efter inläsningen: i filens koordinater, i scenen och på skärmen,
         /// där y räknas nedåt, och alla constraints med namnen på lederna. Skrivs till test-scene.log i mappen för tillfälliga filer och till felsökarens utdata.
         /// </summary>
         private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.Form1 window)
@@ -335,6 +335,15 @@ namespace VerletEditor
             if (TestCamera.FindView(window) is not { } view) return;
             var file = body.Motion.JointPositions(0);
             var lines = new List<string> { $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {body.Motion.MotionFile} + {body.Motion.SkeletonFile}, vy {view.ClientSize.Width}×{view.ClientSize.Height}" };
+            lines.Add($"  visar bildruta {body.Motion.FirstFrameNumber}, den första av {body.Motion.Frames.Count} i filen");
+            int at0 = 0;
+            foreach (var channel in body.Motion.Channels)
+            {
+                if (channel.Bone == SceneMotion.RootName)
+                    lines.Add("  root i filen: " + string.Join(", ", channel.Dof.Select((dof, i) =>
+                        FormattableString.Invariant($"{dof} {body.Motion.Frames[0][at0 + i]:0.####}{(dof.StartsWith('R') ? "°" : "")}"))));
+                at0 += channel.Dof.Count;
+            }
             foreach (string name in new[] { "head", "lfoot", "rfoot" })
             {
                 if (!joints.TryGetValue(name, out int id)) { lines.Add($"  {name}: finns inte i skelettet"); continue; }
