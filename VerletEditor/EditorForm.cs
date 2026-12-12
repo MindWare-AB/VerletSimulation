@@ -29,7 +29,8 @@ namespace VerletEditor
             "• En Verlet som andra ska vara inuti ritas genomskinlig och markeras på kanten eller i mitten.",
             "• Ett kryss betyder att Verleten är tung (Heavy): den rör sig aldrig.",
             "• Utan markering gäller egenskapsfönstret nästa nya Verlet.",
-            "• Test > Scene kör scenen i ett simuleringsfönster."
+            "• Test > Scene låter dig välja en rörelsefil (amc) och visar scenen med kroppen från den, stillastående, i ett simuleringsfönster.",
+            "• Test > Iterate (F6) startar simuleringen."
         ]);
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
@@ -59,7 +60,10 @@ namespace VerletEditor
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             testSceneMenuItem.Click += (_, _) => TestScene();
-            testMenu.DropDownOpening += (_, _) => testSceneMenuItem.Enabled = _scene.Verlets.Count > 0;
+            testIterateMenuItem.Click += (_, _) => StartTests();
+            // Iterate visas som valbar bara när en scen står still, men är annars alltid på så att F6 fungerar.
+            testMenu.DropDownOpening += (_, _) => testIterateMenuItem.Enabled = PausedTests().Any();
+            testMenu.DropDownClosed += (_, _) => testIterateMenuItem.Enabled = true;
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
@@ -126,36 +130,235 @@ namespace VerletEditor
         // ---- Test ----
 
         /// <summary>
-        /// Test > Scene: kör scenen i VerletSimulations simuleringsfönster, med gravitation, kollisioner,
-        /// constraints och tunga Verlets. Scenen körs som den ser ut i editorn, utan scenens egen ring, och skrivs till
-        /// en tillfällig fil som simuleringen bygger egna Verlets ur, så scenen i editorn ändras inte.
+        /// Test > Scene: väljer en rörelse (amc) i mappen MotionData, bygger kroppen av den och skelettet (asf)
+        /// som hör till den, och visar den öppna scenen tillsammans med kroppen i VerletSimulations
+        /// simuleringsfönster, med gravitation, kollisioner, constraints och tunga Verlets. Kroppen ställs i
+        /// scenens skål; har scenen ingen läggs en till. Allt görs i en kopia av scenen, som skrivs till en
+        /// tillfällig fil, så scenen i editorn ändras inte. Kameran riktas mot skålen.
+        /// Scenen står still tills Test > Iterate startar simuleringen.
         /// </summary>
         private void TestScene()
         {
-            if (_scene.Verlets.Count == 0) return;
-            string name = _path != null ? Path.GetFileName(_path) : "Namnlös.json";
+            string? amc = AskForMotionFile("amc", "Testa scen: välj rörelsen (amc)", FindMotionDataFolder() ?? "");
+            if (amc == null) return;
+            string? asf = FindSkeletonFor(amc)
+                ?? AskForMotionFile("asf", $"Välj skelettet (asf) till {Path.GetFileName(amc)}", Path.GetDirectoryName(amc) ?? "");
+            if (asf == null) return;
+            if (LoadMotionBody(asf, amc, "Test") is not { } body) return;
+
+            Scene scene;
+            SceneVerlet bowl;
+            Dictionary<string, int> joints;
             string path;
             try
             {
+                scene = Scene.FromJson(_scene.ToJson());
+                bowl = FindBowl(scene, body) ?? AddBowl(scene, body);
+                joints = AddBodyAsComposite(scene, body, bowl);
                 string folder = Path.Combine(Path.GetTempPath(), "VerletEditor");
                 Directory.CreateDirectory(folder);
-                path = Path.Combine(folder, name);
-                _scene.Save(path);
+                path = Path.Combine(folder, Path.GetFileNameWithoutExtension(amc) + ".json");
+                scene.Save(path);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 MessageBox.Show(this, $"Kunde inte förbereda simuleringen:\n\n{ex.Message}", "Test", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            var window = new VerletSimulation.Form1(path);
+            var window = new VerletSimulation.Form1(path) { Running = false };
             // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
-            if (!TestCollisions.Install(window, _scene))
+            if (!TestCollisions.Install(window, scene))
                 MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                                 "Test", MessageBoxButtons.OK, MessageBoxIcon.Information);
             // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
-            TestCamera.Install(window);
+            TestCamera.Install(window, bowl.Position, bowl.Radius);
+            HideBodyRing(window, scene, joints);
+            // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
+            window.WindowState = FormWindowState.Normal;
+            window.StartPosition = FormStartPosition.Manual;
+            window.Bounds = viewPanel.RectangleToScreen(viewPanel.ClientRectangle);
+            window.KeyPreview = true;
+            window.KeyDown += (_, e) =>
+            {
+                if (e.KeyData != Keys.F6) return;
+                window.Running = true;
+                e.Handled = true;
+            };
+            window.Shown += (_, _) => LogHeadAndFeet(body, scene, joints, window); // först då har vyn sin storlek
             window.Show(this);
+        }
+
+        /// <summary>Öppna simuleringsfönster från Test > Scene där scenen står still.</summary>
+        private IEnumerable<VerletSimulation.Form1> PausedTests() =>
+            OwnedForms.OfType<VerletSimulation.Form1>().Where(w => !w.IsDisposed && !w.Running);
+
+        /// <summary>Test > Iterate: startar simuleringen i de fönster där scenen står still.</summary>
+        private void StartTests()
+        {
+            foreach (var window in PausedTests().ToList()) window.Running = true;
+        }
+
+        /// <summary>
+        /// Skelettet (asf) som hör till en rörelse, i samma mapp: det med samma namn, annars det enda som
+        /// finns där. Null om det inte går att avgöra vilket det är.
+        /// </summary>
+        private static string? FindSkeletonFor(string amcPath)
+        {
+            string sameName = Path.ChangeExtension(amcPath, ".asf");
+            if (File.Exists(sameName)) return sameName;
+            try
+            {
+                var all = Directory.GetFiles(Path.GetDirectoryName(amcPath) ?? "", "*.asf");
+                return all.Length == 1 ? all[0] : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Skålen som Test > Scene lägger till när scenen saknar en: mitt och radie som i MotionData/walk.json.</summary>
+        private static readonly System.Numerics.Vector3 TestBowlCenter = new(0.0061616898f, -0.05853367f, 0f);
+        private const float TestBowlRadius = 2f;
+
+        /// <summary>Hur långt från skålens botten, i meter, kroppen ställs.</summary>
+        private const float BowlClearance = 0.02f;
+
+        /// <summary>
+        /// Scenens skål: den största tunga Verlet som kroppen får plats i och som inte är en sammansatt
+        /// Verlets ring, eller null.
+        /// </summary>
+        private static SceneVerlet? FindBowl(Scene scene, MotionBody body)
+        {
+            var rings = scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
+            return scene.Verlets
+                .Where(v => v.Heavy && !rings.Contains(v.Id) && ShiftIntoBowl(body, v) != null)
+                .MaxBy(v => v.Radius);
+        }
+
+        /// <summary>
+        /// Lägger till en tung skål som den i MotionData/walk.json, större bara om kroppen annars inte får plats.
+        /// Verlets som redan ligger helt inuti den får en constraint inuti, så att de inte skjuts ut ur den.
+        /// </summary>
+        private static SceneVerlet AddBowl(Scene scene, MotionBody body)
+        {
+            float bodyRadius = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionJointRadius))).radius;
+            var bowl = new SceneVerlet
+            {
+                Id = scene.NextId(),
+                Position = TestBowlCenter,
+                Radius = MathF.Max(TestBowlRadius, bodyRadius * 1.2f),
+                Heavy = true
+            };
+            var enclosed = scene.Verlets
+                .Where(v => v.Parent == null && System.Numerics.Vector3.Distance(v.Position, bowl.Position) + v.Radius <= bowl.Radius)
+                .ToList();
+            scene.Verlets.Add(bowl);
+            foreach (var v in enclosed)
+                scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = bowl.Id });
+            return bowl;
+        }
+
+        /// <summary>
+        /// Hur kroppen ska flyttas för att stå mitt i skålen, så långt ner att den led som är närmast skålen
+        /// har <see cref="BowlClearance"/> kvar till den. Null om kroppen inte får plats.
+        /// </summary>
+        private static System.Numerics.Vector3? ShiftIntoBowl(MotionBody body, SceneVerlet bowl)
+        {
+            float reach = bowl.Radius - MotionJointRadius - BowlClearance; // så långt från skålens mitt får en led vara
+            var (center, _) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionJointRadius)));
+            float lowest = float.MinValue, highest = float.MaxValue;
+            foreach (var (_, p, _) in body.Joints)
+            {
+                float dx = p.X - center.X, dz = p.Z - center.Z;
+                float squared = reach * reach - dx * dx - dz * dz;
+                if (reach <= 0f || squared < 0f) return null;
+                float half = MathF.Sqrt(squared);
+                lowest = MathF.Max(lowest, bowl.Y - half - p.Y);
+                highest = MathF.Min(highest, bowl.Y + half - p.Y);
+            }
+            return lowest <= highest ? new(bowl.X - center.X, lowest, bowl.Z - center.Z) : null;
+        }
+
+        /// <summary>
+        /// Lägger till kroppen i scenen som en sammansatt Verlet, som Verlet > Import gör: en ring runt
+        /// lederna, som de har en constraint inuti mot. Då stöter kroppen i andra Verlets men inte i sig själv.
+        /// Kroppen ställs strax ovanför skålens botten, och ringen får en constraint inuti mot skålen.
+        /// I simuleringen gör TestCollisions om den till en för varje led, så att fötterna når botten.
+        /// Axlarna är desamma hela vägen: filens X, Y (uppåt) och Z blir Verletens x, y och z, skalade och
+        /// flyttade men aldrig vridna eller speglade. Returnerar vilken Verlet varje led blev.
+        /// </summary>
+        private static Dictionary<string, int> AddBodyAsComposite(Scene scene, MotionBody body, SceneVerlet bowl)
+        {
+            var shift = ShiftIntoBowl(body, bowl) ?? throw new InvalidDataException("Kroppen får inte plats i skålen.");
+            var placed = body.Joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
+            var ids = SceneView.AddSkeletonTo(scene, placed, body.Bones, body.Angles, MotionJointRadius, body.JointMass);
+            var joints = ids.Values.Select(id => scene.Find(id)!).ToList();
+            var (center, radius) = SceneRoot.Enclosing(joints);
+            var ring = new SceneVerlet
+            {
+                Id = scene.NextId(),
+                Position = center,
+                Radius = radius,
+                Mass = MotionTotalMass,
+                Color = SceneView.CompositeColor
+            };
+            scene.Verlets.Add(ring);
+            foreach (var joint in joints)
+            {
+                joint.Parent = ring.Id;
+                scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = joint.Id, B = ring.Id });
+            }
+            scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = ring.Id, B = bowl.Id });
+            return ids;
+        }
+
+        /// <summary>
+        /// Döljer ringen runt kroppen i simuleringsfönstret, eftersom dess trådnät går tvärs över kroppen och
+        /// ser ut som extra streck mellan lederna. Simuleringens Verlets ligger i samma ordning som scenens.
+        /// </summary>
+        private static void HideBodyRing(VerletSimulation.Form1 window, Scene scene, Dictionary<string, int> joints)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
+            int? ring = scene.Find(joints[SceneMotion.RootName])?.Parent;
+            int index = scene.Verlets.FindIndex(v => v.Id == ring);
+            if (index >= 0 && index < simulation.Verlets.Count) view.Hidden = new HashSet<Verlet> { simulation.Verlets[index] };
+        }
+
+        /// <summary>
+        /// Loggar var huvudet och fötterna är efter inläsningen: i filens koordinater, i scenen och på skärmen,
+        /// där y räknas nedåt, och alla constraints med namnen på lederna. Skrivs till test-scene.log i mappen för tillfälliga filer och till felsökarens utdata.
+        /// </summary>
+        private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.Form1 window)
+        {
+            if (TestCamera.FindView(window) is not { } view) return;
+            var file = body.Motion.JointPositions(0);
+            var lines = new List<string> { $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {body.Motion.MotionFile} + {body.Motion.SkeletonFile}, vy {view.ClientSize.Width}×{view.ClientSize.Height}" };
+            foreach (string name in new[] { "head", "lfoot", "rfoot" })
+            {
+                if (!joints.TryGetValue(name, out int id)) { lines.Add($"  {name}: finns inte i skelettet"); continue; }
+                var p = scene.Find(id)!.Position;
+                string screen = view.Camera.Project(p, view.ClientSize, out var at, out _) ? FormattableString.Invariant($"({at.X:0}, {at.Y:0})") : "bakom kameran";
+                lines.Add(FormattableString.Invariant($"  {name}: fil ({file[name].X:0.000}, {file[name].Y:0.000}, {file[name].Z:0.000})  scen ({p.X:0.000}, {p.Y:0.000}, {p.Z:0.000})  skärm ") + screen);
+            }
+            var names = joints.ToDictionary(kv => kv.Value, kv => kv.Key);
+            string NameOf(int id) => names.TryGetValue(id, out var name) ? name
+                : scene.Verlets.Any(v => v.Parent == id && names.ContainsKey(v.Id)) ? "kroppens ring"
+                : $"Verlet {id}";
+            lines.Add($"  {scene.Constraints.Count} constraints:");
+            foreach (var c in scene.Constraints)
+                lines.Add("    " + c.Type switch
+                {
+                    SceneConstraintType.Distance => FormattableString.Invariant($"fast avstånd: {NameOf(c.A)} – {NameOf(c.B)}, {c.Distance:0.000} m"),
+                    SceneConstraintType.Angle => FormattableString.Invariant($"vinkel: {NameOf(c.A)} – {NameOf(c.B)} vid {NameOf(c.Joint ?? 0)}, {c.MinAngle:0.0}–{c.MaxAngle:0.0}°"),
+                    SceneConstraintType.Inside => $"inuti: {NameOf(c.A)} i {NameOf(c.B)}",
+                    _ => $"utanför: {NameOf(c.A)} – {NameOf(c.B)}"
+                });
+            string text = string.Join(Environment.NewLine, lines) + Environment.NewLine;
+            System.Diagnostics.Debug.Write(text);
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "VerletEditor", "test-scene.log"), text); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // loggen får inte stoppa testet
         }
 
         // ---- Vy, rullningslister och zoom ----
@@ -298,7 +501,7 @@ namespace VerletEditor
                 TryOpen(dialog.FileName);
         }
 
-        /// <summary>Ungefär hur lång en människa blir i editorns enheter, i meter.</summary>
+        /// <summary>Kroppslängd i meter när skelettfilens längdenhet inte ger en rimlig längd.</summary>
         private const float MotionPersonHeight = 1.8f;
 
         /// <summary>Radien på en led och den sammanlagda massan för hela skelettet.</summary>
@@ -307,8 +510,8 @@ namespace VerletEditor
         /// <summary>
         /// File > Import Motion: väljer ett skelett (asf) och en rörelse (amc), t.ex. från CMU-databasen i
         /// mappen MotionData. Skelettets ställning i första bildrutan blir Verlets och constraints: varje
-        /// led en Verlet och varje ben en constraint för fast avstånd med benets längd. Det skalas så att
-        /// människan blir ungefär 1,8 meter lång och ställs på y = 0 vid origo. Rörelsedatan sparas
+        /// led en Verlet och varje ben en constraint för fast avstånd med benets längd. Det skalas till
+        /// meter med skelettfilens längdenhet och ställs på y = 0 vid origo. Rörelsedatan sparas
         /// sedan med scenen, så att gången kan spelas upp senare.
         /// </summary>
         private void ImportMotionWithDialog()
@@ -327,10 +530,38 @@ namespace VerletEditor
             string? amc = dialog.FileNames.FirstOrDefault(f => f.EndsWith(".amc", StringComparison.OrdinalIgnoreCase));
             // Valdes bara den ena frågas efter den andra, i samma mapp.
             string start = Path.GetDirectoryName(dialog.FileName) ?? "";
-            asf ??= AskFor("asf", "Välj skelettet (asf) till rörelsen", start);
-            amc ??= AskFor("amc", "Välj rörelsen (amc) till skelettet", start);
+            asf ??= AskForMotionFile("asf", "Välj skelettet (asf) till rörelsen", start);
+            amc ??= AskForMotionFile("amc", "Välj rörelsen (amc) till skelettet", start);
             if (asf == null || amc == null) return;
 
+            if (LoadMotionBody(asf, amc, "Import Motion") is not { } body) return;
+            var motion = body.Motion;
+            var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Angles, MotionJointRadius, body.JointMass, Path.GetFileName(amc));
+
+            motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
+            if (_motion != null)
+                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar.",
+                                "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _motion = motion;
+            MarkDirty();
+        }
+
+        /// <summary>En kropp ur en rörelse, i ställningen i första bildrutan: lederna, benen och vinklarna vid lederna.</summary>
+        private sealed record MotionBody(SceneMotion Motion,
+                                         List<(string name, System.Numerics.Vector3 position, Color color)> Joints,
+                                         List<(string a, string b)> Bones,
+                                         List<(string a, string joint, string b, float min, float max)> Angles)
+        {
+            /// <summary>Massan för varje led, så att hela kroppen väger <see cref="MotionTotalMass"/>.</summary>
+            public float JointMass => MotionTotalMass / Joints.Count;
+        }
+
+        /// <summary>
+        /// Läser skelettet och rörelsen och bygger kroppen av dem, skalad till meter och ställd på
+        /// y = 0 vid origo. Går det inte visas varför, med rubriken <paramref name="caption"/>, och null returneras.
+        /// </summary>
+        private MotionBody? LoadMotionBody(string asf, string amc, string caption)
+        {
             SceneMotion motion;
             try
             {
@@ -338,20 +569,23 @@ namespace VerletEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
             {
-                MessageBox.Show(this, $"Kunde inte läsa rörelsen:\n\n{ex.Message}", "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                MessageBox.Show(this, $"Kunde inte läsa rörelsen:\n\n{ex.Message}", caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
             }
 
-            // Ställningen i första bildrutan, skalad till ungefär 1,8 m och ställd på y = 0 vid origo.
+            // Ställningen i första bildrutan, skalad till meter och ställd på y = 0 vid origo.
             var positions = motion.JointPositions(0);
             float minY = positions.Values.Min(p => p.Y), maxY = positions.Values.Max(p => p.Y);
             float height = maxY - minY;
             if (!(height > 0f))
             {
-                MessageBox.Show(this, "Skelettet har ingen höjd i första bildrutan.", "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                MessageBox.Show(this, "Skelettet har ingen höjd i första bildrutan.", caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
             }
-            float scale = MotionPersonHeight / height;
+            // Skalan ur filens enhet: en längd delad med LengthUnit är tum. Blir kroppen då orimligt stor eller
+            // liten har filen en annan enhet, och den skalas i stället till en vanlig kroppslängd.
+            float scale = (float)(0.0254 / motion.Skeleton.LengthUnit);
+            if (!(height * scale is > 0.5f and < 2.5f)) scale = MotionPersonHeight / height;
             var root = positions[SceneMotion.RootName];
             var offset = new System.Numerics.Vector3(-root.X * scale, MotionJointRadius - minY * scale, -root.Z * scale);
             motion.Scale = scale;
@@ -368,25 +602,19 @@ namespace VerletEditor
             var angles = motion.JointAngles()
                 .Select(a => (a.A, a.Joint, a.B, (float)a.Min, (float)a.Max))
                 .ToList();
-            var ids = sceneView.AddSkeleton(joints, bones, angles, MotionJointRadius, MotionTotalMass / joints.Count, Path.GetFileName(amc));
+            return new MotionBody(motion, joints, bones, angles);
+        }
 
-            motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
-            if (_motion != null)
-                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar.",
-                                "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            _motion = motion;
-            MarkDirty();
-
-            string? AskFor(string extension, string title, string directory)
+        /// <summary>Frågar efter en fil med ändelsen <paramref name="extension"/>. Null om användaren avbryter.</summary>
+        private string? AskForMotionFile(string extension, string title, string directory)
+        {
+            using var ask = new OpenFileDialog
             {
-                using var ask = new OpenFileDialog
-                {
-                    Filter = $"{extension}-fil (*.{extension})|*.{extension}|Alla filer (*.*)|*.*",
-                    Title = title,
-                    InitialDirectory = directory
-                };
-                return ask.ShowDialog(this) == DialogResult.OK ? ask.FileName : null;
-            }
+                Filter = $"{extension.ToUpperInvariant()}-filer (*.{extension})|*.{extension}|Alla filer (*.*)|*.*",
+                Title = title,
+                InitialDirectory = directory
+            };
+            return ask.ShowDialog(this) == DialogResult.OK ? ask.FileName : null;
         }
 
         /// <summary>Mappen MotionData bredvid projektet, letad uppåt från programmets mapp, eller null.</summary>

@@ -55,6 +55,23 @@ namespace VerletSimulation
         }
 
         /// <summary>
+        /// Om simuleringen går. Den går från start; false låter scenen stå still, men den ritas och kameran
+        /// går att styra. Tiden medan den står still räknas inte med när den startas igen.
+        /// </summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Running
+        {
+            get => _timer.Enabled;
+            set
+            {
+                if (value == _timer.Enabled) return;
+                _clock.Restart();
+                _timer.Enabled = value;
+            }
+        }
+
+        /// <summary>
         /// Bygger en ny simulering ur scenens Verlets och constraints. Kameran riktas mot mitten
         /// av alla Verlets och anpassas efter hur stor plats de tar.
         /// </summary>

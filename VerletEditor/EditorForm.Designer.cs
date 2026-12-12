@@ -63,6 +63,8 @@ namespace VerletEditor
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
             testSceneMenuItem = new ToolStripMenuItem();
+            testSeparator = new ToolStripSeparator();
+            testIterateMenuItem = new ToolStripMenuItem();
             topViewMenuItem = new ToolStripMenuItem();
             sideViewMenuItem = new ToolStripMenuItem();
             viewSeparator = new ToolStripSeparator();
@@ -275,7 +277,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testSeparator, testIterateMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -283,18 +285,28 @@ namespace VerletEditor
             //
             testSceneMenuItem.Name = "testSceneMenuItem";
             testSceneMenuItem.ShortcutKeys = Keys.F5;
-            testSceneMenuItem.Text = "&Scene";
+            testSceneMenuItem.Text = "&Scene…";
+            //
+            // testSeparator
+            //
+            testSeparator.Name = "testSeparator";
+            //
+            // testIterateMenuItem
+            //
+            testIterateMenuItem.Name = "testIterateMenuItem";
+            testIterateMenuItem.ShortcutKeys = Keys.F6;
+            testIterateMenuItem.Text = "&Iterate";
             //
             // topViewMenuItem
             //
-            topViewMenuItem.Checked = true;
-            topViewMenuItem.CheckState = CheckState.Checked;
             topViewMenuItem.Name = "topViewMenuItem";
             topViewMenuItem.ShortcutKeys = Keys.Control | Keys.D1;
             topViewMenuItem.Text = "From &Top (x–z)";
             //
             // sideViewMenuItem
             //
+            sideViewMenuItem.Checked = true;
+            sideViewMenuItem.CheckState = CheckState.Checked;
             sideViewMenuItem.Name = "sideViewMenuItem";
             sideViewMenuItem.ShortcutKeys = Keys.Control | Keys.D2;
             sideViewMenuItem.Text = "From &Side (x–y)";
@@ -436,6 +448,8 @@ namespace VerletEditor
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
         private ToolStripMenuItem testSceneMenuItem;
+        private ToolStripSeparator testSeparator;
+        private ToolStripMenuItem testIterateMenuItem;
         private ToolStripMenuItem topViewMenuItem;
         private ToolStripMenuItem sideViewMenuItem;
         private ToolStripSeparator viewSeparator;

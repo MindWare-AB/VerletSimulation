@@ -30,6 +30,11 @@ namespace VerletSimulation
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public IReadOnlySet<Verlet> Containers { get; set; } = new HashSet<Verlet>();
 
+        /// <summary>Verlets som inte ritas alls, t.ex. ringen runt en kropp. De är fortfarande med i simuleringen.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IReadOnlySet<Verlet> Hidden { get; set; } = new HashSet<Verlet>();
+
         /// <summary>Riktning mot ljuskällan i världen: snett uppifrån, från vänster och framifrån.</summary>
         private static readonly Vector3 LightDirection = Vector3.Normalize(new Vector3(-0.4f, 0.8f, 0.45f));
 
@@ -86,7 +91,7 @@ namespace VerletSimulation
             var view = new SizeF(ClientSize.Width, ClientSize.Height);
             if (view.Width <= 0 || view.Height <= 0) return;
 
-            var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
+            var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => !Hidden.Contains(v)).ToList();
             // Behållare och genomskinliga Verlets ritas som trådnät, så att det som ligger inuti syns.
             var containers = all.Where(v => Containers.Contains(v) || v.IsTransparent).ToList();
 

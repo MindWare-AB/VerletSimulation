@@ -12,7 +12,8 @@ namespace VerletEditor
     /// - upp- och nerpil flyttar den framåt och bakåt i blickriktningen,
     /// - Page Up och Page Down flyttar den rakt uppåt och nedåt.
     /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
-    /// TriRandomLandscape. Kameran startar som simuleringsfönstret ställer den, så att hela scenen syns.
+    /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot skålen, så att hela den syns, och följer
+    /// aldrig efter Verlets som rör sig bort.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed class TestCamera : IMessageFilter
@@ -40,19 +41,30 @@ namespace VerletEditor
             _window = window;
             _view = view;
             _status = status;
-            // Simuleringsfönstret ställer kameran på tre gånger scenens radie; ett steg är en femtiondel av radien.
+            // Install ställer kameran på tre gånger skålens radie; ett steg är en femtiondel av radien.
             _moveStep = MathF.Max(0.001f, view.Camera.Distance / 3f / 50f);
             _timer.Tick += (_, _) => Step();
         }
 
         /// <summary>
         /// Kopplar kameran till simuleringsvyn i VerletSimulations fönster och lägger till statusraden.
-        /// Returnerar false om vyn inte hittas.
+        /// Kameran riktas mot skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
+        /// oavsett var andra Verlets finns. Returnerar false om vyn inte hittas.
         /// </summary>
-        public static bool Install(Form window)
+        public static bool Install(Form window, Vector3 center, float radius)
         {
             var view = FindView(window);
             if (view == null) return false;
+
+            // Från sidan, med z åt höger och y uppåt på skärmen: personen i rörelsefilen går längs z och ses i profil.
+            view.Camera.Yaw = -MathF.PI / 2f;
+            view.Camera.Pitch = 0f;
+            // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
+            view.ShowConstraints = true;
+            view.Camera.Target = center;
+            view.Camera.MinDistance = radius * 0.25f;
+            view.Camera.MaxDistance = radius * 10f;
+            view.Camera.Distance = radius * 3f;
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
             var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
@@ -86,7 +98,7 @@ namespace VerletEditor
             return true;
         }
 
-        private static SimulationView? FindView(Control parent)
+        internal static SimulationView? FindView(Control parent)
         {
             foreach (Control c in parent.Controls)
                 if ((c as SimulationView ?? FindView(c)) is { } found) return found;

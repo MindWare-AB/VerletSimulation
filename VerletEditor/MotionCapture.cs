@@ -30,7 +30,7 @@ namespace VerletEditor
         /// <summary>Bildrutor per sekund. CMU-databasen spelades in med 120.</summary>
         public double FrameRate { get; set; } = 120;
 
-        /// <summary>Meter i scenen per längdenhet i filen, vald så att människan blir ungefär 1,8 meter lång.</summary>
+        /// <summary>Meter i scenen per längdenhet i filen: 0,0254 / LengthUnit, om det ger en rimlig kroppslängd.</summary>
         public double Scale { get; set; }
 
         /// <summary>Förskjutning i meter som läggs till efter skalningen, så att skelettet står på y = 0 vid origo.</summary>

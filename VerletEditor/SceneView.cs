@@ -44,7 +44,7 @@ namespace VerletEditor
             get => _view;
             set { _view = value; FitToScene(resetZoom: false); }
         }
-        private EditorView _view = EditorView.Top;
+        private EditorView _view = EditorView.Side;
 
         /// <summary>Vilka typer av constraints som ritas. Det markerades constraints ritas alltid.</summary>
         [Browsable(false)]
@@ -1474,32 +1474,49 @@ namespace VerletEditor
         {
             if (_scene == null) return [];
             CancelPending();
+            var ids = AddSkeletonTo(_scene, joints, bones, angles, radius, mass);
+            var added = ids.Values.Select(id => _scene.Find(id)!).ToList();
+            ResetCompositePositions();
+            SetSelection(added, [], added.LastOrDefault());
+            StatusMessage = $"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {bones.Count} ben constraints för fast avstånd och {angles.Count} vinklar vid lederna.";
+            GrowToFit();
+            SceneChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
+            return ids;
+        }
+
+        /// <summary>
+        /// Lägger till ett skelett i <paramref name="scene"/>, som <see cref="AddSkeleton"/> men utan att röra
+        /// vyn. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// </summary>
+        public static Dictionary<string, int> AddSkeletonTo(Scene scene,
+                                                            IReadOnlyList<(string name, Vector3 position, Color color)> joints,
+                                                            IReadOnlyList<(string a, string b)> bones,
+                                                            IReadOnlyList<(string a, string joint, string b, float min, float max)> angles,
+                                                            float radius, float mass)
+        {
             var ids = new Dictionary<string, int>();
-            var added = new List<SceneVerlet>();
             foreach (var (name, position, color) in joints)
             {
-                var verlet = new SceneVerlet { Id = _scene.NextId(), Position = position, Radius = radius, Mass = mass, Color = color };
-                _scene.Verlets.Add(verlet);
-                added.Add(verlet);
+                var verlet = new SceneVerlet { Id = scene.NextId(), Position = position, Radius = radius, Mass = mass, Color = color };
+                scene.Verlets.Add(verlet);
                 ids[name] = verlet.Id;
             }
-            int constraints = 0;
             foreach (var (a, b) in bones)
             {
-                var va = _scene.Find(ids[a])!;
-                var vb = _scene.Find(ids[b])!;
-                _scene.Constraints.Add(new SceneConstraint
+                var va = scene.Find(ids[a])!;
+                var vb = scene.Find(ids[b])!;
+                scene.Constraints.Add(new SceneConstraint
                 {
                     Type = SceneConstraintType.Distance,
                     A = va.Id,
                     B = vb.Id,
                     Distance = MathF.Max(0.001f, Vector3.Distance(va.Position, vb.Position))
                 });
-                constraints++;
             }
             // En vinkel vid varje led som har två ben, med ledpunkten i mitten.
             foreach (var (a, joint, b, min, max) in angles)
-                _scene.Constraints.Add(new SceneConstraint
+                scene.Constraints.Add(new SceneConstraint
                 {
                     Type = SceneConstraintType.Angle,
                     A = ids[a],
@@ -1508,12 +1525,6 @@ namespace VerletEditor
                     MinAngle = Math.Clamp(min, 0f, 180f),
                     MaxAngle = Math.Clamp(max, 0f, 180f)
                 });
-            ResetCompositePositions();
-            SetSelection(added, [], added.LastOrDefault());
-            StatusMessage = $"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {constraints} ben constraints för fast avstånd och {angles.Count} vinklar vid lederna.";
-            GrowToFit();
-            SceneChanged?.Invoke(this, EventArgs.Empty);
-            Invalidate();
             return ids;
         }
 
