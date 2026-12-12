@@ -66,6 +66,7 @@ namespace VerletEditor
             testRestPoseMenuItem = new ToolStripMenuItem();
             testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
+            testResetViewMenuItem = new ToolStripMenuItem();
             topViewMenuItem = new ToolStripMenuItem();
             sideViewMenuItem = new ToolStripMenuItem();
             viewSeparator = new ToolStripSeparator();
@@ -278,7 +279,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testSeparator, testIterateMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testSeparator, testIterateMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -302,6 +303,12 @@ namespace VerletEditor
             testIterateMenuItem.Name = "testIterateMenuItem";
             testIterateMenuItem.ShortcutKeys = Keys.F6;
             testIterateMenuItem.Text = "&Iterate";
+            //
+            // testResetViewMenuItem
+            //
+            testResetViewMenuItem.Name = "testResetViewMenuItem";
+            testResetViewMenuItem.ShortcutKeys = Keys.F7;
+            testResetViewMenuItem.Text = "Reset &View";
             //
             // topViewMenuItem
             //
@@ -457,6 +464,7 @@ namespace VerletEditor
         private ToolStripMenuItem testRestPoseMenuItem;
         private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
+        private ToolStripMenuItem testResetViewMenuItem;
         private ToolStripMenuItem topViewMenuItem;
         private ToolStripMenuItem sideViewMenuItem;
         private ToolStripSeparator viewSeparator;

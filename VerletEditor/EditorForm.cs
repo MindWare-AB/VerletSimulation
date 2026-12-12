@@ -31,7 +31,7 @@ namespace VerletEditor
             "• Utan markering gäller egenskapsfönstret nästa nya Verlet.",
             "• Test > Scene låter dig välja en rörelsefil (amc) och visar scenen med kroppen från den, stillastående, i ett simuleringsfönster.",
             "• Test > Rest Pose gör detsamma med skelettets viloställning ur en asf-fil, med alla vinklar noll.",
-            "• Test > Iterate (F6) startar simuleringen."
+            "• Test > Iterate (F6) startar simuleringen, och Test > Reset View (F7) ställer tillbaka kameran."
         ]);
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
@@ -62,6 +62,7 @@ namespace VerletEditor
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             testSceneMenuItem.Click += (_, _) => TestScene();
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
+            testResetViewMenuItem.Click += (_, _) => { foreach (var window in OwnedForms) TestCamera.ResetView(window); };
             testIterateMenuItem.Click += (_, _) => StartTests();
             // Iterate visas som valbar bara när en scen står still, men är annars alltid på så att F6 fungerar.
             testMenu.DropDownOpening += (_, _) => testIterateMenuItem.Enabled = PausedTests().Any();
@@ -202,11 +203,16 @@ namespace VerletEditor
             window.KeyPreview = true;
             window.KeyDown += (_, e) =>
             {
-                if (e.KeyData != Keys.F6) return;
-                StartTest(window);
+                if (e.KeyData == Keys.F6) StartTest(window);
+                else if (e.KeyData == Keys.F7) TestCamera.ResetView(window);
+                else return;
                 e.Handled = true;
             };
-            window.Shown += (_, _) => LogHeadAndFeet(body, scene, joints, window, bowl); // först då har vyn sin storlek
+            window.Shown += (_, _) => // först då har vyn sin storlek
+            {
+                LogHeadAndFeet(body, scene, joints, window, bowl);
+                CheckStartView(scene, joints, window, bowl, ring);
+            };
             window.Show(this);
         }
 
@@ -432,9 +438,51 @@ namespace VerletEditor
                     _ => $"utanför: {NameOf(c.A)} – {NameOf(c.B)}"
                 });
             string text = string.Join(Environment.NewLine, lines) + Environment.NewLine;
+            WriteTestLog(text);
+        }
+
+        private static void WriteTestLog(string text)
+        {
             System.Diagnostics.Debug.Write(text);
             try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "VerletEditor", "test-scene.log"), text); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // loggen får inte stoppa testet
+        }
+
+        /// <summary>
+        /// Kontrollerar startvyn på skärmen och loggar resultatet: kameran ska stå i startvyn, ingen Verlet som
+        /// ritas, utom skålen, får sticka ner mer än en pixel under golvlinjen, och huvudet ska vara kroppens
+        /// högsta led. Returnerar felen; inga fel betyder att kontrollen gick igenom.
+        /// </summary>
+        private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.Form1 window, SceneVerlet bowl, SceneVerlet ring)
+        {
+            var errors = new List<string>();
+            if (TestCamera.FindView(window) is not { Floor: { } floor } view) return errors;
+            var camera = new VerletSimulation.Camera();
+            TestCamera.SetStartView(camera, ring.Position, ring.Radius);
+            if (MathF.Abs(view.Camera.Pitch - camera.Pitch) > 1e-3f || MathF.Abs(view.Camera.Yaw - camera.Yaw) > 1e-3f)
+                errors.Add(FormattableString.Invariant($"kameran står inte i startvyn: pitch {view.Camera.Pitch:0.00}, yaw {view.Camera.Yaw:0.00}"));
+
+            SizeF size = view.ClientSize;
+            camera.Project(floor.Center, size, out var floorAt, out _);
+            var names = joints.ToDictionary(kv => kv.Value, kv => kv.Key);
+            var tops = new Dictionary<int, float>();
+            int count = 0;
+            foreach (var v in scene.Verlets.Where(v => v != bowl && v != ring))
+            {
+                string name = names.TryGetValue(v.Id, out var joint) ? joint : $"Verlet {v.Id}";
+                count++;
+                if (!camera.Project(v.Position, size, out var at, out float pixelsPerMeter)) { errors.Add($"{name} är bakom kameran"); continue; }
+                float below = at.Y + v.Radius * pixelsPerMeter - floorAt.Y;
+                if (below > 1f) errors.Add(FormattableString.Invariant($"{name} är {below:0.0} pixlar under golvlinjen"));
+                if (joint != null) tops[v.Id] = at.Y;
+            }
+            string highest = names[tops.MinBy(kv => kv.Value).Key];
+            if (joints.ContainsKey("head") && highest != "head") errors.Add($"huvudet är inte högst, utan {highest}");
+
+            WriteTestLog((errors.Count == 0
+                ? FormattableString.Invariant($"  KONTROLL OK: {count} Verlets, ingen under golvlinjen (skärm y {floorAt.Y:0}), huvudet högst, pitch 0")
+                : string.Join(Environment.NewLine, errors.Select(e => "  FEL: " + e))) + Environment.NewLine);
+            return errors;
         }
 
         // ---- Vy, rullningslister och zoom ----

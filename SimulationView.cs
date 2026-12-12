@@ -55,6 +55,10 @@ namespace VerletSimulation
         private Point _lastMouse;
         private bool _dragging;
 
+        // Om vänster knapp trycktes ner i vyn. Öppnas fönstret av ett dubbelklick i en fildialog är knappen
+        // redan nere, och rörelsen och släppet som då kommer hit är varken en dragning eller ett klick.
+        private bool _pressed;
+
         public SimulationView()
         {
             // Dubbelbuffring och egen målning ger flimmerfri ritning.
@@ -292,6 +296,7 @@ namespace VerletSimulation
             base.OnMouseDown(e);
             Focus(); // så att scrollhjulet når kontrollen
             if (e.Button != MouseButtons.Left) return;
+            _pressed = true;
             _mouseDownAt = e.Location;
             _lastMouse = e.Location;
             _dragging = false;
@@ -300,7 +305,7 @@ namespace VerletSimulation
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if ((e.Button & MouseButtons.Left) == 0) return;
+            if (!_pressed || (e.Button & MouseButtons.Left) == 0) return;
 
             if (!_dragging &&
                 (Math.Abs(e.X - _mouseDownAt.X) > DragThreshold || Math.Abs(e.Y - _mouseDownAt.Y) > DragThreshold))
@@ -318,7 +323,8 @@ namespace VerletSimulation
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button != MouseButtons.Left) return;
+            if (e.Button != MouseButtons.Left || !_pressed) return;
+            _pressed = false;
 
             if (!_dragging)
             {

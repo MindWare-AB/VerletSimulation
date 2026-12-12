@@ -24,7 +24,7 @@ namespace VerletEditor
         /// <summary>
         /// Synfältet i grader: så litet att bilden nästan blir en parallellprojektion, utan perspektivets böjda ringar.
         /// </summary>
-        public const float FieldOfViewDegrees = 4f;
+        public const float FieldOfViewDegrees = 0.2f;
 
         /// <summary>Synfältet som <see cref="TurnDegrees"/> är tänkt för; ett mindre ger lika mycket mindre vridning per steg.</summary>
         private const float NormalFieldOfViewDegrees = 50f;
@@ -44,8 +44,37 @@ namespace VerletEditor
         private string? _pending;                          // den senaste texten, som visas vid nästa tick
         private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 250 };
 
-        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius)
+        // Kamerorna i de öppna testfönstren, för Reset View.
+        private static readonly Dictionary<Form, TestCamera> Installed = [];
+        private readonly Action<Camera> _setStartView;
+
+        /// <summary>Ställer tillbaka kameran i ett testfönster till startvyn. Gör ingenting om fönstret inte har någon.</summary>
+        public static void ResetView(Form window)
         {
+            if (!Installed.TryGetValue(window, out var camera)) return;
+            camera._setStartView(camera._view.Camera);
+            camera._view.Invalidate();
+        }
+
+        /// <summary>
+        /// Startvyn, samma för Test > Scene, Test > Rest Pose och Reset View: vågrätt längs x-axeln, med z åt
+        /// höger och y uppåt, riktad mot <paramref name="focus"/> så att en sfär med radien <paramref name="focusRadius"/> fyller höjden.
+        /// </summary>
+        public static void SetStartView(Camera camera, Vector3 focus, float focusRadius)
+        {
+            camera.Yaw = -MathF.PI / 2f;
+            camera.Pitch = 0f;
+            camera.Target = focus;
+            camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
+            float distance = focusRadius * 1.15f / MathF.Tan(camera.FieldOfView / 2f); // med lite marginal
+            camera.MinDistance = distance * 0.1f;
+            camera.MaxDistance = distance * 20f;
+            camera.Distance = distance;
+        }
+
+        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius, Action<Camera> setStartView)
+        {
+            _setStartView = setStartView;
             _window = window;
             _view = view;
             _status = status;
@@ -64,18 +93,10 @@ namespace VerletEditor
             var view = FindView(window);
             if (view == null) return false;
 
-            // Från sidan, med z åt höger och y uppåt på skärmen: personen i rörelsefilen går längs z och ses i profil.
-            view.Camera.Yaw = -MathF.PI / 2f;
-            view.Camera.Pitch = 0f;
             // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
             view.ShowConstraints = true;
             view.Floor = (center - Vector3.UnitY * radius, radius); // golvlinje vid skålens botten
-            view.Camera.Target = focus;
-            view.Camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
-            float distance = focusRadius * 1.15f / MathF.Tan(view.Camera.FieldOfView / 2f); // kroppen och lite marginal fyller höjden
-            view.Camera.MinDistance = distance * 0.1f;
-            view.Camera.MaxDistance = distance * 10f * MathF.Max(1f, radius / focusRadius);
-            view.Camera.Distance = distance;
+            SetStartView(view.Camera, focus, focusRadius);
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
             var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
@@ -89,13 +110,15 @@ namespace VerletEditor
             strip.Items.Add(label);
             window.Controls.Add(strip); // läggs sist, så att den dockas nertill före vyn
 
-            var camera = new TestCamera(window, view, label, focusRadius);
+            var camera = new TestCamera(window, view, label, focusRadius, c => SetStartView(c, focus, focusRadius));
+            Installed[window] = camera;
             // Piltangenterna når annars knapparna och sifferfältet i fönstret och byter fokus.
             Application.AddMessageFilter(camera);
             window.Deactivate += (_, _) => camera.StopAll();
             window.FormClosed += (_, _) =>
             {
                 Application.RemoveMessageFilter(camera);
+                Installed.Remove(window);
                 camera._timer.Dispose();
                 camera._statusTimer.Dispose();
             };
