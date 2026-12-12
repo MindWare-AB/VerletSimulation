@@ -18,21 +18,6 @@ namespace VerletEditor
         // Rörelsedata från File > Import Motion, som sparas i scenfilen så att gången kan spelas upp senare.
         private SceneMotion? _motion;
 
-        /// <summary>Texten som visas i ett popup-fönster när programmet startar, en punkt per rad.</summary>
-        private static readonly string HelpText = string.Join("\n\n",
-        [
-            "• Allt i scenen är Verlets.",
-            "• Verlet > Add och ett klick placerar en ny. Klickar du inuti en annan Verlet får den nya dess dolda koordinat.",
-            "• Constraint > Add: för fast avstånd klickar du på de två Verlets.",
-            "• För inuti och utanför klickar du först på den yttre, t.ex. skålen, och sedan på varje Verlet som ska ha en constraint mot den. Esc eller Enter avslutar.",
-            "• Klicka på en Verlet eller en constraint-linje för att markera, och dra Verlets för att flytta dem. Esc avmarkerar allt.",
-            "• En Verlet som andra ska vara inuti ritas genomskinlig och markeras på kanten eller i mitten.",
-            "• Ett kryss betyder att Verleten är tung (Heavy): den rör sig aldrig.",
-            "• Utan markering gäller egenskapsfönstret nästa nya Verlet.",
-            "• Test > Scene låter dig välja en rörelsefil (amc) och visar scenen med kroppen från den, stillastående, i ett simuleringsfönster.",
-            "• Test > Rest Pose gör detsamma med skelettets viloställning ur en asf-fil, med alla vinklar noll.",
-            "• Test > Iterate (F6) startar simuleringen, och Test > Reset View (F7) ställer tillbaka kameran."
-        ]);
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
 
@@ -112,13 +97,6 @@ namespace VerletEditor
 
             SetScene(new Scene(), null);
             if (scenePath != null) TryOpen(scenePath);
-        }
-
-        /// <summary>Visar hjälptexten i ett popup-fönster när fönstret har visats.</summary>
-        protected override void OnShown(EventArgs e)
-        {
-            base.OnShown(e);
-            BeginInvoke(() => { using var dialog = new InfoDialog(HelpText, "VerletEditor"); dialog.ShowDialog(this); });
         }
 
         /// <summary>Constraint > Iterate Settings: ändrar största antal varv och toleransen för Iterate.</summary>
