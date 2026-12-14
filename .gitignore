@@ -28,3 +28,6 @@ packages/
 TestResults/
 *.log
 *.tmp
+
+# Arkiverade zip-filer av tidigare versioner
+History/
