@@ -48,6 +48,7 @@ namespace VerletEditor
             testSceneMenuItem.Click += (_, _) => TestScene();
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
             testMotionStrengthMenuItem.Click += (_, _) => ChangeMotionStrength();
+            testStepMenuItem.CheckedChanged += (_, _) => ToggleStep();
             testResetViewMenuItem.Click += (_, _) => { foreach (var window in OwnedForms) TestCamera.ResetView(window); };
             testIterateMenuItem.Click += (_, _) => StartTests();
             // Iterate visas som valbar bara när en scen står still, men är annars alltid på så att F6 fungerar.
@@ -177,11 +178,12 @@ namespace VerletEditor
                                 "Test", MessageBoxButtons.OK, MessageBoxIcon.Information);
             // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
             var ring = scene.Find(scene.Find(joints[SceneMotion.RootName])!.Parent!.Value)!;
-            TestCamera.Install(window, bowl.Position, bowl.Radius, ring.Position, ring.Radius);
+            TestCamera.Install(window, bowl.Position, bowl.Radius, ring.Position, ring.Radius, BodyCenter(window, scene, joints));
             TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
             PrepareStart(window, scene, joints, bowl);
             if (lockRoot) LockRoot(window, scene, joints);
             DriveTowardsMotion(window, scene, joints, body.Motion);
+            ShowFrame(window, body.Motion);
             HideBodyRingAndBowl(window, scene, joints, ring, bowl);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
             window.WindowState = FormWindowState.Normal;
@@ -192,6 +194,7 @@ namespace VerletEditor
             {
                 if (e.KeyData == Keys.F6) StartTest(window);
                 else if (e.KeyData == Keys.F7) TestCamera.ResetView(window);
+                else if (e.KeyData == Keys.F9) testStepMenuItem.PerformClick();
                 else return;
                 e.Handled = true;
             };
@@ -216,10 +219,139 @@ namespace VerletEditor
         // Det som ska göras i ett simuleringsfönster precis innan det startas första gången.
         private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _beforeStart = [];
 
+        /// <summary>
+        /// Startar simuleringen i ett testfönster. Medan Test > Step är aktivt står den i stället kvar, och startas
+        /// när Step stängs av.
+        /// </summary>
         private void StartTest(VerletSimulation.FormVerletSimulation window)
         {
             if (_beforeStart.Remove(window, out var prepare)) prepare();
-            window.Running = true;
+            if (testStepMenuItem.Checked) _runAfterStep.Add(window);
+            else window.Running = true;
+        }
+
+        // ---- Test > Step ----
+
+        // Bildrutan och knappen Next i varje öppet testfönster.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, TestFrameDisplay> _frameDisplays = [];
+
+        // Testfönster som ska gå igen när Step stängs av: de som gick när det slogs på, och de som har stegats.
+        private readonly HashSet<VerletSimulation.FormVerletSimulation> _runAfterStep = [];
+
+        // Per testfönster: simuleringens tillstånd före varje Next, det senaste sist, så att Previous kan backa.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, List<VerletSimulation.SimulationState>> _stepHistory = [];
+
+        /// <summary>Hur många bildrutor Previous högst kan backa i ett testfönster; de äldsta glöms först.</summary>
+        private const int MaxStepHistory = 10_000;
+
+        /// <summary>
+        /// Visar bildrutan i rörelsefilen uppe till vänster i testfönstret, och knapparna Previous och Next, som syns medan
+        /// Test > Step är aktivt.
+        /// </summary>
+        private void ShowFrame(VerletSimulation.FormVerletSimulation window, SceneMotion motion)
+        {
+            if (!_drives.TryGetValue(window, out var drive)) return;
+            if (TestFrameDisplay.Install(window, drive, motion, () => PreviousFrame(window), () => NextFrame(window)) is not { } display) return;
+            display.Stepping = testStepMenuItem.Checked;
+            _frameDisplays[window] = display;
+            UpdateCanGoBack(window);
+            window.FormClosed += (_, _) =>
+            {
+                _frameDisplays.Remove(window);
+                _runAfterStep.Remove(window);
+                _stepHistory.Remove(window);
+            };
+        }
+
+        /// <summary>
+        /// Test > Step: när det slås på pausas alla testfönster och knapparna Previous och Next visas; när det stängs
+        /// av döljs knapparna, och de fönster som gick, eller som har stegats, går igen. Historiken för Previous
+        /// börjar om varje gång, eftersom simuleringen går vidare utan den emellan.
+        /// </summary>
+        private void ToggleStep()
+        {
+            bool stepping = testStepMenuItem.Checked;
+            _stepHistory.Clear();
+            foreach (var (window, display) in _frameDisplays)
+            {
+                if (window.IsDisposed) continue;
+                display.Stepping = stepping;
+                UpdateCanGoBack(window);
+                if (stepping && window.Running)
+                {
+                    _runAfterStep.Add(window);
+                    window.Running = false;
+                }
+            }
+            if (stepping) return;
+            foreach (var window in _runAfterStep.Where(w => !w.IsDisposed)) window.Running = true;
+            _runAfterStep.Clear();
+        }
+
+        /// <summary>
+        /// Next: stegar simuleringen i ett testfönster fram exakt till början av nästa bildruta i rörelsefilen, med
+        /// fysiken som vanligt, och ritar om. Står den mitt i en bildruta stegas resten av den. Har testet inte
+        /// startats förbereds det först, som med Test > Iterate.
+        /// </summary>
+        private void NextFrame(VerletSimulation.FormVerletSimulation window)
+        {
+            if (window.IsDisposed || TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
+            if (!_drives.TryGetValue(window, out var drive)) return;
+            if (_beforeStart.Remove(window, out var prepare)) prepare();
+            window.Running = false;
+            _runAfterStep.Add(window);
+
+            // Tillståndet före steget sparas, så att Previous kan visa den här bildrutan igen exakt som den var.
+            if (!_stepHistory.TryGetValue(window, out var history)) _stepHistory[window] = history = [];
+            history.Add(simulation.SaveState());
+            if (history.Count > MaxStepHistory) history.RemoveAt(0);
+
+            simulation.Step((float)drive.SecondsToNextFrame);
+            UpdateCanGoBack(window);
+            view.Invalidate();
+        }
+
+        /// <summary>
+        /// Previous: backar exakt en bildruta i rörelsefilen i ett testfönster. Efter den första bildrutan kommer
+        /// den sista i varvet före, så att man kan stega baklänges genom hela filen, om och om igen, och kroppen
+        /// backar längs filens väg.
+        ///
+        /// Finns ett sparat tillstånd från ett Next återställs det, så att kroppen visas precis som den var i den
+        /// bildrutan, och ett nytt Next därifrån räknar fram samma steg igen. Annars, till exempel från första
+        /// bildrutan eller efter att alla sparade tillstånd har använts, hoppar den till föregående bildruta med
+        /// <see cref="MotionDrive.JumpTo"/>: kroppen flyttas bakåt en bildrutas väg och ställs i filens ställning,
+        /// stillastående. Har testet inte startats förbereds det först, som med Next.
+        /// </summary>
+        private void PreviousFrame(VerletSimulation.FormVerletSimulation window)
+        {
+            if (window.IsDisposed || TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
+            if (!_drives.TryGetValue(window, out var drive)) return;
+            if (_beforeStart.Remove(window, out var prepare)) prepare();
+            window.Running = false;
+            _runAfterStep.Add(window);
+
+            if (_stepHistory.TryGetValue(window, out var history) && history.Count > 0)
+            {
+                simulation.RestoreState(history[^1]);
+                history.RemoveAt(history.Count - 1);
+            }
+            else if (drive.FrameCount > 1)
+            {
+                drive.JumpTo(drive.PlayedFrames - 1);
+            }
+            UpdateCanGoBack(window);
+            view.Invalidate();
+        }
+
+        /// <summary>
+        /// Previous går att trycka på när det finns ett sparat tillstånd att återställa, eller när rörelsen har mer
+        /// än en bildruta, så att det alltid finns en föregående bildruta i filen. I viloställningen finns bara en.
+        /// </summary>
+        private void UpdateCanGoBack(VerletSimulation.FormVerletSimulation window)
+        {
+            if (!_frameDisplays.TryGetValue(window, out var display)) return;
+            bool saved = _stepHistory.TryGetValue(window, out var history) && history.Count > 0;
+            display.CanGoBack = saved || (_drives.TryGetValue(window, out var drive) && drive.FrameCount > 1);
         }
 
         /// <summary>
@@ -267,6 +399,27 @@ namespace VerletEditor
             var root = simulation.Verlets[index];
             root.IsHeavy = true;
             root.PreviousPosition = root.Position; // stillastående
+        }
+
+        /// <summary>
+        /// Kroppens mittpunkt i testfönstrets simulering, medelvärdet av alla leder, som kameran följer.
+        /// Null om simuleringen inte går att nå. Simuleringens Verlets ligger i samma ordning som scenens.
+        /// </summary>
+        private static Func<System.Numerics.Vector3>? BodyCenter(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return null;
+            var body = joints.Values
+                .Select(id => scene.Verlets.FindIndex(v => v.Id == id))
+                .Where(i => i >= 0 && i < simulation.Verlets.Count)
+                .Select(i => simulation.Verlets[i])
+                .ToArray();
+            if (body.Length == 0) return null;
+            return () =>
+            {
+                var sum = System.Numerics.Vector3.Zero;
+                foreach (var v in body) sum += v.Position;
+                return sum / body.Length;
+            };
         }
 
         /// <summary>Styrkan för <see cref="MotionDrive"/> i testfönstren; ändras med Test > Motion Strength.</summary>
@@ -330,18 +483,17 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Radien på skålen som Test > Scene lägger till när scenen saknar en: 200 meter, 100 gånger skålen i
-        /// MotionData/walk.json, så att botten under kroppen är nästan platt. Ett par meter från mitten ligger
-        /// botten bara några centimeter högre.
+        /// Radien på skålen som Test > Scene lägger till när scenen saknar en: 2 meter, lika stor som skålen i
+        /// MotionData/walk.json. Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
         /// </summary>
-        private const float TestBowlRadius = 200f;
+        private const float TestBowlRadius = 2f;
 
         /// <summary>Mitten på den skålen: rakt ovanför origo, så att botten ligger vid y = 0, där kroppen står.</summary>
         private static readonly System.Numerics.Vector3 TestBowlCenter = new(0f, TestBowlRadius, 0f);
 
         /// <summary>
         /// En skål som är så här många gånger större än kroppens ring ritas inte i testfönstret: dess trådnät
-        /// går då som streck tvärs genom kroppen, och golvlinjen visar redan botten.
+        /// går då som streck tvärs genom kroppen.
         /// </summary>
         private const float HiddenBowlRatio = 10f;
 
@@ -407,7 +559,7 @@ namespace VerletEditor
         /// <summary>
         /// Lägger till kroppen i scenen som en sammansatt Verlet, som Verlet > Import gör: en ring runt
         /// lederna, som de har en constraint inuti mot. Då stöter kroppen i andra Verlets men inte i sig själv.
-        /// Kroppen ställs med den lägsta leden på golvlinjen vid skålens botten, och ringen får en constraint inuti mot skålen.
+        /// Kroppen ställs med den lägsta leden på golvet vid skålens botten, och ringen får en constraint inuti mot skålen.
         /// I simuleringen gör TestCollisions om den till en för varje led, så att fötterna når botten.
         /// Axlarna är desamma hela vägen: filens X, Y (uppåt) och Z blir Verletens x, y och z, skalade och
         /// flyttade men aldrig vridna eller speglade. Returnerar vilken Verlet varje led blev.
@@ -517,7 +669,7 @@ namespace VerletEditor
 
         /// <summary>
         /// Kontrollerar startvyn på skärmen och loggar resultatet: kameran ska stå i startvyn, ingen Verlet som
-        /// ritas, utom skålen, får sticka ner mer än en pixel under golvlinjen, och huvudet ska vara kroppens
+        /// ritas, utom skålen, får sticka ner mer än en pixel under golvet, och huvudet ska vara kroppens
         /// högsta led. Returnerar felen; inga fel betyder att kontrollen gick igenom.
         /// </summary>
         private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet bowl, SceneVerlet ring)
@@ -540,14 +692,14 @@ namespace VerletEditor
                 count++;
                 if (!camera.Project(v.Position, size, out var at, out float pixelsPerMeter)) { errors.Add($"{name} är bakom kameran"); continue; }
                 float below = at.Y + v.Radius * pixelsPerMeter - floorAt.Y;
-                if (below > 1f) errors.Add(FormattableString.Invariant($"{name} är {below:0.0} pixlar under golvlinjen"));
+                if (below > 1f) errors.Add(FormattableString.Invariant($"{name} är {below:0.0} pixlar under golvet"));
                 if (joint != null) tops[v.Id] = at.Y;
             }
             string highest = names[tops.MinBy(kv => kv.Value).Key];
             if (joints.ContainsKey("head") && highest != "head") errors.Add($"huvudet är inte högst, utan {highest}");
 
             WriteTestLog((errors.Count == 0
-                ? FormattableString.Invariant($"  KONTROLL OK: {count} Verlets, ingen under golvlinjen (skärm y {floorAt.Y:0}), huvudet högst, pitch 0")
+                ? FormattableString.Invariant($"  KONTROLL OK: {count} Verlets, ingen under golvet (skärm y {floorAt.Y:0}), huvudet högst, pitch 0")
                 : string.Join(Environment.NewLine, errors.Select(e => "  FEL: " + e))) + Environment.NewLine);
             return errors;
         }

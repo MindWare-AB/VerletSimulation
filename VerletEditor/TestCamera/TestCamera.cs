@@ -13,7 +13,8 @@ namespace VerletEditor
     /// - Page Up och Page Down flyttar den rakt uppåt och nedåt.
     /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
     /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot kroppen, så att den fyller
-    /// vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut, och följer aldrig efter Verlets som rör sig bort.
+    /// vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut. Medan simuleringen går följer kameran
+    /// kroppen: den flyttas lika mycket som kroppens mittpunkt, så att vyn och det man själv har ändrat i den behålls.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed partial class TestCamera : IMessageFilter
@@ -93,20 +94,35 @@ namespace VerletEditor
 
         /// <summary>
         /// Kopplar kameran till simuleringsvyn i VerletSimulations fönster och lägger till statusraden.
-        /// Golvlinjen läggs vid botten av skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
-        /// och kameran zoomas in på kroppen, med mitten <paramref name="focus"/> och radien <paramref name="focusRadius"/>. Returnerar false om vyn inte hittas.
+        /// Golvet, som inte ritas, läggs vid botten av skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
+        /// och kameran zoomas in på kroppen, med mitten <paramref name="focus"/> och radien <paramref name="focusRadius"/>.
+        /// Ger <paramref name="follow"/> kroppens mittpunkt följer kameran den, och Reset View riktar den mot där kroppen är nu.
+        /// Returnerar false om vyn inte hittas.
         /// </summary>
-        public static bool Install(Form window, Vector3 center, float radius, Vector3 focus, float focusRadius)
+        public static bool Install(Form window, Vector3 center, float radius, Vector3 focus, float focusRadius, Func<Vector3>? follow = null)
         {
             var view = FindView(window);
             if (view == null) return false;
 
             // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
             view.ShowConstraints = true;
-            // Golvlinje vid skålens botten, lika bred som skålen men högst 50 gånger kroppens radie, så att en
-            // mycket stor skål inte ger en linje som är hundratals meter lång.
+            // Golvet vid skålens botten. Det ritas inte, men startvyns kontroll använder det.
             view.Floor = (center - Vector3.UnitY * radius, MathF.Min(radius, MathF.Max(focusRadius, 0.01f) * 50f));
             SetStartView(view.Camera, focus, focusRadius);
+
+            // Kameran flyttas lika mycket som kroppens mittpunkt efter varje steg. Vyn ritas om efter varje steg,
+            // och Invalidated kommer före ritningen, så att bilden visar kroppen där den är nu.
+            Vector3 start = follow?.Invoke() ?? focus;
+            Vector3 last = start;
+            if (follow != null)
+                view.Invalidated += (_, _) =>
+                {
+                    var now = follow();
+                    if (now == last || !float.IsFinite(now.X + now.Y + now.Z)) return;
+                    view.Camera.Target += now - last;
+                    last = now;
+                };
+            Vector3 CurrentFocus() => focus + (last - start);
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
             var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
@@ -120,7 +136,7 @@ namespace VerletEditor
             strip.Items.Add(label);
             window.Controls.Add(strip); // läggs sist, så att den dockas nertill före vyn
 
-            var camera = new TestCamera(window, view, label, focusRadius, c => SetStartView(c, focus, focusRadius));
+            var camera = new TestCamera(window, view, label, focusRadius, c => SetStartView(c, CurrentFocus(), focusRadius));
             Installed[window] = camera;
             // Piltangenterna når annars knapparna och sifferfältet i fönstret och byter fokus.
             Application.AddMessageFilter(camera);
@@ -247,6 +263,7 @@ namespace VerletEditor
             _status.Text = _pending;
         }
 
-        private static string Format(Vector3 p) => $"({p.X:0.00}, {p.Y:0.00}, {p.Z:0.00})";
+        // Med millimeter, så att även ett steg på en bildruta med Test > Step syns.
+        private static string Format(Vector3 p) => $"({p.X:0.000}, {p.Y:0.000}, {p.Z:0.000})";
     }
 }

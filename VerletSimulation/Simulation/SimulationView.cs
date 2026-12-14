@@ -36,8 +36,8 @@ namespace VerletSimulation
         public IReadOnlySet<Verlet> Hidden { get; set; } = new HashSet<Verlet>();
 
         /// <summary>
-        /// En tunn golvlinje genom en punkt, t.ex. skålens botten, och dess halva längd i meter; null ritar ingen.
-        /// Den ligger vågrätt i världen och följer kamerans vridning, så att den alltid syns i full längd.
+        /// Golvet: en punkt på det, t.ex. skålens botten, och hur långt det når åt var sida i meter, eller null. Det
+        /// ritas inte; det är till för den som behöver veta var golvet är, t.ex. för att kontrollera startvyn.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -115,14 +115,6 @@ namespace VerletSimulation
             // Trådnätens bakre halvor ritas först, så att det som är inuti hamnar framför dem.
             foreach (var container in containers)
                 DrawWireSphere(g, container, view, backHalf: true);
-
-            if (Floor is { } floor
-                && Camera.Project(floor.Center - Camera.Right * floor.HalfLength, view, out var left, out _)
-                && Camera.Project(floor.Center + Camera.Right * floor.HalfLength, view, out var right, out _))
-            {
-                using var floorPen = new Pen(Color.FromArgb(170, 200, 200, 210), DeviceDpi / 96f);
-                g.DrawLine(floorPen, left, right);
-            }
 
             // Övriga Verlets sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
             var solids = all

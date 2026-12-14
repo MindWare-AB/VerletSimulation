@@ -67,6 +67,12 @@ namespace VerletSimulation
         // förskjutning av förra positionen, och för att skala förskjutningen när dt ändras.
         private float _lastSubStep = 1f / 60f / 8f;
 
+        /// <summary>
+        /// Längden på det delsteg som pågår, i sekunder: tiden har redan räknats fram med den. Constraints kan
+        /// använda den för att veta var tiden var vid förra delsteget.
+        /// </summary>
+        public float SubStepLength { get; private set; } = 1f / 60f / 8f;
+
         public void Step(float dt)
         {
             if (dt <= 0f) return;
@@ -89,6 +95,7 @@ namespace VerletSimulation
                 // Skala så att hastigheten behålls även när delstegets längd ändras mellan bildrutor.
                 float scale = h / _lastSubStep;
                 Time += h;
+                SubStepLength = h;
                 long t = Stopwatch.GetTimestamp();
 
                 foreach (var verlet in all)
@@ -145,6 +152,35 @@ namespace VerletSimulation
                 RingTests = _grid?.RingTests ?? 0,
                 CollisionTests = _grid?.VerletTests ?? 0
             };
+        }
+
+        /// <summary>
+        /// Ställer simuleringens tid, till exempel för att visa en viss bildruta i en rörelse. Den kan vara negativ,
+        /// före starten. Verlets ändras inte.
+        /// </summary>
+        public void SetTime(double time) => Time = time;
+
+        /// <summary>Sparar simuleringens tillstånd, så att den senare kan ställas tillbaka dit med <see cref="RestoreState"/>.</summary>
+        public SimulationState SaveState() =>
+            new(Time, _lastSubStep, [.. Verlets.SelectMany(v => v.SelfAndDescendants())]);
+
+        /// <summary>
+        /// Ställer tillbaka simuleringen till ett sparat tillstånd: tiden och varje Verlets position, förra position,
+        /// hastighet och tyngd. Ett steg därifrån blir då exakt som när tillståndet sparades. Verlets som har
+        /// lagts till efteråt ändras inte.
+        /// </summary>
+        public void RestoreState(SimulationState state)
+        {
+            Time = state.Time;
+            _lastSubStep = state.LastSubStep;
+            for (int i = 0; i < state.Verlets.Length; i++)
+            {
+                var v = state.Verlets[i];
+                v.Position = state.Positions[i];
+                v.PreviousPosition = state.PreviousPositions[i];
+                v.Velocity = state.Velocities[i];
+                v.IsHeavy = state.Heavy[i];
+            }
         }
 
         /// <summary>

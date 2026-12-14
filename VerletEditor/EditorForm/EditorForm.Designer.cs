@@ -66,6 +66,7 @@ namespace VerletEditor
             testRestPoseMenuItem = new ToolStripMenuItem();
             testLockRootMenuItem = new ToolStripMenuItem();
             testMotionStrengthMenuItem = new ToolStripMenuItem();
+            testStepMenuItem = new ToolStripMenuItem();
             testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
             testResetViewMenuItem = new ToolStripMenuItem();
@@ -281,7 +282,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -309,6 +310,14 @@ namespace VerletEditor
             testMotionStrengthMenuItem.Name = "testMotionStrengthMenuItem";
             testMotionStrengthMenuItem.Text = "Motion &Strength…";
             testMotionStrengthMenuItem.ToolTipText = "Hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta";
+            //
+            // testStepMenuItem
+            //
+            testStepMenuItem.CheckOnClick = true;
+            testStepMenuItem.Name = "testStepMenuItem";
+            testStepMenuItem.ShortcutKeys = Keys.F9;
+            testStepMenuItem.Text = "S&tep";
+            testStepMenuItem.ToolTipText = "Pausar testfönstren; Next stegar fram en bildruta i rörelsefilen";
             //
             // testSeparator
             //
@@ -480,6 +489,7 @@ namespace VerletEditor
         private ToolStripMenuItem testRestPoseMenuItem;
         private ToolStripMenuItem testLockRootMenuItem;
         private ToolStripMenuItem testMotionStrengthMenuItem;
+        private ToolStripMenuItem testStepMenuItem;
         private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
         private ToolStripMenuItem testResetViewMenuItem;
