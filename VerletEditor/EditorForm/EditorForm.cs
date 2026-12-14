@@ -164,7 +164,12 @@ namespace VerletEditor
                 return;
             }
 
-            var window = new VerletSimulation.FormVerletSimulation(path) { Running = false, Text = $"Test – {title}" };
+            bool lockRoot = testLockRootMenuItem.Checked;
+            var window = new VerletSimulation.FormVerletSimulation(path)
+            {
+                Running = false,
+                Text = $"Test – {title}{(lockRoot ? " – roten låst" : "")}"
+            };
             // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
             if (!TestCollisions.Install(window, scene))
                 MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
@@ -174,6 +179,7 @@ namespace VerletEditor
             TestCamera.Install(window, bowl.Position, bowl.Radius, ring.Position, ring.Radius);
             TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
             PrepareStart(window, scene, joints, bowl);
+            if (lockRoot) LockRoot(window, scene, joints);
             HideBodyRing(window, scene, joints);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
             window.WindowState = FormWindowState.Normal;
@@ -241,6 +247,24 @@ namespace VerletEditor
                 }
             };
             window.FormClosed += (_, _) => _beforeStart.Remove(window);
+        }
+
+        /// <summary>
+        /// Test > Lock Root: gör kroppens rot-Verlet tung i simuleringen, så att varken gravitationen,
+        /// constraints eller kollisioner flyttar den. Den stannar då på sin startposition, dit
+        /// <see cref="PrepareStart"/> lyfter den tillsammans med resten av kroppen, och resten av kroppen
+        /// hänger i den, så att det syns om benen, stagen och vinklarna håller kroppens form.
+        /// Scenen i editorn och den tillfälliga scenfilen ändras inte.
+        /// </summary>
+        private static void LockRoot(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
+            // Simuleringens Verlets ligger i samma ordning som scenens.
+            int index = scene.Verlets.FindIndex(v => v.Id == joints[SceneMotion.RootName]);
+            if (index < 0 || index >= simulation.Verlets.Count) return;
+            var root = simulation.Verlets[index];
+            root.IsHeavy = true;
+            root.PreviousPosition = root.Position; // stillastående
         }
 
         /// <summary>
@@ -340,7 +364,7 @@ namespace VerletEditor
             // centimeter; PrepareStart lyfter in kroppen när simuleringen startar.
             shift.Y = bowl.Y - bowl.Radius - body.Joints.Min(j => j.position.Y - MotionJointRadius);
             var placed = body.Joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
-            var ids = SceneView.AddSkeletonTo(scene, placed, body.Bones, body.Angles, MotionJointRadius, body.JointMass);
+            var ids = SceneView.AddSkeletonTo(scene, placed, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass);
             var joints = ids.Values.Select(id => scene.Find(id)!).ToList();
             var (center, radius) = SceneRoot.Enclosing(joints);
             var ring = new SceneVerlet
@@ -641,7 +665,7 @@ namespace VerletEditor
 
             if (LoadMotionBody(asf, amc, "Import Motion") is not { } body) return;
             var motion = body.Motion;
-            var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Angles, MotionJointRadius, body.JointMass, Path.GetFileName(amc));
+            var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass, Path.GetFileName(amc));
 
             motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
             if (_motion != null)
@@ -693,9 +717,11 @@ namespace VerletEditor
                 : Color.FromArgb(200, 200, 210);
             var joints = positions.Select(kv => (kv.Key, kv.Value * scale + offset, ColorOf(kv.Key))).ToList();
             var bones = motion.Skeleton.Bones.Select(b => (b.Parent, b.Name)).ToList();
+            // Stag som gör bålen och bäckenet stela: fyrkantens sidor och diagonaler, och trianglarna.
+            var braces = BracesFor(joints.Select(j => j.Key), bones);
             // En vinkel för varje par av grannar till en led, med gränser från rörelsens alla bildrutor.
             var angles = motion.JointAngles();
-            return new MotionBody(motion, joints, bones, angles);
+            return new MotionBody(motion, joints, bones, braces, angles);
         }
 
         /// <summary>Frågar efter en fil med ändelsen <paramref name="extension"/>. Null om användaren avbryter.</summary>

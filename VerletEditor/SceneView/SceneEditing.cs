@@ -112,21 +112,23 @@ namespace VerletEditor
         /// </summary>
         /// <summary>
         /// File > Import Motion: lägger till ett skelett som Verlets och constraints. Varje led blir en
-        /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. De nya
+        /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. Varje stag
+        /// blir också en constraint för fast avstånd, med avståndet mellan lederna som det är nu. De nya
         /// Verlets markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
         /// </summary>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
+                                                   IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
                                                    float radius, float mass, string sourceName)
         {
             if (_owner.Scene == null) return [];
             _owner.Adding.CancelPending();
-            var ids = AddSkeletonTo(_owner.Scene, joints, bones, angles, radius, mass);
+            var ids = AddSkeletonTo(_owner.Scene, joints, bones, braces, angles, radius, mass);
             var added = ids.Values.Select(id => _owner.Scene.Find(id)!).ToList();
             _owner.Composites.ResetCompositePositions();
             _owner.Selection.SetSelection(added, [], added.LastOrDefault());
-            _owner.SetStatusMessage($"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {bones.Count} ben constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
+            _owner.SetStatusMessage($"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {bones.Count} ben och {braces.Count} stag constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
             _owner.Viewport.GrowToFit();
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
@@ -140,6 +142,7 @@ namespace VerletEditor
         public static Dictionary<string, int> AddSkeletonTo(Scene scene,
                                                             IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                             IReadOnlyList<(string a, string b)> bones,
+                                                            IReadOnlyList<(string a, string b)> braces,
                                                             IReadOnlyList<MotionAngle> angles,
                                                             float radius, float mass)
         {
@@ -150,7 +153,7 @@ namespace VerletEditor
                 scene.Verlets.Add(verlet);
                 ids[name] = verlet.Id;
             }
-            foreach (var (a, b) in bones)
+            foreach (var (a, b) in bones.Concat(braces))
             {
                 var va = scene.Find(ids[a])!;
                 var vb = scene.Find(ids[b])!;

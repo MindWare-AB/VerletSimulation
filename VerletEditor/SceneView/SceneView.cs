@@ -280,17 +280,19 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneEditing.AddSkeleton"/>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
+                                                   IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
                                                    float radius, float mass, string sourceName) =>
-            Editing.AddSkeleton(joints, bones, angles, radius, mass, sourceName);
+            Editing.AddSkeleton(joints, bones, braces, angles, radius, mass, sourceName);
 
         /// <inheritdoc cref="SceneEditing.AddSkeletonTo"/>
         public static Dictionary<string, int> AddSkeletonTo(Scene scene,
                                                             IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                             IReadOnlyList<(string a, string b)> bones,
+                                                            IReadOnlyList<(string a, string b)> braces,
                                                             IReadOnlyList<MotionAngle> angles,
                                                             float radius, float mass) =>
-            SceneEditing.AddSkeletonTo(scene, joints, bones, angles, radius, mass);
+            SceneEditing.AddSkeletonTo(scene, joints, bones, braces, angles, radius, mass);
 
         /// <inheritdoc cref="SceneEditing.ImportScene"/>
         public void ImportScene(Scene imported, string sourceName) => Editing.ImportScene(imported, sourceName);

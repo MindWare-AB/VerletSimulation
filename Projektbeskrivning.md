@@ -89,6 +89,13 @@ Det finns en abstrakt basklass Constraint med två Verlets, A och B, och fyra va
 
 En kropp från en rörelsefil får en vinkel för varje par av grannar till en led, och gränserna är det minsta och största värdet i filens alla bildrutor. Är leden rak har vridningen ingen betydelse och begränsas inte. Utan rörelse (Rest Pose) kommer böjningens gränser från skelettfilens limits, och vridningen är fri. När en vinkel är utanför flyttas A och B så lite som möjligt efter massorna, och leden och höfterna får motkraften, så att kroppen inte driver sig själv. Vridningens gräns bromsar bara och ger ingen egen fart. Vinklarna ritas som lila bågar; View > Show Angle visar och döljer dem i editorn och testfönstret, och tangenten V i simuleringsfönstret.
 
+Skelettets ben bildar ett träd utan slingor, så bålen kan annars vika sig och vridas fritt mellan höfterna och axlarna. Därför får kroppen också **stag**, constraints för fast avstånd som inte är ben, med avståndet mellan lederna i första bildrutan:
+
+- **Bålen** är en fyrkant av vänster och höger höft (lhipjoint, rhipjoint) och höger och vänster axel (rclavicle, lclavicle). Den får sina fyra sidor och båda diagonalerna mellan motstående hörn, alltså vänster höft till höger axel och höger höft till vänster axel.
+- **Bäckenet** (roten och båda höfterna) och **skuldrorna** (thorax och båda axlarna) låses som trianglar.
+
+Ett par som redan är ett ben eller ett annat stag läggs inte till igen, så med CMU:s skelett blir det sex stag. En fyrkant eller triangel vars leder inte alla finns i skelettet hoppas över. Stagen läggs till när en rörelse importeras och i Test > Scene och Rest Pose; scenfiler som redan är sparade, som MotionData/Human.json, har dem inte.
+
 Korrektionen fördelas efter invers massa, så en tyngre Verlet flyttas mindre och en fast inte alls. Constraints för inuti och utanför jämför först kvadrerade avstånd, så att par som redan uppfyller villkoret inte behöver räkna någon kvadratrot.
 
 ## Simuleringen
@@ -190,7 +197,7 @@ En ändring i egenskapsfönstret ritar om vyn, visar samma värden i panelen och
 
 ### Menyer
 
-Menyraden är på engelska och har tre menyer:
+Menyraden är på engelska och har bland annat de här menyerna:
 
 - **File:** New Empty Scene (Ctrl+N), Open… (Ctrl+O), Save (Ctrl+S), Save As… (Ctrl+Shift+S) och Exit. Editorn frågar om osparade ändringar ska sparas.
 - **Verlet:**
@@ -216,6 +223,8 @@ Menyraden är på engelska och har tre menyer:
   - **Select All** (Ctrl+Skift+A i vyn) markerar alla constraints i scenen.
   - **Deselect All** avmarkerar alla constraints. Markerade Verlets förblir markerade. Den går bara att välja när en constraint är markerad.
   - **Iterate** (Ctrl+I) flyttar Verlets upprepade gånger tills alla constraints är uppfyllda, eller tills 1 000 varv är nådda. Varje varv löser alla constraints en gång med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse mellan varven, så att det bara är constraints som flyttar något. En constraint räknas som uppfylld när den stämmer på 0,1 mm när. Fasta Verlets flyttas aldrig, eftersom deras inversa massa är 0. När det är klart skrivs de nya positionerna in i scenen, och vyn, panelen och egenskapsfönstret ritas om. Statusraden säger hur många varv det tog och hur många Verlets som flyttades, eller, om gränsen nåddes, vilken constraint som har störst fel och hur stort det är, till exempel ett fast avstånd mellan två fasta Verlets som inte stämmer. Iterate går bara att välja när scenen har constraints.
+- **Test:**
+  - **Lock Root** (F8) är ett kryssval för testfönster som öppnas efteråt med Scene… (F5) eller Rest Pose…. I dem låses kroppens rot-Verlet på sin startposition: den blir tung i simuleringen, så att varken gravitationen, constraints eller kollisioner flyttar den, och resten av kroppen hänger i den. Så syns det om benen, stagen och vinklarna håller kroppens form. Fönstrets titel slutar då med "roten låst". Ett fönster som redan är öppet ändras inte, och scenen i editorn ändras aldrig.
 
 Två Verlets kan ha flera constraints, men inte två av samma typ. Inuti och utanför kan inte gälla samtidigt: att lägga till inuti tar bort en constraint för utanför mellan samma Verlets, och editorn vägrar lägga till utanför där det redan finns inuti. För Inside måste den yttre helt omsluta den andra. Ett klick som inte går, till exempel på en Verlet som redan har samma constraint mot den yttre, hoppas över med ett meddelande i statusraden, och man kan fortsätta klicka.
 
@@ -231,7 +240,7 @@ En förklaring av färgerna står i editorns övre vänstra hörn, med "(dold)" 
 
 ## Integration
 
-Simuleringen använder positions-Verlet i 3D. Hastigheten lagras inte separat, utan är skillnaden mellan nuvarande och förra positionen. I varje delsteg flyttas varje rörlig Verlet lika långt som i förra delsteget plus gravitationens bidrag, och sedan löses alla constraints genom att flytta positioner. Om tidssteget ändras mellan bildrutor skalas förflyttningen så att hastigheten behålls. Varje Verlets förra position är från start densamma som dess position, så att allt startar stillastående. Verletens hastighet räknas fram efter varje delsteg, men bara som information: att sätta den ändrar inte rörelsen.
+Simuleringen använder positions-Verlet i 3D. Hastigheten lagras inte separat, utan är skillnaden mellan nuvarande och förra positionen. I varje delsteg flyttas varje rörlig Verlet lika långt som i förra delsteget plus gravitationens bidrag, och sedan löses alla constraints genom att flytta positioner. Varje bildruta har 8 delsteg, och i varje delsteg löses alla constraints 10 varv, så att kroppens leder och stag hinner hålla ihop. Om tidssteget ändras mellan bildrutor skalas förflyttningen så att hastigheten behålls. Varje Verlets förra position är från start densamma som dess position, så att allt startar stillastående. Verletens hastighet räknas fram efter varje delsteg, men bara som information: att sätta den ändrar inte rörelsen.
 
 ## Kamera och mus
 

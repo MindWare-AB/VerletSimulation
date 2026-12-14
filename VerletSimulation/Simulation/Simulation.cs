@@ -20,7 +20,8 @@ namespace VerletSimulation
         public List<Constraint> Constraints { get; } = new();
 
         public int SubSteps { get; set; } = 8;
-        public int SolverIterations { get; set; } = 4;
+        /// <summary>Hur många gånger alla constraints löses i varje delsteg. Minst 10, så att kroppens leder håller ihop.</summary>
+        public int SolverIterations { get; set; } = 10;
 
         /// <summary>Mätningen av senaste Step: tid per del i millisekunder och hur mycket som räknades.</summary>
         public StepStats LastStats { get; private set; } = new();
