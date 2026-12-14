@@ -4,13 +4,13 @@ Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-ver
 
 ## Projekt
 
-Solution-filen VerletSimulation.slnx innehåller tre projekt, alla i C# och .NET 10:
+Solution-filen Verlet.slnx innehåller tre projekt, alla i C# och .NET 10:
 
 - **VerletCore** är ett klassbibliotek med det som båda programmen använder: Verlet, Constraint och dess varianter, scenerna (Scene, SceneVerlet, SceneConstraint och SceneBuilder) och ConstraintStyle med färgerna som constraints ritas med.
 - **VerletSimulation** är simuleringen i Windows Forms. Den kör standardscenen eller en scen från en fil.
 - **VerletEditor** är en editor i Windows Forms där man bygger scener av Verlets och constraints och sparar dem som JSON-filer.
 
-VerletSimulations projektfil ligger i solution-mappen, och mapparna VerletCore och VerletEditor är undantagna från den, så att deras kod inte kompileras in i simuleringen.
+Varje projekt ligger i en egen mapp bredvid solution-filen: VerletCore, VerletSimulation och VerletEditor. Mappen MotionData ligger också där.
 
 ## Allt är Verlets
 

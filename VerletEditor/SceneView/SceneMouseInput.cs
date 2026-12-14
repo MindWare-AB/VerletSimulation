@@ -1,0 +1,208 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Numerics;
+
+namespace VerletEditor
+{
+    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
+    internal sealed class SceneMouseInput
+    {
+        private readonly SceneView _owner;
+
+        internal SceneMouseInput(SceneView owner) => _owner = owner;
+
+        // Pågående drag: alla markerade Verlets flyttas, var och en med sin förskjutning från muspekaren.
+        private List<(SceneVerlet verlet, Vector2 offset)>? _drag;
+
+        private bool _dragMoved;
+
+        /// <summary>
+        /// Förra klicket på en Verlet: var det var, vilka Verlets som innehöll punkten, vilken av dem som
+        /// valdes och om det var ett Ctrl-klick. Ett nytt likadant klick på samma punkt går vidare till
+        /// nästa större Verlet.
+        /// </summary>
+        private (Point at, List<SceneVerlet> candidates, int index, bool ctrl)? _clickCycle;
+
+        /// <summary>Den större Verlet som ett klick växlar till när musknappen släpps, om musen inte flyttats.</summary>
+        private SceneVerlet? _pendingCycle;
+
+        private Point _mouseDownAt;
+
+        /// <summary>Hur nära förra klicket, i pixlar, ett klick ska vara för att räknas som samma punkt.</summary>
+        private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
+
+        /// <summary>
+        /// Vilken Verlet ett klick på en Verlet ska gälla: den minsta som innehåller punkten, eller, om
+        /// förra klicket var likadant och på samma punkt, nästa större, och efter den största den minsta igen.
+        /// Ger också den Verlet som förra klicket gällde, om det här klicket går vidare från den.
+        /// </summary>
+        private SceneVerlet CycleClick(Point at, SceneVerlet hit, bool ctrl, out SceneVerlet? previous)
+        {
+            previous = null;
+            var candidates = _owner.HitTester.VerletsContaining(at);
+            int index = candidates.IndexOf(hit);
+            if (index < 0) { _clickCycle = null; return hit; }
+
+            if (_clickCycle is { } last && last.ctrl == ctrl &&
+                SceneHitTester.Distance(new PointF(last.at.X, last.at.Y), at) <= SamePointPixels &&
+                last.candidates.SequenceEqual(candidates))
+            {
+                previous = candidates[last.index];
+                index = (last.index + 1) % candidates.Count;
+            }
+            _clickCycle = (at, candidates, index, ctrl);
+            return candidates[index];
+        }
+
+        // ---- Mus och tangentbord ----
+
+        internal void MouseDown(MouseEventArgs e)
+        {
+            _owner.Focus(); // så att Delete och Esc når kontrollen
+            if (e.Button != MouseButtons.Left || _owner.Scene == null) return;
+
+            if (_owner.Adding.Placement._placingVerlet)
+            {
+                _owner.Adding.PlaceVerlet(e.Location);
+                return;
+            }
+
+            // Medan en constraint läggs till väljer klicken Verlets och gör inget annat.
+            if (_owner.Adding.Picking._pendingConstraint is { } pending)
+            {
+                if (_owner.HitTester.VerletAt(e.Location) is { } picked) _owner.Adding.PickForConstraint(picked, pending);
+                return;
+            }
+
+            var hit = _owner.HitTester.HitTest(e.Location);
+            _drag = null;
+            _dragMoved = false;
+            bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
+
+            // Ett klick på en punkt som ligger inuti flera Verlets gäller den minsta, och ett nytt klick
+            // på samma punkt nästa större. Ctrl-klick följer samma regler.
+            SceneVerlet? previous = null;
+            if (hit is SceneVerlet clickedVerlet) hit = CycleClick(e.Location, clickedVerlet, ctrl, out previous);
+            else _clickCycle = null;
+
+            if (ctrl)
+            {
+                // Ctrl-klick lägger till en Verlet eller en constraint i markeringen, eller tar bort den om
+                // den redan är markerad, även en sammansatt Verlet. En tom plats ändrar inte markeringen.
+                // Går klicket vidare till nästa större Verlet ångras först förra Ctrl-klicket på punkten,
+                // så att det växlar mellan dem och resten av markeringen behålls.
+                if (previous != null && !ReferenceEquals(previous, hit)) _owner.Selection.ToggleSelected(previous);
+                if (hit is SceneVerlet or SceneConstraint) _owner.Selection.ToggleSelected(hit);
+                return;
+            }
+
+            // Ett klick som växlar till en större Verlet markerar bara den, men först när musknappen släpps
+            // utan att musen flyttats: trycker man på samma punkt för att dra det markerade dras det i stället.
+            _mouseDownAt = e.Location;
+            _pendingCycle = null;
+            if (previous != null && !ReferenceEquals(previous, hit) && hit is SceneVerlet next)
+            {
+                if (_owner.Selection._selectedVerlets.Contains(previous))
+                {
+                    _pendingCycle = next;
+                    var startPlane = _owner.Viewport.ToPlane(e.Location);
+                    _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
+                    return;
+                }
+                _owner.Selection.Selected = next;
+            }
+            // Ett klick på en Verlet som redan är markerad behåller hela markeringen, så att alla kan dras.
+            else if (!(hit is SceneVerlet clicked && _owner.Selection._selectedVerlets.Contains(clicked)))
+                _owner.Selection.Selected = hit;
+            else if (!ReferenceEquals(_owner.Selection._selected, clicked))
+                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked);
+
+            // Constraints kan inte dras, de följer med sina Verlets.
+            if (hit is SceneVerlet)
+            {
+                var plane = _owner.Viewport.ToPlane(e.Location);
+                _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
+            }
+        }
+
+        internal void MouseMove(MouseEventArgs e)
+        {
+            if (_owner.Adding.Placement._placingVerlet) _owner.Cursor = Cursors.Cross;
+            else if (_owner.Adding.Picking._pendingConstraint != null) _owner.Cursor = _owner.HitTester.VerletAt(e.Location) != null ? Cursors.Hand : Cursors.No;
+            else if (_drag == null)
+                _owner.Cursor = _owner.HitTester.HitTest(e.Location) switch
+                {
+                    SceneVerlet => Cursors.SizeAll,
+                    SceneConstraint => Cursors.Hand,
+                    _ => Cursors.Default
+                };
+
+            if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
+            var plane = _owner.Viewport.ToPlane(e.Location);
+            foreach (var (verlet, offset) in _drag)
+                verlet.Position = _owner.Viewport.WithPlane(verlet.Position, plane + offset);
+            _owner.Composites.SyncComposites(); // de inre i en sammansatt Verlet följer med
+            _dragMoved = true;
+            _owner.Invalidate();
+            _owner.RaiseSelectionChanged(EventArgs.Empty); // så att koordinaterna i panelen följer med
+        }
+
+        internal void MouseUp(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+
+            // Släpptes knappen på samma punkt var det ett klick, och då växlar det till nästa större Verlet.
+            bool click = SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels;
+            if (_pendingCycle is { } next)
+            {
+                _pendingCycle = null;
+                if (click)
+                {
+                    _owner.Selection.Selected = next;
+                    _drag = null;
+                    if (_dragMoved) _owner.RaiseSceneChanged(EventArgs.Empty);
+                    return;
+                }
+            }
+
+            if (_drag != null && _dragMoved)
+            {
+                if (!click) _clickCycle = null; // efter ett drag är det inte längre samma punkt
+
+                _owner.Viewport.GrowToFit();
+                _owner.RaiseSceneChanged(EventArgs.Empty);
+                _owner.Invalidate();
+            }
+            _drag = null;
+        }
+
+        internal void KeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Delete)
+            {
+                _owner.Editing.DeleteSelected();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                // Avslutar ett pågående tillägg och avmarkerar alla Verlets och constraints. Inget raderas.
+                _owner.Adding.CancelPending();
+                _owner.Selection.SetSelection([], [], null);
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Enter && _owner.Adding.Picking._pendingConstraint != null)
+            {
+                _owner.Adding.CancelPending();
+                e.Handled = true;
+            }
+            // Ctrl+A och Ctrl+Skift+A hanteras här och inte som kortkommandon i menyn, så att
+            // Ctrl+A fortsätter markera text i panelens fält och i egenskapsfönstret.
+            else if (e.KeyCode == Keys.A && e.Control)
+            {
+                if (e.Shift) _owner.Selection.SelectAllConstraints();
+                else _owner.Selection.SelectAllVerlets();
+                e.Handled = true;
+            }
+        }
+    }
+}

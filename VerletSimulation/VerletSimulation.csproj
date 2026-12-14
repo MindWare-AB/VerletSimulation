@@ -6,12 +6,10 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Projektfilen ligger i solution-mappen; de andra projektens mappar hör inte till det här projektet. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);VerletCore/**;VerletEditor/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="VerletCore\VerletCore.csproj" />
+    <ProjectReference Include="..\VerletCore\VerletCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

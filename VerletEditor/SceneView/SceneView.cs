@@ -1,0 +1,325 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Numerics;
+
+namespace VerletEditor
+{
+    /// <summary>
+    /// Ritar en Scene i 2D, ovanifrån eller från sidan, och låter användaren lägga till,
+    /// markera, dra och ta bort Verlets och constraints. Allt i scenen är Verlets: en Verlet
+    /// som andra ska vara inuti ritas genomskinlig, som en behållare, och alla andra fyllda.
+    /// Koordinaten som inte syns i vyn (y ovanifrån, z från sidan) ändras aldrig av att dra.
+    /// </summary>
+    public class SceneView : UserControl
+    {
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Scene? Scene
+        {
+            get => _scene;
+            set
+            {
+                _scene = value;
+                Composites.ResetCompositePositions();
+                Adding.CancelPending();
+                Selection.Selected = null;
+                Viewport.FitToScene();
+            }
+        }
+
+        private Scene? _scene;
+
+        /// <summary>Vilka typer av constraints som ritas. Det markerades constraints ritas alltid.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public HashSet<SceneConstraintType> VisibleConstraintTypes { get; } = [.. Enum.GetValues<SceneConstraintType>()];
+
+        /// <summary>Skapar en ny Verlet med egenskaperna från panelen. Id och position sätts av SceneView.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<SceneVerlet>? NewVerletFactory { get; set; }
+
+        /// <summary>Instruktion eller meddelande till användaren, t.ex. vad som ska klickas härnäst.</summary>
+        [Browsable(false)]
+        public string StatusMessage
+        {
+            get => _statusMessage;
+            private set { _statusMessage = value; StatusMessageChanged?.Invoke(this, EventArgs.Empty); }
+        }
+
+        private string _statusMessage = "";
+
+        internal void SetStatusMessage(string message) => StatusMessage = message;
+
+        public event EventHandler? SelectionChanged;
+
+        /// <summary>Scenen har ändrats: något har lagts till, flyttats eller tagits bort.</summary>
+        public event EventHandler? SceneChanged;
+
+        public event EventHandler? StatusMessageChanged;
+
+        public SceneView()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.ResizeRedraw |
+                     ControlStyles.Selectable, true);
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(20, 20, 28);
+        }
+
+        /// <summary>Svenskt namn på en constrainttyp, för panel och statusrad.</summary>
+        public static string NameOf(SceneConstraintType type) => type switch
+        {
+            SceneConstraintType.Distance => "fast avstånd",
+            SceneConstraintType.Inside => "inuti",
+            SceneConstraintType.Angle => "vinkel",
+            _ => "utanför"
+        };
+
+        /// <summary>Vyn har panorerats eller zoomats, eller scenens utsträckning har ändrats.</summary>
+        public event EventHandler? ViewChanged;
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Visas som ett felmeddelande, t.ex. när ingen av två Verlets omsluter den andra.</summary>
+        public event EventHandler<string>? ErrorReported;
+
+        internal void ReportError(string message)
+        {
+            StatusMessage = message;
+            ErrorReported?.Invoke(this, message);
+        }
+
+        /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
+        public event EventHandler<string>? IterationFailed;
+
+        /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
+        public void OnEdited()
+        {
+            Composites.SyncComposites(); // en sammansatt Verlet som fått ny position tar med sig sina inre
+            Viewport.GrowToFit();
+            Invalidate();
+        }
+
+        protected override bool IsInputKey(Keys keyData) =>
+            keyData == Keys.Escape || keyData == Keys.Enter || base.IsInputKey(keyData);
+
+        // ---- Delarna ----
+        //
+        // Delarna skapas första gången de behövs, så att de finns även om basklassen anropar en
+        // överlagrad metod redan medan kontrollen skapas.
+
+        internal SceneViewport Viewport => _viewport ??= new(this);
+        private SceneViewport? _viewport;
+        internal SceneSelection Selection => _selection ??= new(this);
+        private SceneSelection? _selection;
+        internal SceneComposites Composites => _composites ??= new(this);
+        private SceneComposites? _composites;
+        internal SceneRenderer Renderer => _renderer ??= new(this);
+        private SceneRenderer? _renderer;
+        internal SceneHitTester HitTester => _hitTester ??= new(this);
+        private SceneHitTester? _hitTester;
+        internal SceneMouseInput Input => _input ??= new(this);
+        private SceneMouseInput? _input;
+        internal SceneAdding Adding => _adding ??= new(this);
+        private SceneAdding? _adding;
+        internal SceneEditing Editing => _editing ??= new(this);
+        private SceneEditing? _editing;
+        internal SceneIterator Iterator => _iterator ??= new(this);
+        private SceneIterator? _iterator;
+
+        internal void RaiseSelectionChanged(EventArgs e) => SelectionChanged?.Invoke(this, e);
+        internal void RaiseSceneChanged(EventArgs e) => SceneChanged?.Invoke(this, e);
+        internal void RaiseViewChanged(EventArgs e) => ViewChanged?.Invoke(this, e);
+        internal void RaiseIterationFailed(string message) => IterationFailed?.Invoke(this, message);
+
+        // ---- Händelser från kontrollen, vidare till delarna ----
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Renderer.Paint(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            Input.MouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Input.MouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            Input.MouseUp(e);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            Input.KeyDown(e);
+        }
+
+        // ---- Publika medlemmar, vidare till delarna ----
+
+        /// <inheritdoc cref="SceneViewport.View"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public EditorView View
+        {
+            get => Viewport.View;
+            set => Viewport.View = value;
+        }
+
+        /// <inheritdoc cref="SceneViewport.MinZoom"/>
+        public const float MinZoom = SceneViewport.MinZoom, MaxZoom = SceneViewport.MaxZoom;
+
+        /// <inheritdoc cref="SceneViewport.Zoom"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float Zoom
+        {
+            get => Viewport.Zoom;
+            set => Viewport.Zoom = value;
+        }
+
+        /// <inheritdoc cref="SceneViewport.ViewCenter"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Vector2 ViewCenter
+        {
+            get => Viewport.ViewCenter;
+            set => Viewport.ViewCenter = value;
+        }
+
+        /// <inheritdoc cref="SceneViewport.VisibleSize"/>
+        [Browsable(false)]
+        public SizeF VisibleSize => Viewport.VisibleSize;
+
+        /// <inheritdoc cref="SceneViewport.ContentExtent"/>
+        [Browsable(false)]
+        public float ContentExtent => Viewport.ContentExtent;
+
+        /// <inheritdoc cref="SceneViewport.GridStep"/>
+        [Browsable(false)]
+        public float GridStep => Viewport.GridStep;
+
+        /// <inheritdoc cref="SceneViewport.FitToScene"/>
+        public void FitToScene(bool resetZoom = true) => Viewport.FitToScene(resetZoom);
+
+        /// <inheritdoc cref="SceneSelection.Selected"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public object? Selected
+        {
+            get => Selection.Selected;
+            set => Selection.Selected = value;
+        }
+
+        /// <inheritdoc cref="SceneSelection.SelectedVerlets"/>
+        [Browsable(false)]
+        public IReadOnlyList<SceneVerlet> SelectedVerlets => Selection.SelectedVerlets;
+
+        /// <inheritdoc cref="SceneSelection.SelectedConstraints"/>
+        [Browsable(false)]
+        public IReadOnlyList<SceneConstraint> SelectedConstraints => Selection.SelectedConstraints;
+
+        /// <inheritdoc cref="SceneSelection.DeselectAllVerlets"/>
+        public void DeselectAllVerlets() => Selection.DeselectAllVerlets();
+
+        /// <inheritdoc cref="SceneSelection.DeselectAllConstraints"/>
+        public void DeselectAllConstraints() => Selection.DeselectAllConstraints();
+
+        /// <inheritdoc cref="SceneSelection.SelectAllVerlets"/>
+        public void SelectAllVerlets() => Selection.SelectAllVerlets();
+
+        /// <inheritdoc cref="SceneSelection.SelectAllConstraints"/>
+        public void SelectAllConstraints() => Selection.SelectAllConstraints();
+
+        /// <inheritdoc cref="SceneRenderer.InsideColor"/>
+        public static readonly Color InsideColor = SceneRenderer.InsideColor;
+
+        /// <inheritdoc cref="SceneRenderer.OutsideColor"/>
+        public static readonly Color OutsideColor = SceneRenderer.OutsideColor;
+
+        /// <inheritdoc cref="SceneRenderer.CompositeColor"/>
+        public static readonly Color CompositeColor = SceneRenderer.CompositeColor;
+
+        /// <inheritdoc cref="SceneRenderer.FormatMeters"/>
+        public static string FormatMeters(float meters) => SceneRenderer.FormatMeters(meters);
+
+        /// <inheritdoc cref="SceneAdding.BeginAddVerlet"/>
+        public void BeginAddVerlet() => Adding.BeginAddVerlet();
+
+        /// <inheritdoc cref="SceneAdding.BeginAddConstraint"/>
+        public void BeginAddConstraint(SceneConstraintType type) => Adding.BeginAddConstraint(type);
+
+        /// <inheritdoc cref="SceneAdding.CancelPending"/>
+        public void CancelPending() => Adding.CancelPending();
+
+        /// <inheritdoc cref="SceneAdding.DefaultAngleRange"/>
+        public const float DefaultAngleRange = SceneAdding.DefaultAngleRange;
+
+        /// <inheritdoc cref="SceneEditing.DeleteSelected"/>
+        public void DeleteSelected(bool verlets = true, bool constraints = true) => Editing.DeleteSelected(verlets, constraints);
+
+        /// <inheritdoc cref="SceneEditing.DuplicateSelected"/>
+        public void DuplicateSelected() => Editing.DuplicateSelected();
+
+        /// <inheritdoc cref="SceneEditing.AddSkeleton"/>
+        public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
+                                                   IReadOnlyList<(string a, string b)> bones,
+                                                   IReadOnlyList<MotionAngle> angles,
+                                                   float radius, float mass, string sourceName) =>
+            Editing.AddSkeleton(joints, bones, angles, radius, mass, sourceName);
+
+        /// <inheritdoc cref="SceneEditing.AddSkeletonTo"/>
+        public static Dictionary<string, int> AddSkeletonTo(Scene scene,
+                                                            IReadOnlyList<(string name, Vector3 position, Color color)> joints,
+                                                            IReadOnlyList<(string a, string b)> bones,
+                                                            IReadOnlyList<MotionAngle> angles,
+                                                            float radius, float mass) =>
+            SceneEditing.AddSkeletonTo(scene, joints, bones, angles, radius, mass);
+
+        /// <inheritdoc cref="SceneEditing.ImportScene"/>
+        public void ImportScene(Scene imported, string sourceName) => Editing.ImportScene(imported, sourceName);
+
+        /// <inheritdoc cref="SceneIterator.DefaultMaxIterations"/>
+        public const int DefaultMaxIterations = SceneIterator.DefaultMaxIterations;
+
+        /// <inheritdoc cref="SceneIterator.DefaultIterateTolerance"/>
+        public const float DefaultIterateTolerance = SceneIterator.DefaultIterateTolerance;
+
+        /// <inheritdoc cref="SceneIterator.MaxIterations"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int MaxIterations
+        {
+            get => Iterator.MaxIterations;
+            set => Iterator.MaxIterations = value;
+        }
+
+        /// <inheritdoc cref="SceneIterator.IterateTolerance"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float IterateTolerance
+        {
+            get => Iterator.IterateTolerance;
+            set => Iterator.IterateTolerance = value;
+        }
+
+        /// <inheritdoc cref="SceneIterator.IterateConstraints"/>
+        public void IterateConstraints() => Iterator.IterateConstraints();
+    }
+}

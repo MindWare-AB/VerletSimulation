@@ -23,7 +23,7 @@ namespace VerletEditor
     /// de inres constraints inuti mot sin egen ring tas bort. Andra constraints mot ringen, t.ex. fast
     /// avstånd, flyttar ringen och dess inre lika mycket, som en kropp. En ring som är tung i scenen rör sig aldrig.
     /// </summary>
-    public sealed class TestCollisions : Constraint
+    public sealed partial class TestCollisions : Constraint
     {
         private readonly List<Body> _bodies;
         private readonly List<Composite> _composites; // de innersta först, så att en yttre ring följer inre ringar
@@ -31,15 +31,6 @@ namespace VerletEditor
         private readonly HashSet<(int, int)> _constrained;
         private readonly HashSet<(int, int)> _nested;
         private readonly Dictionary<(int, int), OutsideConstraint> _contacts = new();
-
-        /// <summary>En kropp på översta nivån: dess yttre sfär och de Verlets som kolliderar.</summary>
-        private sealed record Body(Verlet Outer, List<Verlet> Leaves, HashSet<Verlet> Members);
-
-        /// <summary>
-        /// En sammansatt Verlet i simuleringen: ringen, dess närmaste inre, alla inre på alla nivåer, och de
-        /// inre som följer med när ringen flyttas: alla som inte är tunga i scenen.
-        /// </summary>
-        private sealed record Composite(Verlet Ring, List<Verlet> Children, List<Verlet> Descendants, List<Verlet> Movable, bool HeavyInScene);
 
         private TestCollisions(Verlet any, List<Body> bodies, List<Composite> composites, Dictionary<Verlet, int> index,
                                HashSet<(int, int)> constrained, HashSet<(int, int)> nested) : base(any, any)
@@ -236,22 +227,6 @@ namespace VerletEditor
                 foreach (var inner in composite.Movable)
                     inner.Position += moved;
             }
-        }
-
-        private sealed class CarriedDistance(DistanceConstraint original, List<Composite> carried)
-            : DistanceConstraint(original.A, original.B, original.Distance)
-        {
-            public override void Solve() => Carry(carried, base.Solve);
-        }
-
-        private sealed class CarriedInside(Verlet inner, Verlet outer, List<Composite> carried) : InsideConstraint(inner, outer)
-        {
-            public override void Solve() => Carry(carried, base.Solve);
-        }
-
-        private sealed class CarriedOutside(Verlet a, Verlet b, List<Composite> carried) : OutsideConstraint(a, b)
-        {
-            public override void Solve() => Carry(carried, base.Solve);
         }
     }
 }

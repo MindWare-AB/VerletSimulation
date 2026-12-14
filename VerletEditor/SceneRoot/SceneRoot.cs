@@ -13,7 +13,7 @@ namespace VerletEditor
     /// en vanlig Verlet, som Verlets på översta nivån pekar på med parent och har en constraint inuti
     /// mot. När filen öppnas tas den bort igen, och när filen importeras blir den den sammansatta Verleten.
     /// </summary>
-    public static class SceneRoot
+    public static partial class SceneRoot
     {
         /// <summary>
         /// Scenens egen Verlet i en sparad scen: den enda Verleten på översta nivån, med inre Verlets,
@@ -86,8 +86,6 @@ namespace VerletEditor
         }
 
         // ---- Minsta omslutande sfär ----
-
-        private readonly record struct Ball(Vector3 Center, float Radius);
 
         /// <summary>
         /// Den minsta sfär som helt omsluter alla <paramref name="verlets"/>, med radierna medräknade.

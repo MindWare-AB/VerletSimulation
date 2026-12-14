@@ -1,0 +1,123 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Numerics;
+
+namespace VerletEditor
+{
+    /// <summary>Markeringen i SceneView: vilka Verlets och constraints som är markerade och vilken av dem panelen visar.</summary>
+    internal sealed class SceneSelection
+    {
+        private readonly SceneView _owner;
+
+        internal SceneSelection(SceneView owner) => _owner = owner;
+
+        /// <summary>
+        /// Det markerade som panelen visar: en Verlet (SceneVerlet), en constraint (SceneConstraint) eller inget.
+        /// När flera Verlets är markerade med Ctrl-klick är det den senast markerade. Att sätta
+        /// Selected ersätter hela markeringen.
+        /// </summary>
+        public object? Selected
+        {
+            get => _selected;
+            set => SetSelection(value is SceneVerlet v ? [v] : [], value is SceneConstraint c ? [c] : [], value);
+        }
+
+        internal object? _selected;
+
+        /// <summary>Alla markerade Verlets, i den ordning de markerades.</summary>
+        public IReadOnlyList<SceneVerlet> SelectedVerlets => _selectedVerlets;
+
+        internal readonly List<SceneVerlet> _selectedVerlets = new();
+
+        /// <summary>Alla markerade constraints, i den ordning de markerades.</summary>
+        public IReadOnlyList<SceneConstraint> SelectedConstraints => _selectedConstraints;
+
+        internal readonly List<SceneConstraint> _selectedConstraints = new();
+
+        internal void SetSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary)
+        {
+            if (ReferenceEquals(_selected, primary) && _selectedVerlets.SequenceEqual(verlets)
+                && _selectedConstraints.SequenceEqual(constraints)) return;
+            _selectedVerlets.Clear();
+            _selectedVerlets.AddRange(verlets);
+            _selectedConstraints.Clear();
+            _selectedConstraints.AddRange(constraints);
+            _selectedVerletIds.Clear();
+            _selectedVerletIds.UnionWith(verlets.Select(v => v.Id));
+            _selectedConstraintSet.Clear();
+            _selectedConstraintSet.UnionWith(constraints);
+            _selected = primary;
+            _owner.Invalidate();
+            _owner.RaiseSelectionChanged(EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Ctrl-klick: lägger till en Verlet eller en constraint i markeringen, eller tar bort den om den
+        /// redan är markerad. Det senast tillagda blir det som panelen visar.
+        /// </summary>
+        internal void ToggleSelected(object item)
+        {
+            var verlets = _selectedVerlets.ToList();
+            var constraints = _selectedConstraints.ToList();
+            bool added = item switch
+            {
+                SceneVerlet v => verlets.Remove(v) ? false : Add(verlets, v),
+                SceneConstraint c => constraints.Remove(c) ? false : Add(constraints, c),
+                _ => false
+            };
+            object? primary = added ? item
+                : ReferenceEquals(_selected, item) ? (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault()
+                : _selected;
+            SetSelection(verlets, constraints, primary);
+
+            static bool Add<T>(List<T> list, T value) { list.Add(value); return true; }
+        }
+
+        /// <summary>Avmarkerar alla Verlets. Markerade constraints förblir markerade.</summary>
+        public void DeselectAllVerlets()
+        {
+            _owner.Adding.CancelPending();
+            var constraints = _selectedConstraints.ToList();
+            SetSelection([], constraints, constraints.LastOrDefault());
+        }
+
+        /// <summary>Avmarkerar alla constraints. Markerade Verlets förblir markerade.</summary>
+        public void DeselectAllConstraints()
+        {
+            _owner.Adding.CancelPending();
+            var verlets = _selectedVerlets.ToList();
+            SetSelection(verlets, [], verlets.LastOrDefault());
+        }
+
+        /// <summary>Markerar alla Verlets i scenen.</summary>
+        public void SelectAllVerlets()
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            // De inre i en sammansatt Verlet markeras inte, bara den sammansatta.
+            var verlets = _owner.Scene.Verlets.Where(v => v.Parent == null).ToList();
+            SetSelection(verlets, [], verlets.LastOrDefault());
+            _owner.SetStatusMessage($"{verlets.Count} Verlets markerade.");
+        }
+
+        /// <summary>Markerar alla constraints i scenen. Markerade constraints ritas även om deras typ är dold.</summary>
+        public void SelectAllConstraints()
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            var inner = _owner.Composites.InnerIds();
+            var constraints = _owner.Scene.Constraints.Where(c => !SceneComposites.IsInternal(c, inner)).ToList();
+            SetSelection([], constraints, constraints.LastOrDefault());
+            _owner.SetStatusMessage($"{constraints.Count} constraints markerade.");
+        }
+
+        // Samma markering som mängder, så att det går snabbt att fråga även när tusentals är markerade.
+        internal readonly HashSet<int> _selectedVerletIds = new();
+
+        private readonly HashSet<SceneConstraint> _selectedConstraintSet = new(ReferenceEqualityComparer.Instance);
+
+        internal bool IsSelectedVerlet(int id) => _selectedVerletIds.Contains(id);
+
+        internal bool IsSelectedConstraint(SceneConstraint constraint) => _selectedConstraintSet.Contains(constraint);
+    }
+}

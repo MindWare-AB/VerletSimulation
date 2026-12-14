@@ -16,7 +16,7 @@ namespace VerletEditor
     /// vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut, och följer aldrig efter Verlets som rör sig bort.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
-    public sealed class TestCamera : IMessageFilter
+    public sealed partial class TestCamera : IMessageFilter
     {
         /// <summary>Hur många grader vänster- och högerpil vrider kameran per steg, vid vanligt synfält.</summary>
         public const float TurnDegrees = 2f;
@@ -243,18 +243,6 @@ namespace VerletEditor
             if (_pending == null || _pending == _shown) return;
             _shown = _pending;
             _status.Text = _pending;
-        }
-
-        /// <summary>Ritar statusraden med en enda fast bakgrundsfärg, utan toning och utan kantlinje.</summary>
-        private sealed class SolidRenderer : ToolStripProfessionalRenderer
-        {
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
-            {
-                using var brush = new SolidBrush(e.ToolStrip.BackColor);
-                e.Graphics.FillRectangle(brush, e.AffectedBounds);
-            }
-
-            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
         }
 
         private static string Format(Vector3 p) => $"({p.X:0.00}, {p.Y:0.00}, {p.Z:0.00})";
