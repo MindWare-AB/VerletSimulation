@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace VerletSimulation
 {
-    public partial class Form1 : Form
+    public partial class FormVerletSimulation : Form
     {
         private const string SceneFileFilter = "Verlet-scen (*.json)|*.json|Alla filer (*.*)|*.*";
 
@@ -31,7 +31,7 @@ namespace VerletSimulation
         };
 
         /// <param name="scenePath">En scenfil att öppna från start, eller null för standardscenen.</param>
-        public Form1(string? scenePath = null)
+        public FormVerletSimulation(string? scenePath = null)
         {
             InitializeComponent();
             // Fönstrets egen bakgrund är annars systemets ljusa grå, som syns vitt om något i fönstret

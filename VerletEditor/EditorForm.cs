@@ -164,7 +164,7 @@ namespace VerletEditor
                 return;
             }
 
-            var window = new VerletSimulation.Form1(path) { Running = false, Text = $"Test – {title}" };
+            var window = new VerletSimulation.FormVerletSimulation(path) { Running = false, Text = $"Test – {title}" };
             // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
             if (!TestCollisions.Install(window, scene))
                 MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
@@ -196,8 +196,8 @@ namespace VerletEditor
         }
 
         /// <summary>Öppna simuleringsfönster från Test > Scene där scenen står still.</summary>
-        private IEnumerable<VerletSimulation.Form1> PausedTests() =>
-            OwnedForms.OfType<VerletSimulation.Form1>().Where(w => !w.IsDisposed && !w.Running);
+        private IEnumerable<VerletSimulation.FormVerletSimulation> PausedTests() =>
+            OwnedForms.OfType<VerletSimulation.FormVerletSimulation>().Where(w => !w.IsDisposed && !w.Running);
 
         /// <summary>Test > Iterate: startar simuleringen i de fönster där scenen står still.</summary>
         private void StartTests()
@@ -206,9 +206,9 @@ namespace VerletEditor
         }
 
         // Det som ska göras i ett simuleringsfönster precis innan det startas första gången.
-        private readonly Dictionary<VerletSimulation.Form1, Action> _beforeStart = [];
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _beforeStart = [];
 
-        private void StartTest(VerletSimulation.Form1 window)
+        private void StartTest(VerletSimulation.FormVerletSimulation window)
         {
             if (_beforeStart.Remove(window, out var prepare)) prepare();
             window.Running = true;
@@ -219,7 +219,7 @@ namespace VerletEditor
         /// Annars skulle skålens constraints trycka in fötterna på ett enda delsteg och skjuta iväg kroppen.
         /// Förra positionen lyfts lika mycket, så att kroppen fortfarande är stillastående.
         /// </summary>
-        private void PrepareStart(VerletSimulation.Form1 window, Scene scene, Dictionary<string, int> joints, SceneVerlet bowl)
+        private void PrepareStart(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneVerlet bowl)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
             float reach = bowl.Radius - MotionJointRadius - BowlClearance;
@@ -365,7 +365,7 @@ namespace VerletEditor
         /// Döljer ringen runt kroppen i simuleringsfönstret, eftersom dess trådnät går tvärs över kroppen och
         /// ser ut som extra streck mellan lederna. Simuleringens Verlets ligger i samma ordning som scenens.
         /// </summary>
-        private static void HideBodyRing(VerletSimulation.Form1 window, Scene scene, Dictionary<string, int> joints)
+        private static void HideBodyRing(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
             int? ring = scene.Find(joints[SceneMotion.RootName])?.Parent;
@@ -377,7 +377,7 @@ namespace VerletEditor
         /// Loggar vilken bildruta som visas, rotens läge och vinklar, och var huvudet och fötterna är efter inläsningen: i filens koordinater, i scenen och på skärmen,
         /// där y räknas nedåt, och alla constraints med namnen på lederna. Skrivs till test-scene.log i mappen för tillfälliga filer och till felsökarens utdata.
         /// </summary>
-        private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.Form1 window, SceneVerlet bowl)
+        private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet bowl)
         {
             if (TestCamera.FindView(window) is not { } view) return;
             var file = body.Motion.JointPositions(0);
@@ -433,7 +433,7 @@ namespace VerletEditor
         /// ritas, utom skålen, får sticka ner mer än en pixel under golvlinjen, och huvudet ska vara kroppens
         /// högsta led. Returnerar felen; inga fel betyder att kontrollen gick igenom.
         /// </summary>
-        private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.Form1 window, SceneVerlet bowl, SceneVerlet ring)
+        private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet bowl, SceneVerlet ring)
         {
             var errors = new List<string>();
             if (TestCamera.FindView(window) is not { Floor: { } floor } view) return errors;

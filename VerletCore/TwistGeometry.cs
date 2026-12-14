@@ -2,9 +2,6 @@ using System.Numerics;
 
 namespace VerletCore
 {
-    /// <summary>En axel i kroppens lokala koordinatsystem, se <see cref="TwistGeometry.Frame"/>.</summary>
-    public enum BodyAxis { X, Y, Z }
-
     /// <summary>
     /// Mäter vridvinkeln i en vinkel: riktningen led → B kring axeln led → A, från en referensriktning som
     /// följer kroppen. Referensen är en axel i kroppens lokala koordinatsystem, som byggs av tre Verlets:

@@ -1,6 +1,6 @@
 ﻿namespace VerletSimulation
 {
-    partial class Form1
+    partial class FormVerletSimulation
     {
         /// <summary>
         ///  Required designer variable.
@@ -145,14 +145,14 @@
             launchStrengthInput.TabIndex = 3;
             launchStrengthInput.Value = new decimal(new int[] { 80, 0, 0, 0 });
             // 
-            // Form1
+            // FormVerletSimulation
             // 
             AutoScaleDimensions = new SizeF(20F, 48F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 856);
             Controls.Add(simulationView);
             Controls.Add(statusPanel);
-            Name = "Form1";
+            Name = "FormVerletSimulation";
             Text = "Verlet-simulering";
             WindowState = FormWindowState.Maximized;
             statusPanel.ResumeLayout(false);

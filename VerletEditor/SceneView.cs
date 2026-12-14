@@ -4,15 +4,6 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Från vilket håll scenen visas.</summary>
-    public enum EditorView
-    {
-        /// <summary>Ovanifrån: x åt höger och z nedåt på skärmen.</summary>
-        Top,
-        /// <summary>Från sidan: x åt höger och y uppåt på skärmen.</summary>
-        Side
-    }
-
     /// <summary>
     /// Ritar en Scene i 2D, ovanifrån eller från sidan, och låter användaren lägga till,
     /// markera, dra och ta bort Verlets och constraints. Allt i scenen är Verlets: en Verlet
