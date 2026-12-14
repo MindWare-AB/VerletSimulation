@@ -182,7 +182,7 @@ namespace VerletEditor
             PrepareStart(window, scene, joints, bowl);
             if (lockRoot) LockRoot(window, scene, joints);
             DriveTowardsMotion(window, scene, joints, body.Motion);
-            HideBodyRing(window, scene, joints);
+            HideBodyRingAndBowl(window, scene, joints, ring, bowl);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
             window.WindowState = FormWindowState.Normal;
             window.StartPosition = FormStartPosition.Manual;
@@ -329,9 +329,21 @@ namespace VerletEditor
             }
         }
 
-        /// <summary>Skålen som Test > Scene lägger till när scenen saknar en: mitt och radie som i MotionData/walk.json.</summary>
-        private static readonly System.Numerics.Vector3 TestBowlCenter = new(0.0061616898f, -0.05853367f, 0f);
-        private const float TestBowlRadius = 2f;
+        /// <summary>
+        /// Radien på skålen som Test > Scene lägger till när scenen saknar en: 200 meter, 100 gånger skålen i
+        /// MotionData/walk.json, så att botten under kroppen är nästan platt. Ett par meter från mitten ligger
+        /// botten bara några centimeter högre.
+        /// </summary>
+        private const float TestBowlRadius = 200f;
+
+        /// <summary>Mitten på den skålen: rakt ovanför origo, så att botten ligger vid y = 0, där kroppen står.</summary>
+        private static readonly System.Numerics.Vector3 TestBowlCenter = new(0f, TestBowlRadius, 0f);
+
+        /// <summary>
+        /// En skål som är så här många gånger större än kroppens ring ritas inte i testfönstret: dess trådnät
+        /// går då som streck tvärs genom kroppen, och golvlinjen visar redan botten.
+        /// </summary>
+        private const float HiddenBowlRatio = 10f;
 
         /// <summary>Hur långt från skålen, i meter, den närmaste leden är när simuleringen startar.</summary>
         private const float BowlClearance = 0.001f;
@@ -349,7 +361,7 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Lägger till en tung skål som den i MotionData/walk.json, större bara om kroppen annars inte får plats.
+        /// Lägger till en tung skål med radien <see cref="TestBowlRadius"/>, större bara om kroppen annars inte får plats.
         /// Verlets som redan ligger helt inuti den får en constraint inuti, så att de inte skjuts ut ur den.
         /// </summary>
         private static SceneVerlet AddBowl(Scene scene, MotionBody body)
@@ -430,14 +442,22 @@ namespace VerletEditor
 
         /// <summary>
         /// Döljer ringen runt kroppen i simuleringsfönstret, eftersom dess trådnät går tvärs över kroppen och
-        /// ser ut som extra streck mellan lederna. Simuleringens Verlets ligger i samma ordning som scenens.
+        /// ser ut som extra streck mellan lederna. Skålen döljs också om den är mycket större än ringen, se
+        /// <see cref="HiddenBowlRatio"/>. Simuleringens Verlets ligger i samma ordning som scenens.
         /// </summary>
-        private static void HideBodyRing(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints)
+        private static void HideBodyRingAndBowl(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints,
+                                                SceneVerlet ring, SceneVerlet bowl)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
-            int? ring = scene.Find(joints[SceneMotion.RootName])?.Parent;
-            int index = scene.Verlets.FindIndex(v => v.Id == ring);
-            if (index >= 0 && index < simulation.Verlets.Count) view.Hidden = new HashSet<Verlet> { simulation.Verlets[index] };
+            var hidden = new HashSet<Verlet>();
+            void Hide(SceneVerlet verlet)
+            {
+                int index = scene.Verlets.IndexOf(verlet);
+                if (index >= 0 && index < simulation.Verlets.Count) hidden.Add(simulation.Verlets[index]);
+            }
+            Hide(ring);
+            if (bowl.Radius > ring.Radius * HiddenBowlRatio) Hide(bowl);
+            view.Hidden = hidden;
         }
 
         /// <summary>

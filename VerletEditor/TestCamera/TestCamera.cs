@@ -103,7 +103,9 @@ namespace VerletEditor
 
             // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna; tangenten C döljer dem.
             view.ShowConstraints = true;
-            view.Floor = (center - Vector3.UnitY * radius, radius); // golvlinje vid skålens botten
+            // Golvlinje vid skålens botten, lika bred som skålen men högst 50 gånger kroppens radie, så att en
+            // mycket stor skål inte ger en linje som är hundratals meter lång.
+            view.Floor = (center - Vector3.UnitY * radius, MathF.Min(radius, MathF.Max(focusRadius, 0.01f) * 50f));
             SetStartView(view.Camera, focus, focusRadius);
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
