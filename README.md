@@ -1,0 +1,23 @@
+# Verlet
+
+En Verlet-simulering i 3D med en editor för scener, skriven i C# med .NET 10 och Windows Forms.
+
+En scen består bara av Verlets, alltså klot med position, radie och massa, och constraints mellan dem. En skål är till exempel en stor, fast Verlet som andra Verlets hålls inuti.
+
+## Projekt
+
+- **VerletCore** är ett klassbibliotek med Verlets, constraints och scener.
+- **VerletSimulation** kör standardscenen eller en scen från en JSON-fil.
+- **VerletEditor** bygger scener av Verlets och constraints och sparar dem som JSON-filer.
+
+## Kom igång
+
+Öppna `Verlet.slnx` i Visual Studio och starta VerletSimulation eller VerletEditor. Från kommandoraden:
+
+```
+dotnet run --project VerletSimulation
+dotnet run --project VerletSimulation -- scen.json
+dotnet run --project VerletEditor
+```
+
+Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
