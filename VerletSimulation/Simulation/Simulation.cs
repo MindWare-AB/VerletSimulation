@@ -23,6 +23,12 @@ namespace VerletSimulation
         /// <summary>Hur många gånger alla constraints löses i varje delsteg. Minst 10, så att kroppens leder håller ihop.</summary>
         public int SolverIterations { get; set; } = 10;
 
+        /// <summary>
+        /// Simulerad tid i sekunder sedan start: summan av alla delsteg. Den ökar i början av varje delsteg,
+        /// så att constraints som löses i delsteget ser dess sluttid.
+        /// </summary>
+        public double Time { get; private set; }
+
         /// <summary>Mätningen av senaste Step: tid per del i millisekunder och hur mycket som räknades.</summary>
         public StepStats LastStats { get; private set; } = new();
 
@@ -82,6 +88,7 @@ namespace VerletSimulation
             {
                 // Skala så att hastigheten behålls även när delstegets längd ändras mellan bildrutor.
                 float scale = h / _lastSubStep;
+                Time += h;
                 long t = Stopwatch.GetTimestamp();
 
                 foreach (var verlet in all)

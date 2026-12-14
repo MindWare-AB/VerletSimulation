@@ -47,6 +47,7 @@ namespace VerletEditor
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             testSceneMenuItem.Click += (_, _) => TestScene();
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
+            testMotionStrengthMenuItem.Click += (_, _) => ChangeMotionStrength();
             testResetViewMenuItem.Click += (_, _) => { foreach (var window in OwnedForms) TestCamera.ResetView(window); };
             testIterateMenuItem.Click += (_, _) => StartTests();
             // Iterate visas som valbar bara när en scen står still, men är annars alltid på så att F6 fungerar.
@@ -180,6 +181,7 @@ namespace VerletEditor
             TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
             PrepareStart(window, scene, joints, bowl);
             if (lockRoot) LockRoot(window, scene, joints);
+            DriveTowardsMotion(window, scene, joints, body.Motion);
             HideBodyRing(window, scene, joints);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
             window.WindowState = FormWindowState.Normal;
@@ -265,6 +267,47 @@ namespace VerletEditor
             var root = simulation.Verlets[index];
             root.IsHeavy = true;
             root.PreviousPosition = root.Position; // stillastående
+        }
+
+        /// <summary>Styrkan för <see cref="MotionDrive"/> i testfönstren; ändras med Test > Motion Strength.</summary>
+        private float _motionStrength = MotionDrive.DefaultStrength;
+
+        // Dragningen mot rörelsen i varje öppet testfönster, så att en ny styrka gäller även dem.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, MotionDrive> _drives = [];
+
+        /// <summary>
+        /// Lägger till en <see cref="MotionDrive"/> i testfönstrets simulering, som drar varje led utom roten mot
+        /// sin plats i rörelsens aktuella bildruta, räknat från roten. Den löses före alla andra constraints i
+        /// varje varv, så att ben, stag, vinklar och kollisioner har sista ordet.
+        /// </summary>
+        private void DriveTowardsMotion(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneMotion motion)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
+            // Simuleringens Verlets ligger i samma ordning som scenens.
+            Verlet? At(int id)
+            {
+                int index = scene.Verlets.FindIndex(v => v.Id == id);
+                return index >= 0 && index < simulation.Verlets.Count ? simulation.Verlets[index] : null;
+            }
+            if (At(joints[SceneMotion.RootName]) is not { } root) return;
+            var driven = joints.Where(kv => kv.Key != SceneMotion.RootName)
+                .Select(kv => (name: kv.Key, verlet: At(kv.Value)))
+                .Where(j => j.verlet != null)
+                .Select(j => (j.name, j.verlet!))
+                .ToList();
+            var drive = new MotionDrive(simulation, motion, root, driven) { Strength = _motionStrength };
+            simulation.Constraints.Insert(0, drive);
+            _drives[window] = drive;
+            window.FormClosed += (_, _) => _drives.Remove(window);
+        }
+
+        /// <summary>Test > Motion Strength: ändrar dragningens styrka i nya och redan öppna testfönster.</summary>
+        private void ChangeMotionStrength()
+        {
+            using var dialog = new MotionStrengthDialog(_motionStrength);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            _motionStrength = dialog.Strength;
+            foreach (var drive in _drives.Values) drive.Strength = _motionStrength;
         }
 
         /// <summary>

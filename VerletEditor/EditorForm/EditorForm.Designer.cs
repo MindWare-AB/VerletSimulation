@@ -65,6 +65,7 @@ namespace VerletEditor
             testSceneMenuItem = new ToolStripMenuItem();
             testRestPoseMenuItem = new ToolStripMenuItem();
             testLockRootMenuItem = new ToolStripMenuItem();
+            testMotionStrengthMenuItem = new ToolStripMenuItem();
             testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
             testResetViewMenuItem = new ToolStripMenuItem();
@@ -280,7 +281,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testLockRootMenuItem, testSeparator, testIterateMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -302,6 +303,12 @@ namespace VerletEditor
             testLockRootMenuItem.ShortcutKeys = Keys.F8;
             testLockRootMenuItem.Text = "&Lock Root";
             testLockRootMenuItem.ToolTipText = "Nya testfönster låser rot-Verleten på sin startposition, så att den inte faller";
+            //
+            // testMotionStrengthMenuItem
+            //
+            testMotionStrengthMenuItem.Name = "testMotionStrengthMenuItem";
+            testMotionStrengthMenuItem.Text = "Motion &Strength…";
+            testMotionStrengthMenuItem.ToolTipText = "Hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta";
             //
             // testSeparator
             //
@@ -472,6 +479,7 @@ namespace VerletEditor
         private ToolStripMenuItem testSceneMenuItem;
         private ToolStripMenuItem testRestPoseMenuItem;
         private ToolStripMenuItem testLockRootMenuItem;
+        private ToolStripMenuItem testMotionStrengthMenuItem;
         private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
         private ToolStripMenuItem testResetViewMenuItem;

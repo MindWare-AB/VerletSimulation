@@ -35,9 +35,9 @@ VerletSimulation/
     Simulation/              Simulation.cs, SimulationView.cs, SimulationView.resx
 VerletEditor/
     VerletEditor.csproj
-    ConstraintProperties.cs, EditorView.cs, IterateSettingsDialog.cs,
+    ConstraintProperties.cs, EditorView.cs, IterateSettingsDialog.cs, MotionStrengthDialog.cs,
     NewVerletProperties.cs, Program.cs, VerletProperties.cs
-    Constraint/
+    Constraint/              MotionDrive.cs
         TestCollisions/      TestCollisions.cs, Body.cs, Composite.cs,
                              CarriedDistance.cs, CarriedInside.cs, CarriedOutside.cs
     EditorForm/              EditorForm.cs, EditorForm.Designer.cs, MotionBody.cs
@@ -225,6 +225,9 @@ Menyraden är på engelska och har bland annat de här menyerna:
   - **Iterate** (Ctrl+I) flyttar Verlets upprepade gånger tills alla constraints är uppfyllda, eller tills 1 000 varv är nådda. Varje varv löser alla constraints en gång med samma constraint-klasser som simuleringen, men utan gravitation och utan rörelse mellan varven, så att det bara är constraints som flyttar något. En constraint räknas som uppfylld när den stämmer på 0,1 mm när. Fasta Verlets flyttas aldrig, eftersom deras inversa massa är 0. När det är klart skrivs de nya positionerna in i scenen, och vyn, panelen och egenskapsfönstret ritas om. Statusraden säger hur många varv det tog och hur många Verlets som flyttades, eller, om gränsen nåddes, vilken constraint som har störst fel och hur stort det är, till exempel ett fast avstånd mellan två fasta Verlets som inte stämmer. Iterate går bara att välja när scenen har constraints.
 - **Test:**
   - **Lock Root** (F8) är ett kryssval för testfönster som öppnas efteråt med Scene… (F5) eller Rest Pose…. I dem låses kroppens rot-Verlet på sin startposition: den blir tung i simuleringen, så att varken gravitationen, constraints eller kollisioner flyttar den, och resten av kroppen hänger i den. Så syns det om benen, stagen och vinklarna håller kroppens form. Fönstrets titel slutar då med "roten låst". Ett fönster som redan är öppet ändras inte, och scenen i editorn ändras aldrig.
+  - **Motion Strength…** ställer in hur hårt kroppen följer rörelsen i testfönstren. I varje testfönster dras varje led mjukt mot sin plats i rörelsefilens aktuella bildruta, räknat från rot-Verleten: målet är rotens position plus ledens avstånd från roten i bildrutan, skalat till meter. Hela kroppens förflyttning och vridning i filen följer alltså inte med, bara ställningen. Bildrutan följer simuleringens tid med rörelsens bildfrekvens, 120 bildrutor per sekund i CMU-databasen, och börjar om när filen är slut. I Rest Pose finns bara viloställningen, som kroppen då dras mot hela tiden.
+
+    Styrkan är hur stor del av avståndet till målet som tas bort i varje delsteg, från 0 till 100 %, och är 5 % från start. 0 stänger av dragningen. Den fördelas på delstegets varv, så att den inte beror på hur många varv simuleringen löser. Dragningen löses först i varje varv, så att ben, stag, vinklar och kollisioner har sista ordet. Leden och roten flyttas mot varandra efter sina inversa massor, så att dragningen inte flyttar kroppen som helhet; med Lock Root flyttas bara leden. En ny styrka gäller både nya och redan öppna testfönster, tills editorn stängs. Dragningen finns bara i testfönstren och sparas inte i scenen.
 
 Två Verlets kan ha flera constraints, men inte två av samma typ. Inuti och utanför kan inte gälla samtidigt: att lägga till inuti tar bort en constraint för utanför mellan samma Verlets, och editorn vägrar lägga till utanför där det redan finns inuti. För Inside måste den yttre helt omsluta den andra. Ett klick som inte går, till exempel på en Verlet som redan har samma constraint mot den yttre, hoppas över med ett meddelande i statusraden, och man kan fortsätta klicka.
 
