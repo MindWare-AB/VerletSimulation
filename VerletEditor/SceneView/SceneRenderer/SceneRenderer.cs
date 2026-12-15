@@ -293,7 +293,7 @@ namespace VerletEditor
 
         private static bool IsLight(Color c) => c.R * 0.3f + c.G * 0.59f + c.B * 0.11f > 150f;
 
-        /// <summary>Färgen på ringen runt en importerad sammansatt Verlet.</summary>
-        public static readonly Color CompositeColor = Color.FromArgb(190, 200, 225);
+        /// <inheritdoc cref="SceneRoot.CompositeColor"/>
+        public static readonly Color CompositeColor = SceneRoot.CompositeColor;
     }
 }

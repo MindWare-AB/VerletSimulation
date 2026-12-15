@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     public static partial class SceneRoot
     {

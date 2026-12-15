@@ -2,5 +2,6 @@
   <Project Path="VerletCore/VerletCore.csproj" />
   <Project Path="VerletEditor/VerletEditor.csproj" />
   <Project Path="VerletMotion/VerletMotion.csproj" />
+  <Project Path="VerletMotionCore/VerletMotionCore.csproj" />
   <Project Path="VerletSimulation/VerletSimulation.csproj" />
 </Solution>

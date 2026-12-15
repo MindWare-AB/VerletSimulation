@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>Läser in en rörelse till SceneMotion: skelettet (asf) och bildrutorna (amc).</summary>
     internal sealed class MotionReader

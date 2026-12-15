@@ -36,12 +36,15 @@ partial class Form1
         saveMenuItem = new ToolStripMenuItem();
         fileSeparator = new ToolStripSeparator();
         exitMenuItem = new ToolStripMenuItem();
+        bodyMenu = new ToolStripMenuItem();
+        addBodyMenuItem = new ToolStripMenuItem();
+        iterateBodyMenuItem = new ToolStripMenuItem();
         menuStrip.SuspendLayout();
         SuspendLayout();
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu });
+        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, bodyMenu });
         menuStrip.Name = "menuStrip";
         //
         // fileMenu
@@ -81,6 +84,25 @@ partial class Form1
         exitMenuItem.Text = "E&xit";
         exitMenuItem.Click += ExitMenuItem_Click;
         //
+        // bodyMenu
+        //
+        bodyMenu.DropDownItems.AddRange(new ToolStripItem[] { addBodyMenuItem, iterateBodyMenuItem });
+        bodyMenu.Name = "bodyMenu";
+        bodyMenu.Text = "&Body";
+        //
+        // addBodyMenuItem
+        //
+        addBodyMenuItem.Name = "addBodyMenuItem";
+        addBodyMenuItem.Text = "&Add";
+        addBodyMenuItem.Click += AddBodyMenuItem_Click;
+        //
+        // iterateBodyMenuItem
+        //
+        iterateBodyMenuItem.Name = "iterateBodyMenuItem";
+        iterateBodyMenuItem.ShortcutKeys = Keys.F6;
+        iterateBodyMenuItem.Text = "&Iterate";
+        iterateBodyMenuItem.Click += IterateBodyMenuItem_Click;
+        //
         // simulationView
         //
         simulationView.Dock = DockStyle.Fill;
@@ -111,4 +133,7 @@ partial class Form1
     private ToolStripMenuItem saveMenuItem;
     private ToolStripSeparator fileSeparator;
     private ToolStripMenuItem exitMenuItem;
+    private ToolStripMenuItem bodyMenu;
+    private ToolStripMenuItem addBodyMenuItem;
+    private ToolStripMenuItem iterateBodyMenuItem;
 }

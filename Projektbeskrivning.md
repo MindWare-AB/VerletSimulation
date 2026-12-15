@@ -4,12 +4,15 @@ Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-ver
 
 ## Projekt
 
-Solution-filen Verlet.slnx innehåller fyra projekt, alla i C# och .NET 10:
+Solution-filen Verlet.slnx innehåller fem projekt, alla i C# och .NET 10:
 
 - **VerletCore** är ett klassbibliotek med det som båda programmen använder: Verlet, Constraint och dess varianter, scenerna (Scene, SceneVerlet, SceneConstraint och SceneBuilder) och ConstraintStyle med färgerna som constraints ritas med.
 - **VerletSimulation** är simuleringen i Windows Forms. Den kör standardscenen eller en scen från en fil.
 - **VerletEditor** är en editor i Windows Forms där man bygger scener av Verlets och constraints och sparar dem som JSON-filer.
-- **VerletMotion** är ett nytt program i Windows Forms. Fönstret, Form1, är 1600 × 900 pixlar, fyra gånger mallens 800 × 450, och skalas med skärmens DPI genom AutoScaleDimensions, som VerletEditor. Blir det då större än skärmen krymps det så att det får plats på arbetsytan, utan aktivitetsfältet, och centreras där. Överst finns en menyrad med menyn File: New (Ctrl+N), Open… (Ctrl+O) och Save (Ctrl+S), som ännu inte gör något eftersom det inte finns något dokument, och Exit, som stänger programmet. Fönstret visar en skål som i VerletEditors testfönster, med samma storlek och utseende: en tung Verlet med radien 32 meter och mitten i (0, 32, 0), så att botten ligger vid y = 0. Den ritas som trådnät av VerletSimulations SimulationView, och kameran står som testfönstrets startvy rakt från sidan, med z åt höger, y uppåt och synfältet 0,2 grader, så att hela skålen syns. Projektet refererar VerletCore och VerletSimulation.
+- **VerletMotionCore** är ett klassbibliotek med det som VerletEditors testfönster och VerletMotion delar: rörelserna (SceneMotion och skelettet, som läses ur asf- och amc-filer eller ur fältet "motion" i en scenfil), MotionBody, som bygger en kropp ur en rörelse, TestScene, med skålen och kroppen i sin omslutande Verlet på skålens botten, lyftet in i skålen, dragningen mot rörelsen och kameran mot skålens botten, MotionDrive, TestCollisions och SceneRoot. Det refererar VerletCore och VerletSimulation.
+- **VerletMotion** är ett nytt program i Windows Forms. Fönstret, Form1, är 1600 × 900 pixlar, fyra gånger mallens 800 × 450, och skalas med skärmens DPI genom AutoScaleDimensions, som VerletEditor. Blir det då större än skärmen krymps det så att det får plats på arbetsytan, utan aktivitetsfältet, och centreras där. Överst finns en menyrad med menyn File: New (Ctrl+N), Open… (Ctrl+O) och Save (Ctrl+S), som ännu inte gör något eftersom det inte finns något dokument, och Exit, som stänger programmet, och bredvid den menyn Body med Add och Iterate. Fönstret visar en skål som i VerletEditors testfönster, med samma storlek och utseende: en tung Verlet med radien 32 meter och mitten i (0, 32, 0), så att botten ligger vid y = 0. Den ritas som trådnät av VerletSimulations SimulationView, och kameran står som testfönstrets startvy rakt från sidan, med z åt höger, y uppåt och synfältet 0,2 grader, så att hela skålen syns. Skålen och kropparna är en scen, som simuleringen byggs ur med SceneBuilder. Projektet refererar VerletCore, VerletSimulation och VerletMotionCore.
+  - **Body > Add** öppnar en fildialog som startar i MotionData, som letas efter uppåt från programmets mapp som i VerletEditor, och visar JSON-filer. Kroppen byggs ur rörelsen i den valda scenfilen, till exempel walk.json eller Human.json, med MotionBody, precis som i editorns testfönster; en fil utan rörelse ger ett meddelande. Kroppens Verlets i filen och testfönstrens tillstånd används inte. Kroppen läggs i skålen med TestScene.AddBodyAsComposite, som i editorn: i en omslutande Verlet, med den lägsta leden vid skålens botten, och åt sidan längs z om det redan står en kropp där. Simuleringen byggs om, med kollisionerna i TestCollisions och en MotionDrive för varje kropp, med rörelsens standardstyrka. Verlets som redan fanns behåller sina positioner och hastigheter, och tiden behålls. De omslutande Verlets ritas som ringar och benen som röda streck. Kameran riktas sedan mot den nya kroppen i samma sidvy, så att kroppen fyller 80 % av fönstrets höjd, eller bredd om den tar slut först.
+  - **Body > Iterate** (F6) gör samma sak som Test > Iterate i editorn: kroppar som inte har startats lyfts in i skålen med TestScene.LiftIntoBowl, kameran riktas mot skålens botten, där kroppen står, så att den senast tillagda kroppen tar upp halva fönstrets höjd, och simuleringen startar. Den stegas som i VerletSimulations fönster, var 15:e millisekund med högst 1/30 s per steg, med 8 delsteg och 10 varv. Kroppen dras mot sin rörelse och går i skålen. Går simuleringen redan händer ingenting. Det finns ännu inget sätt att stoppa den, och varken Lock Root, Step, Reset View eller vinklarna finns här.
 
 Varje projekt ligger i en egen mapp bredvid solution-filen, och mappen MotionData med rörelsefilerna ligger också där. Editorn hittar MotionData genom att leta uppåt från sin programmapp, så den hittas oavsett vad solution-mappen heter.
 
@@ -38,24 +41,27 @@ VerletEditor/
     VerletEditor.csproj
     ConstraintProperties.cs, EditorView.cs, IterateSettingsDialog.cs, MotionStrengthDialog.cs,
     NewVerletProperties.cs, Program.cs, VerletProperties.cs
-    Constraint/              MotionDrive.cs
-        TestCollisions/      TestCollisions.cs, Body.cs, Composite.cs,
-                             CarriedDistance.cs, CarriedInside.cs, CarriedOutside.cs
-    EditorForm/              EditorForm.cs, EditorForm.Designer.cs, MotionBody.cs
-    Motion/                  MotionAngle.cs, MotionBone.cs, MotionChannel.cs, MotionJoint.cs,
-                             MotionSkeleton.cs, MotionTwist.cs
-        SceneMotion/         SceneMotion.cs, MotionReader.cs, MotionKinematics.cs,
-                             MotionAngleLimits.cs, MotionSceneFile.cs, Vec.cs, Mat.cs
-    SceneRoot/               SceneRoot.cs, Ball.cs
+    EditorForm/              EditorForm.cs, EditorForm.Designer.cs
     SceneView/               SceneView.cs, SceneViewport.cs, SceneSelection.cs, SceneComposites.cs,
                              SceneHitTester.cs, SceneMouseInput.cs, SceneEditing.cs, SceneIterator.cs
         SceneAdding/         SceneAdding.cs, VerletPlacement.cs, ConstraintPicking.cs, ConstraintRules.cs
         SceneRenderer/       SceneRenderer.cs, Arc.cs
     TestCamera/              TestCamera.cs, SolidRenderer.cs, TestFrameDisplay.cs
     TestSnapshot/            TestSnapshot.cs, TestSnapshotJoint.cs, TestSnapshotFile.cs
+VerletMotionCore/
+    VerletMotionCore.csproj
+    Constraint/              MotionDrive.cs
+        TestCollisions/      TestCollisions.cs, Body.cs, Composite.cs,
+                             CarriedDistance.cs, CarriedInside.cs, CarriedOutside.cs
+    Motion/                  MotionAngle.cs, MotionBody.cs, MotionBone.cs, MotionChannel.cs,
+                             MotionJoint.cs, MotionSkeleton.cs, MotionTwist.cs
+        SceneMotion/         SceneMotion.cs, MotionReader.cs, MotionKinematics.cs,
+                             MotionAngleLimits.cs, MotionSceneFile.cs, Vec.cs, Mat.cs
+    SceneRoot/               SceneRoot.cs, Ball.cs
+    TestScene/               TestScene.cs
 VerletMotion/
     VerletMotion.csproj
-    Program.cs, Form1.cs, Form1.Designer.cs
+    Program.cs, Form1.cs, Form1.Designer.cs, Body.cs
 ```
 
 Filerna följer de här reglerna:
@@ -66,7 +72,7 @@ Filerna följer de här reglerna:
 - **Uppdelade klasser:** en stor klass är uppdelad i en tunn koordinator och delar med var sitt ansvar, i en mapp med klassens namn. Koordinatorn har kvar alla publika medlemmar och skickar dem vidare till delarna, som är internal. Så är SceneView, SceneAdding och SceneMotion uppdelade. SceneMotions delar är internal, så att de inte sparas i scenfilen.
 - **Nästlade typer** har egna filer i samma mapp som huvudklassen, som en del av samma partial-klass. De har kvar sina namn och sin synlighet, till exempel Scene.LegacyScene och SceneRenderer.Arc.
 - **Formulär** ligger tillsammans med sina .Designer.cs- och .resx-filer.
-- **Namnrymderna** följer projekten och inte mapparna: VerletCore, VerletSimulation, VerletEditor och VerletMotion.
+- **Namnrymderna** följer projekten och inte mapparna: VerletCore, VerletSimulation, VerletEditor, VerletMotionCore och VerletMotion.
 
 ## Allt är Verlets
 

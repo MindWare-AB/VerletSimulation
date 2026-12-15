@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>Ett ben i en bildruta och dess frihetsgrader, t.ex. "rx", "rz" eller för roten "TX" … "RZ".</summary>
     public sealed class MotionChannel

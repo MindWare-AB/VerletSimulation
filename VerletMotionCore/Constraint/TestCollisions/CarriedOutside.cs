@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     public sealed partial class TestCollisions
     {

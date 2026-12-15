@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>Sparar en SceneMotion i en scenfil och läser den därifrån, i fältet "motion".</summary>
     internal static class MotionSceneFile

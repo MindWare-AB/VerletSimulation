@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>Skelettet ur en asf-fil: roten och alla ben, var och ett med sin förälder.</summary>
     public sealed class MotionSkeleton

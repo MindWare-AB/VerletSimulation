@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>En led i skelettet och den Verlet som är leden i scenen.</summary>
     public sealed class MotionJoint

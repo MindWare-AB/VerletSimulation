@@ -12,10 +12,13 @@
     <ProjectReference Include="..\VerletCore\VerletCore.csproj" />
     <!-- Test > Scene kör scenen i VerletSimulations eget simuleringsfönster. -->
     <ProjectReference Include="..\VerletSimulation\VerletSimulation.csproj" />
+    <!-- Rörelserna, kroppen i skålen, MotionDrive och TestCollisions, som VerletMotion också använder. -->
+    <ProjectReference Include="..\VerletMotionCore\VerletMotionCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="VerletCore" />
+    <Using Include="VerletMotionCore" />
   </ItemGroup>
 
 </Project>

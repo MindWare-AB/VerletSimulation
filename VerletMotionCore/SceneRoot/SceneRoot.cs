@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>
     /// Scenens egen Verlet: den minsta sfär som helt omsluter alla Verlets på översta nivån, med deras
@@ -15,6 +15,9 @@ namespace VerletEditor
     /// </summary>
     public static partial class SceneRoot
     {
+        /// <summary>Färgen på ringen runt en sammansatt Verlet, som scenens egen Verlet och den omslutande runt en kropp.</summary>
+        public static readonly Color CompositeColor = Color.FromArgb(190, 200, 225);
+
         /// <summary>
         /// Scenens egen Verlet i en sparad scen: den enda Verleten på översta nivån, med inre Verlets,
         /// och lika stor som den minsta sfären runt dem. Annars null, t.ex. i en fil från en äldre
@@ -66,7 +69,7 @@ namespace VerletEditor
                 Position = center,
                 Radius = radius,
                 Mass = top.Sum(v => v.Mass),
-                Color = SceneView.CompositeColor
+                Color = CompositeColor
             };
             var inside = top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = root.Id }).ToList();
 

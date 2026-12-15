@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>
     /// Kollisioner i testsimuleringen under File > Import Motion. En scen från editorn har inga constraints för
@@ -58,7 +58,15 @@ namespace VerletEditor
         {
             var field = window.GetType().GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
                 .FirstOrDefault(f => f.FieldType == typeof(VerletSimulation.Simulation));
-            if (field?.GetValue(window) is not VerletSimulation.Simulation simulation) return false;
+            return field?.GetValue(window) is VerletSimulation.Simulation simulation && Install(simulation, scene);
+        }
+
+        /// <summary>
+        /// Lägger till kollisionerna i en simulering som just har byggts ur <paramref name="scene"/> med SceneBuilder,
+        /// så att dess Verlets ligger i samma ordning som scenens. Returnerar false om de inte stämmer med scenen.
+        /// </summary>
+        public static bool Install(VerletSimulation.Simulation simulation, Scene scene)
+        {
             var verlets = simulation.Verlets;
             if (verlets.Count != scene.Verlets.Count || verlets.Count == 0) return false;
 

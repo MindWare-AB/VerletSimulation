@@ -12,6 +12,8 @@
     <ProjectReference Include="..\VerletCore\VerletCore.csproj" />
     <!-- Skålen ritas med VerletSimulations SimulationView, som i editorns testfönster. -->
     <ProjectReference Include="..\VerletSimulation\VerletSimulation.csproj" />
+    <!-- Kroppen ur rörelsen, skålen, MotionDrive och TestCollisions, som i VerletEditors testfönster. -->
+    <ProjectReference Include="..\VerletMotionCore\VerletMotionCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

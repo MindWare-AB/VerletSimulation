@@ -139,14 +139,14 @@ namespace VerletEditor
             try
             {
                 scene = Scene.FromJson(sceneJson);
-                bowl = FindBowl(scene, body) ?? AddBowl(scene, body);
+                bowl = TestScene.FindBowl(scene, body) ?? TestScene.AddBowl(scene, body);
                 // Skålen får den sparade storleken, om den har ändrats sedan dess.
                 if (restore is { BowlRadius: > 0f })
                 {
                     bowl.Position = TestSnapshotFile.V(restore.BowlCenter);
                     bowl.Radius = restore.BowlRadius;
                 }
-                joints = AddBodyAsComposite(scene, body, bowl);
+                joints = TestScene.AddBodyAsComposite(scene, body, bowl);
                 string folder = Path.Combine(Path.GetTempPath(), "VerletEditor");
                 Directory.CreateDirectory(folder);
                 path = Path.Combine(folder, fileName + ".json");
@@ -629,24 +629,11 @@ namespace VerletEditor
         private void PrepareStart(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneVerlet bowl)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
-            float reach = bowl.Radius - MotionJointRadius - BowlClearance;
             // Simuleringens Verlets ligger i samma ordning som scenens. Ringen följer lederna av sig själv.
             var body = joints.Values.Select(id => simulation.Verlets[scene.Verlets.FindIndex(v => v.Id == id)]).ToList();
-            _beforeStart[window] = () =>
-            {
-                float lift = 0f;
-                foreach (var v in body)
-                {
-                    var d = v.Position - bowl.Position;
-                    lift = MathF.Max(lift, -MathF.Sqrt(MathF.Max(0f, reach * reach - d.X * d.X - d.Z * d.Z)) - d.Y);
-                }
-                var up = new System.Numerics.Vector3(0f, lift, 0f);
-                foreach (var v in body)
-                {
-                    v.Position += up;
-                    v.PreviousPosition += up;
-                }
-            };
+            var center = bowl.Position;
+            float radius = bowl.Radius;
+            _beforeStart[window] = () => TestScene.LiftIntoBowl(body, center, radius);
             window.FormClosed += (_, _) => _beforeStart.Remove(window);
         }
 
@@ -682,20 +669,7 @@ namespace VerletEditor
         private void DriveTowardsMotion(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneMotion motion)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
-            // Simuleringens Verlets ligger i samma ordning som scenens.
-            Verlet? At(int id)
-            {
-                int index = scene.Verlets.FindIndex(v => v.Id == id);
-                return index >= 0 && index < simulation.Verlets.Count ? simulation.Verlets[index] : null;
-            }
-            if (At(joints[SceneMotion.RootName]) is not { } root) return;
-            var driven = joints.Where(kv => kv.Key != SceneMotion.RootName)
-                .Select(kv => (name: kv.Key, verlet: At(kv.Value)))
-                .Where(j => j.verlet != null)
-                .Select(j => (j.name, j.verlet!))
-                .ToList();
-            var drive = new MotionDrive(simulation, motion, root, driven) { Strength = _motionStrength };
-            simulation.Constraints.Insert(0, drive);
+            if (TestScene.DriveTowardsMotion(simulation, scene, joints, motion, _motionStrength) is not { } drive) return;
             _drives[window] = drive;
             window.FormClosed += (_, _) => _drives.Remove(window);
         }
@@ -782,122 +756,6 @@ namespace VerletEditor
             {
                 return null;
             }
-        }
-
-        /// <summary>
-        /// Radien på skålen som File > Import Motion lägger till när scenen saknar en: 32 meter, 16 gånger skålen i
-        /// MotionData/walk.json. Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
-        /// </summary>
-        private const float TestBowlRadius = 32f;
-
-        /// <summary>Mitten på den skålen: rakt ovanför origo, så att botten ligger vid y = 0, där kroppen står.</summary>
-        private static readonly System.Numerics.Vector3 TestBowlCenter = new(0f, TestBowlRadius, 0f);
-
-        /// <summary>Hur långt från skålen, i meter, den närmaste leden är när simuleringen startar.</summary>
-        private const float BowlClearance = 0.001f;
-
-        /// <summary>
-        /// Scenens skål: den största tunga Verlet som kroppen får plats i och som inte är en sammansatt
-        /// Verlets ring, eller null.
-        /// </summary>
-        private static SceneVerlet? FindBowl(Scene scene, MotionBody body)
-        {
-            var rings = scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
-            return scene.Verlets
-                .Where(v => v.Heavy && !rings.Contains(v.Id) && ShiftIntoBowl(body, v) != null)
-                .MaxBy(v => v.Radius);
-        }
-
-        /// <summary>
-        /// Lägger till en tung skål med radien <see cref="TestBowlRadius"/>, större bara om kroppen annars inte får plats.
-        /// Verlets på översta nivån som redan ligger inuti den får en constraint inuti, så att de inte skjuts ut ur den
-        /// eller faller igenom den. En sammansatt Verlet, till exempel en kropp i sin omslutande Verlet, räknas efter
-        /// sina innersta Verlets, de som stöter i skålen i testfönstret: ringen runt en kropp som står på botten
-        /// sticker ut under den, fast hela kroppen är inuti.
-        /// </summary>
-        private static SceneVerlet AddBowl(Scene scene, MotionBody body)
-        {
-            float bodyRadius = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionJointRadius))).radius;
-            var bowl = new SceneVerlet
-            {
-                Id = scene.NextId(),
-                Position = TestBowlCenter,
-                Radius = MathF.Max(TestBowlRadius, bodyRadius * 1.2f),
-                Heavy = true
-            };
-            // En liten marginal, så att en led som står precis på botten räknas som inuti.
-            float reach = bowl.Radius + BowlClearance;
-            var children = scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value);
-            IEnumerable<SceneVerlet> Leaves(SceneVerlet v) =>
-                children[v.Id].Any() ? children[v.Id].SelectMany(Leaves) : [v];
-            var enclosed = scene.Verlets
-                .Where(v => v.Parent == null && Leaves(v).All(l => System.Numerics.Vector3.Distance(l.Position, bowl.Position) + l.Radius <= reach))
-                .ToList();
-            scene.Verlets.Add(bowl);
-            foreach (var v in enclosed)
-                scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = bowl.Id });
-            return bowl;
-        }
-
-        /// <summary>
-        /// Hur kroppen ska flyttas för att stå mitt i skålen, så långt ner att den led som är närmast skålen
-        /// har <see cref="BowlClearance"/> kvar till den. Null om kroppen inte får plats.
-        /// </summary>
-        private static System.Numerics.Vector3? ShiftIntoBowl(MotionBody body, SceneVerlet bowl)
-        {
-            float reach = bowl.Radius - MotionJointRadius - BowlClearance; // så långt från skålens mitt får en led vara
-            var (center, _) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionJointRadius)));
-            float lowest = float.MinValue, highest = float.MaxValue;
-            foreach (var (_, p, _) in body.Joints)
-            {
-                float dx = p.X - center.X, dz = p.Z - center.Z;
-                float squared = reach * reach - dx * dx - dz * dz;
-                if (reach <= 0f || squared < 0f) return null;
-                float half = MathF.Sqrt(squared);
-                lowest = MathF.Max(lowest, bowl.Y - half - p.Y);
-                highest = MathF.Min(highest, bowl.Y + half - p.Y);
-            }
-            return lowest <= highest ? new(bowl.X - center.X, lowest, bowl.Z - center.Z) : null;
-        }
-
-        /// <summary>Hur långt isär, i meter, två omslutande Verlets minst är när en kropp ställs bredvid en annan.</summary>
-        private const float BodyGap = 0.2f;
-
-        /// <summary>
-        /// Lägger till kroppen i scenen i en omslutande Verlet, se <see cref="SceneView.AddEnclosing"/>: en ring runt
-        /// lederna, som de har en constraint inuti mot. Då stöter kroppen i andra Verlets men inte i sig själv.
-        /// Kroppen ställs med den lägsta leden på golvet vid skålens botten, och ringen får en constraint inuti mot skålen.
-        /// I simuleringen gör TestCollisions om den till en för varje led, så att fötterna når botten. Finns det redan
-        /// en omslutande Verlet där, till exempel en kropp som tidigare har lästs in i scenen, flyttas den nya kroppen
-        /// åt sidan längs z, åt höger i startvyn, tills ringarna har <see cref="BodyGap"/> mellan sig.
-        /// Axlarna är desamma hela vägen: filens X, Y (uppåt) och Z blir Verletens x, y och z, skalade och
-        /// flyttade men aldrig vridna eller speglade. Returnerar vilken Verlet varje led blev.
-        /// </summary>
-        private static Dictionary<string, int> AddBodyAsComposite(Scene scene, MotionBody body, SceneVerlet bowl)
-        {
-            var shift = ShiftIntoBowl(body, bowl) ?? throw new InvalidDataException("Kroppen får inte plats i skålen.");
-            // Golvet är vid skålens botten. Skålen buktar uppåt, så en fot vid sidan av mitten sticker då ut några
-            // centimeter; PrepareStart lyfter in kroppen när simuleringen startar.
-            shift.Y = bowl.Y - bowl.Radius - body.Joints.Min(j => j.position.Y - MotionJointRadius);
-
-            // Åt sidan, förbi de omslutande Verlets som ringen annars skulle överlappa.
-            var others = scene.Verlets.Where(v => v.Enclosing && v.Parent == null).ToList();
-            var (center, radius) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position + shift, MotionJointRadius)));
-            for (int attempt = 0; attempt <= others.Count; attempt++)
-            {
-                var blocking = others.FirstOrDefault(o =>
-                    System.Numerics.Vector3.Distance(o.Position, center) < o.Radius + radius + BodyGap);
-                if (blocking == null) break;
-                float dz = blocking.Z + blocking.Radius + radius + BodyGap - center.Z;
-                shift.Z += dz;
-                center.Z += dz;
-            }
-
-            var placed = body.Joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
-            var ids = SceneView.AddSkeletonTo(scene, placed, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass);
-            var ring = SceneView.AddEnclosing(scene, ids.Values, MotionTotalMass);
-            scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = ring.Id, B = bowl.Id });
-            return ids;
         }
 
         /// <summary>
@@ -1178,11 +1036,8 @@ namespace VerletEditor
                 TryOpen(dialog.FileName);
         }
 
-        /// <summary>Kroppslängd i meter när skelettfilens längdenhet inte ger en rimlig längd.</summary>
-        private const float MotionPersonHeight = 1.8f;
-
-        /// <summary>Radien på en led och den sammanlagda massan för hela skelettet.</summary>
-        private const float MotionJointRadius = 0.04f, MotionTotalMass = 70f;
+        /// <summary>Radien på en led och den sammanlagda massan för hela skelettet; se MotionBody.</summary>
+        private const float MotionJointRadius = MotionBody.JointRadius, MotionTotalMass = MotionBody.TotalMass;
 
         /// <summary>
         /// File > Import Motion: väljer en rörelse (amc), t.ex. från CMU-databasen i mappen MotionData. Skelettet
@@ -1245,40 +1100,20 @@ namespace VerletEditor
                 return null;
             }
 
-            // Ställningen i första bildrutan, skalad till meter och ställd på y = 0 vid origo.
-            var positions = motion.JointPositions(0);
-            float minY = positions.Values.Min(p => p.Y), maxY = positions.Values.Max(p => p.Y);
-            float height = maxY - minY;
-            if (!(height > 0f))
+            // Ställningen i första bildrutan, skalad till meter och ställd på y = 0 vid origo; se MotionBody.FromMotion.
+            try
             {
-                MessageBox.Show(this, "Skelettet har ingen höjd i första bildrutan.", caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return MotionBody.FromMotion(motion) with
+                {
+                    SkeletonPath = Path.GetFullPath(asf),
+                    MotionPath = amc == null ? null : Path.GetFullPath(amc),
+                };
+            }
+            catch (InvalidDataException ex)
+            {
+                MessageBox.Show(this, ex.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
-            // Skalan ur filens enhet: en längd delad med LengthUnit är tum. Blir kroppen då orimligt stor eller
-            // liten har filen en annan enhet, och den skalas i stället till en vanlig kroppslängd.
-            float scale = (float)(0.0254 / motion.Skeleton.LengthUnit);
-            if (!(height * scale is > 0.5f and < 2.5f)) scale = MotionPersonHeight / height;
-            var root = positions[SceneMotion.RootName];
-            var offset = new System.Numerics.Vector3(-root.X * scale, MotionJointRadius - minY * scale, -root.Z * scale);
-            motion.Scale = scale;
-            motion.Offset = [offset.X, offset.Y, offset.Z];
-
-            // Vänster sida blå och höger sida orange, så att det går att se vilken som är vilken.
-            static Color ColorOf(string name) =>
-                name.StartsWith('l') && name != "lowerback" && name != "lowerneck" ? Color.FromArgb(70, 150, 230)
-                : name.StartsWith('r') && name != SceneMotion.RootName ? Color.FromArgb(235, 130, 60)
-                : Color.FromArgb(200, 200, 210);
-            var joints = positions.Select(kv => (kv.Key, kv.Value * scale + offset, ColorOf(kv.Key))).ToList();
-            var bones = motion.Skeleton.Bones.Select(b => (b.Parent, b.Name)).ToList();
-            // Stag som gör bålen och bäckenet stela: fyrkantens sidor och diagonaler, och trianglarna.
-            var braces = BracesFor(joints.Select(j => j.Key), bones);
-            // En vinkel för varje par av grannar till en led, med gränser från rörelsens alla bildrutor.
-            var angles = motion.JointAngles();
-            return new MotionBody(motion, joints, bones, braces, angles)
-            {
-                SkeletonPath = Path.GetFullPath(asf),
-                MotionPath = amc == null ? null : Path.GetFullPath(amc),
-            };
         }
 
         /// <summary>Frågar efter en fil med ändelsen <paramref name="extension"/>. Null om användaren avbryter.</summary>

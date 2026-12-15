@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>
     /// Drar mjukt kroppen mot rörelsefilen: varje led mot sin plats i filens ställning, räknat från rot-Verleten.

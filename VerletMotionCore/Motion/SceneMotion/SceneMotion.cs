@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>
     /// Rörelsedata från en motion capture-inspelning i ASF/AMC-format, som i CMU Graphics Lab Motion

@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace VerletEditor
+namespace VerletMotionCore
 {
     /// <summary>
     /// En vinkel vid en led mellan två ben: ändpunkterna A och B och ledpunkten Joint, med namn som i
