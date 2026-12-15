@@ -275,6 +275,39 @@ namespace VerletMotionCore
             camera.Distance = distance;
         }
 
+        /// <summary>
+        /// Flyttar kroppen, <paramref name="body"/>, alla dess leder och dess omslutande Verlet, lika mycket som
+        /// muspekaren har rört sig från strålen <paramref name="from"/> till strålen <paramref name="to"/>, i det
+        /// lodräta plan genom kroppens mitt som är vänt mot kameran. Kroppen följer alltså muspekaren åt sidan och upp
+        /// och ner på skärmen men kommer inte närmare eller längre bort. Förra positionen flyttas lika mycket, så att
+        /// farten inte ändras. Gör ingenting om kameran tittar rakt upp eller ner. Används för Shift + drag med musen.
+        /// </summary>
+        public static void DragInViewPlane(Camera camera, IReadOnlyList<Verlet> body,
+                                           (Vector3 Origin, Vector3 Direction) from, (Vector3 Origin, Vector3 Direction) to)
+        {
+            if (body.Count == 0) return;
+            // Planets normal: kamerans blickriktning, vågrät, så att kroppen bara flyttas åt sidan och i höjdled.
+            var forward = camera.Forward;
+            var normal = new Vector3(forward.X, 0f, forward.Z);
+            if (normal.LengthSquared() < 1e-6f) return;
+            normal = Vector3.Normalize(normal);
+            var center = body.Aggregate(Vector3.Zero, (s, v) => s + v.Position) / body.Count;
+            Vector3? Hit((Vector3 Origin, Vector3 Direction) ray)
+            {
+                float along = Vector3.Dot(ray.Direction, normal);
+                if (MathF.Abs(along) < 1e-4f) return null;
+                float t = Vector3.Dot(center - ray.Origin, normal) / along;
+                return t > 0f ? ray.Origin + ray.Direction * t : null;
+            }
+            if (Hit(from) is not { } a || Hit(to) is not { } b) return;
+            var move = b - a;
+            foreach (var v in body)
+            {
+                v.Position += move;
+                v.PreviousPosition += move;
+            }
+        }
+
         /// <summary>Kroppens höjd, från den lägsta ledens underkant till den högstas överkant.</summary>
         public static float Height(IEnumerable<Verlet> body) =>
             body.Max(v => v.Position.Y + v.Radius) - body.Min(v => v.Position.Y - v.Radius);

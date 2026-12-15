@@ -595,29 +595,7 @@ namespace VerletEditor
                 .Select(i => simulation.Verlets[i])
                 .ToList();
             if (body.Count == 0) return;
-            view.ShiftDragged += (from, to) =>
-            {
-                // Planets normal: kamerans blickriktning, vågrät, så att kroppen bara flyttas åt sidan och i höjdled.
-                var forward = view.Camera.Forward;
-                var normal = new System.Numerics.Vector3(forward.X, 0f, forward.Z);
-                if (normal.LengthSquared() < 1e-6f) return; // kameran tittar rakt upp eller ner
-                normal = System.Numerics.Vector3.Normalize(normal);
-                var center = body.Aggregate(System.Numerics.Vector3.Zero, (s, v) => s + v.Position) / body.Count;
-                System.Numerics.Vector3? Hit((System.Numerics.Vector3 Origin, System.Numerics.Vector3 Direction) ray)
-                {
-                    float along = System.Numerics.Vector3.Dot(ray.Direction, normal);
-                    if (MathF.Abs(along) < 1e-4f) return null;
-                    float t = System.Numerics.Vector3.Dot(center - ray.Origin, normal) / along;
-                    return t > 0f ? ray.Origin + ray.Direction * t : null;
-                }
-                if (Hit(from) is not { } a || Hit(to) is not { } b) return;
-                var move = b - a;
-                foreach (var v in body)
-                {
-                    v.Position += move;
-                    v.PreviousPosition += move;
-                }
-            };
+            view.ShiftDragged += (from, to) => TestScene.DragInViewPlane(view.Camera, body, from, to);
         }
 
         /// <summary>
