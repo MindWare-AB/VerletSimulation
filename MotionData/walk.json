@@ -2871,11 +2871,15 @@
     {
       "skeletonFile": "07.asf",
       "motionFile": "07_01.amc",
+      "skeletonPath": "C:\\Users\\bjorn\\source\\repos\\Verlet\\MotionData\\07.asf",
+      "motionPath": "C:\\Users\\bjorn\\source\\repos\\Verlet\\MotionData\\07_01.amc",
       "restPose": false,
       "frameRate": 120,
       "frameCount": 316,
       "scale": 0.0564444437623024,
       "time": 0,
+      "lastSubStep": 0.0020833334,
+      "started": false,
       "playedFrames": 0,
       "frame": 1,
       "frameNumber": 1,
@@ -3328,6 +3332,625 @@
           "heavy": false
         }
       ],
+      "verlets": [
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "previousPosition": [
+            0,
+            8,
+            0
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": true
+        },
+        {
+          "position": [
+            -0.0024916232,
+            0.9140667,
+            -0.05938852
+          ],
+          "previousPosition": [
+            -0.0024916232,
+            0.9140667,
+            -0.05938852
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.11153987,
+            0.8188852,
+            -0.03020525
+          ],
+          "previousPosition": [
+            0.11153987,
+            0.8188852,
+            -0.03020525
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.08706078,
+            0.8060381,
+            -0.013100743
+          ],
+          "previousPosition": [
+            -0.08706078,
+            0.8060381,
+            -0.013100743
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.0040098727,
+            1.0402259,
+            -0.06472802
+          ],
+          "previousPosition": [
+            0.0040098727,
+            1.0402259,
+            -0.06472802
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.07700214,
+            0.47882527,
+            -0.21977079
+          ],
+          "previousPosition": [
+            0.07700214,
+            0.47882527,
+            -0.21977079
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.058198422,
+            0.4700177,
+            0.20905352
+          ],
+          "previousPosition": [
+            -0.058198422,
+            0.4700177,
+            0.20905352
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.010936946,
+            1.1633747,
+            -0.07968831
+          ],
+          "previousPosition": [
+            0.010936946,
+            1.1633747,
+            -0.07968831
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.04006812,
+            0.11517099,
+            -0.42248905
+          ],
+          "previousPosition": [
+            0.04006812,
+            0.11517099,
+            -0.42248905
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.047655642,
+            0.06850408,
+            0.23390734
+          ],
+          "previousPosition": [
+            -0.047655642,
+            0.06850408,
+            0.23390734
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.0060266554,
+            1.2880275,
+            -0.08619845
+          ],
+          "previousPosition": [
+            0.0060266554,
+            1.2880275,
+            -0.08619845
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.05410716,
+            0.043713994,
+            -0.33622372
+          ],
+          "previousPosition": [
+            0.05410716,
+            0.043713994,
+            -0.33622372
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.03527242,
+            0.049666695,
+            0.3509475
+          ],
+          "previousPosition": [
+            -0.03527242,
+            0.049666695,
+            0.3509475
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.011518449,
+            1.3688937,
+            -0.10208166
+          ],
+          "previousPosition": [
+            0.011518449,
+            1.3688937,
+            -0.10208166
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.18458346,
+            1.3497858,
+            -0.057010174
+          ],
+          "previousPosition": [
+            0.18458346,
+            1.3497858,
+            -0.057010174
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.181979,
+            1.331277,
+            -0.090485215
+          ],
+          "previousPosition": [
+            -0.181979,
+            1.331277,
+            -0.090485215
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.06352183,
+            0.04,
+            -0.2803148
+          ],
+          "previousPosition": [
+            0.06352183,
+            0.04,
+            -0.2803148
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.030483365,
+            0.07805881,
+            0.40313327
+          ],
+          "previousPosition": [
+            -0.030483365,
+            0.07805881,
+            0.40313327
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.016330987,
+            1.4525136,
+            -0.117299914
+          ],
+          "previousPosition": [
+            0.016330987,
+            1.4525136,
+            -0.117299914
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.2233719,
+            1.1042666,
+            0.07273829
+          ],
+          "previousPosition": [
+            0.2233719,
+            1.1042666,
+            0.07273829
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.19772312,
+            1.0514292,
+            -0.18105614
+          ],
+          "previousPosition": [
+            -0.19772312,
+            1.0514292,
+            -0.18105614
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.0023467243,
+            1.5366852,
+            -0.10613394
+          ],
+          "previousPosition": [
+            0.0023467243,
+            1.5366852,
+            -0.10613394
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.17995033,
+            1.0440294,
+            0.24709749
+          ],
+          "previousPosition": [
+            0.17995033,
+            1.0440294,
+            0.24709749
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.22630724,
+            0.86365473,
+            -0.18141186
+          ],
+          "previousPosition": [
+            -0.22630724,
+            0.86365473,
+            -0.18141186
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.15823951,
+            1.0139105,
+            0.3342774
+          ],
+          "previousPosition": [
+            0.15823951,
+            1.0139105,
+            0.3342774
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.2405993,
+            0.76976764,
+            -0.18158972
+          ],
+          "previousPosition": [
+            -0.2405993,
+            0.76976764,
+            -0.18158972
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.14959398,
+            1.0261394,
+            0.37669563
+          ],
+          "previousPosition": [
+            0.14959398,
+            1.0261394,
+            0.37669563
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.12403366,
+            1.0277352,
+            0.37102604
+          ],
+          "previousPosition": [
+            0.12403366,
+            1.0277352,
+            0.37102604
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.26332822,
+            0.7438691,
+            -0.1878432
+          ],
+          "previousPosition": [
+            -0.26332822,
+            0.7438691,
+            -0.1878432
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.2487373,
+            0.7301237,
+            -0.18394935
+          ],
+          "previousPosition": [
+            -0.2487373,
+            0.7301237,
+            -0.18394935
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0.13864991,
+            1.0339344,
+            0.41038263
+          ],
+          "previousPosition": [
+            0.13864991,
+            1.0339344,
+            0.41038263
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            -0.27889496,
+            0.7211358,
+            -0.19401252
+          ],
+          "previousPosition": [
+            -0.27889496,
+            0.7211358,
+            -0.19401252
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": false
+        },
+        {
+          "position": [
+            0,
+            0.755134,
+            0
+          ],
+          "previousPosition": [
+            0,
+            0.755134,
+            0
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ],
+          "heavy": true
+        }
+      ],
+      "scene": {
+        "version": 3,
+        "verlets": [],
+        "constraints": []
+      },
+      "camera": {
+        "target": [
+          0,
+          0.755134,
+          0
+        ],
+        "eye": [
+          -546.04974,
+          0.755134,
+          -2.3868592E-05
+        ],
+        "yaw": -90.00000250447816,
+        "pitch": 0,
+        "distance": 546.04974,
+        "minDistance": 54.604977,
+        "maxDistance": 10920.995,
+        "fieldOfViewDegrees": 0.20000001179093987
+      },
       "bowlCenter": [
         0,
         8,
