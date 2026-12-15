@@ -2,7 +2,7 @@
   "version": 3,
   "verlets": [
     {
-      "id": 32,
+      "id": 33,
       "x": 0.0024916232,
       "y": 0.755134,
       "z": 0.05938852,
@@ -383,6 +383,19 @@
       "heavy": false,
       "transparent": false,
       "parent": 32
+    },
+    {
+      "id": 32,
+      "x": 0.0024916232,
+      "y": 0.755134,
+      "z": 0.05938852,
+      "radius": 0.8287284,
+      "mass": 70,
+      "color": "#BEC8E1",
+      "heavy": false,
+      "transparent": false,
+      "parent": 33,
+      "enclosing": true
     }
   ],
   "constraints": [
@@ -1300,6 +1313,11 @@
       "type": "inside",
       "a": 31,
       "b": 32
+    },
+    {
+      "type": "inside",
+      "a": 32,
+      "b": 33
     }
   ],
   "motion": {
@@ -3336,12 +3354,12 @@
         {
           "position": [
             0,
-            8,
+            32,
             0
           ],
           "previousPosition": [
             0,
-            8,
+            32,
             0
           ],
           "velocity": [
@@ -3936,27 +3954,27 @@
       "camera": {
         "target": [
           0,
-          0.755134,
+          32,
           0
         ],
         "eye": [
-          -546.04974,
-          0.755134,
-          -2.3868592E-05
+          -21084.824,
+          32,
+          -0.00092164695
         ],
         "yaw": -90.00000250447816,
         "pitch": 0,
-        "distance": 546.04974,
-        "minDistance": 54.604977,
-        "maxDistance": 10920.995,
+        "distance": 21084.824,
+        "minDistance": 2108.4824,
+        "maxDistance": 421696.5,
         "fieldOfViewDegrees": 0.20000001179093987
       },
       "bowlCenter": [
         0,
-        8,
+        32,
         0
       ],
-      "bowlRadius": 8,
+      "bowlRadius": 32,
       "gravity": [
         0,
         -9.81,
