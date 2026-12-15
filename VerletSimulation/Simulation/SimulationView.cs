@@ -30,7 +30,15 @@ namespace VerletSimulation
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public IReadOnlySet<Verlet> Containers { get; set; } = new HashSet<Verlet>();
 
-        /// <summary>Verlets som inte ritas alls, t.ex. ringen runt en kropp. De är fortfarande med i simuleringen.</summary>
+        /// <summary>
+        /// Verlets som ritas som en ring: klotets kontur, en cirkel i Verletens färg, utan fyllning och utan trådnät,
+        /// t.ex. den omslutande Verleten runt en kropp, så att den syns utan att dra streck tvärs över kroppen.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IReadOnlySet<Verlet> Rings { get; set; } = new HashSet<Verlet>();
+
+        /// <summary>Verlets som inte ritas alls. De är fortfarande med i simuleringen.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public IReadOnlySet<Verlet> Hidden { get; set; } = new HashSet<Verlet>();
@@ -115,6 +123,8 @@ namespace VerletSimulation
             if (view.Width <= 0 || view.Height <= 0) return;
 
             var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => !Hidden.Contains(v)).ToList();
+            var rings = all.Where(Rings.Contains).ToList();
+            all.RemoveAll(Rings.Contains);
             // Behållare och genomskinliga Verlets ritas som trådnät, så att det som ligger inuti syns.
             var containers = all.Where(v => Containers.Contains(v) || v.IsTransparent).ToList();
 
@@ -133,6 +143,10 @@ namespace VerletSimulation
             // Trådnätens främre halvor ritas ovanpå.
             foreach (var container in containers)
                 DrawWireSphere(g, container, view, backHalf: false);
+
+            // Ringarna ovanpå allt, så att de syns runt det de omsluter.
+            foreach (var ring in rings)
+                DrawRing(g, ring, view);
 
             // Constraints för fast avstånd ritas sist, som röda linjer, så att de syns genom kloten.
             // Inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte.
@@ -176,6 +190,16 @@ namespace VerletSimulation
                 }
                 if (visible) g.DrawLines(pen, points);
             }
+        }
+
+        /// <summary>Ritar ett klot som en ring: dess kontur sett från kameran, en cirkel i Verletens färg.</summary>
+        private void DrawRing(Graphics g, Verlet verlet, SizeF view)
+        {
+            if (!Camera.Project(verlet.Position, view, out var center, out float scale)) return;
+            float r = verlet.Radius * scale;
+            if (r < 1f) return;
+            using var pen = new Pen(Color.FromArgb(200, verlet.Color), 1.5f * DeviceDpi / 96f);
+            g.DrawEllipse(pen, center.X - r, center.Y - r, 2 * r, 2 * r);
         }
 
         /// <summary>Ritar ett klot som en förritad bild av ett skuggat klot i bollens färg och storlek.</summary>

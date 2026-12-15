@@ -322,6 +322,17 @@ namespace VerletEditor
             _walkedAt = double.NaN;
         }
 
+        /// <summary>
+        /// Glömmer vilken bildruta, vilket varv och vilket delsteg dragningen senast räknade med, så att den fortsätter
+        /// som nyskapad från simuleringens tid. Används av Test > Reset View, efter att simuleringen har ställts tillbaka.
+        /// </summary>
+        public void Reset()
+        {
+            _poseFrame = long.MinValue;
+            _loop = null;
+            _walkedAt = double.NaN;
+        }
+
         /// <summary>Rotens plats i sidled i en bildruta i filen, i meter, räknat från bildruta 0.</summary>
         private Vector3 RootAt(int frame)
         {

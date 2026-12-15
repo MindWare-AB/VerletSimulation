@@ -113,22 +113,23 @@ namespace VerletEditor
         /// <summary>
         /// File > Import Motion: lägger till ett skelett som Verlets och constraints. Varje led blir en
         /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. Varje stag
-        /// blir också en constraint för fast avstånd, med avståndet mellan lederna som det är nu. De nya
-        /// Verlets markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// blir också en constraint för fast avstånd, med avståndet mellan lederna som det är nu. Hela kroppen
+        /// läggs i en omslutande Verlet med massan <paramref name="totalMass"/>, se <see cref="AddEnclosing"/>,
+        /// som markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
         /// </summary>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
                                                    IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
-                                                   float radius, float mass, string sourceName)
+                                                   float radius, float mass, float totalMass, string sourceName)
         {
             if (_owner.Scene == null) return [];
             _owner.Adding.CancelPending();
             var ids = AddSkeletonTo(_owner.Scene, joints, bones, braces, angles, radius, mass);
-            var added = ids.Values.Select(id => _owner.Scene.Find(id)!).ToList();
+            var enclosing = AddEnclosing(_owner.Scene, ids.Values, totalMass);
             _owner.Composites.ResetCompositePositions();
-            _owner.Selection.SetSelection(added, [], added.LastOrDefault());
-            _owner.SetStatusMessage($"Skelettet från {sourceName}: {added.Count} leder blev Verlets, {bones.Count} ben och {braces.Count} stag constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
+            _owner.Selection.SetSelection([enclosing], [], enclosing);
+            _owner.SetStatusMessage($"Skelettet från {sourceName}: {ids.Count} leder blev Verlets i den omslutande Verlet {enclosing.Id}, {bones.Count} ben och {braces.Count} stag constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
             _owner.Viewport.GrowToFit();
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
@@ -136,8 +137,37 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// Lägger en omslutande Verlet runt en inläst kropp: den minsta ringen som helt omsluter kroppens Verlets,
+        /// med radierna medräknade, så att hela kroppen ligger inuti den. Den får massan <paramref name="mass"/>,
+        /// kroppens Verlets pekar på den med Parent och har en constraint inuti mot den, och den markeras som
+        /// omslutande (<see cref="SceneVerlet.Enclosing"/>), så att den i testfönstret kolliderar med andra
+        /// omslutande Verlets och ritas som en ring. Den läggs sist i scenen.
+        /// </summary>
+        public static SceneVerlet AddEnclosing(Scene scene, IEnumerable<int> ids, float mass)
+        {
+            var inner = ids.Select(id => scene.Find(id)!).ToList();
+            var (center, radius) = SceneRoot.Enclosing(inner);
+            var enclosing = new SceneVerlet
+            {
+                Id = scene.NextId(),
+                Position = center,
+                Radius = radius,
+                Mass = mass,
+                Color = SceneRenderer.CompositeColor,
+                Enclosing = true
+            };
+            scene.Verlets.Add(enclosing);
+            foreach (var verlet in inner)
+            {
+                verlet.Parent = enclosing.Id;
+                scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = verlet.Id, B = enclosing.Id });
+            }
+            return enclosing;
+        }
+
+        /// <summary>
         /// Lägger till ett skelett i <paramref name="scene"/>, som <see cref="AddSkeleton"/> men utan att röra
-        /// vyn. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// vyn och utan omslutande Verlet. Returnerar vilken Verlet varje led blev, med ledens namn.
         /// </summary>
         public static Dictionary<string, int> AddSkeletonTo(Scene scene,
                                                             IReadOnlyList<(string name, Vector3 position, Color color)> joints,

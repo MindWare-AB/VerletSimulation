@@ -22,6 +22,11 @@ namespace VerletEditor
     /// utanför mot Verlets utanför den, t.ex. inuti skålen, gäller i stället var och en av de inre, och
     /// de inres constraints inuti mot sin egen ring tas bort. Andra constraints mot ringen, t.ex. fast
     /// avstånd, flyttar ringen och dess inre lika mycket, som en kropp. En ring som är tung i scenen rör sig aldrig.
+    ///
+    /// En omslutande Verlet, ringen som editorn lägger runt en inläst kropp, kolliderar med andra omslutande Verlets
+    /// som ett klot: i steg 2 stöter de två ringarna i varandra i stället för sina leder, och var och en tar med sig
+    /// sin kropp lika långt som den knuffas. Mot allt annat kolliderar kroppens leder som vanligt. En omslutande
+    /// Verlet får också sin radie efter kroppens ställning, så att hela kroppen alltid ligger inuti den.
     /// </summary>
     public sealed partial class TestCollisions : Constraint
     {
@@ -31,6 +36,7 @@ namespace VerletEditor
         private readonly HashSet<(int, int)> _constrained;
         private readonly HashSet<(int, int)> _nested;
         private readonly Dictionary<(int, int), OutsideConstraint> _contacts = new();
+        private readonly Dictionary<Verlet, Composite> _enclosing; // de omslutande Verlets, efter sin ring
 
         private TestCollisions(Verlet any, List<Body> bodies, List<Composite> composites, Dictionary<Verlet, int> index,
                                HashSet<(int, int)> constrained, HashSet<(int, int)> nested) : base(any, any)
@@ -40,6 +46,7 @@ namespace VerletEditor
             _composites = composites;
             _constrained = constrained;
             _nested = nested;
+            _enclosing = composites.Where(c => c.Enclosing).ToDictionary(c => c.Ring);
         }
 
         /// <summary>
@@ -75,9 +82,10 @@ namespace VerletEditor
 
             // Sammansatta Verlets: ringen blir tung i simuleringen och följer sina inre.
             var heavyInScene = scene.Verlets.Where(v => v.Heavy).Select(v => byId[v.Id]).ToHashSet();
+            var enclosing = scene.Verlets.Where(v => v.Enclosing).Select(v => byId[v.Id]).ToHashSet();
             var composites = childrenOf.Keys
                 .OrderByDescending(Depth)
-                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !heavyInScene.Contains(d)).ToList(), heavyInScene.Contains(ring)); })
+                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !heavyInScene.Contains(d)).ToList(), heavyInScene.Contains(ring), enclosing.Contains(ring)); })
                 .ToList();
             foreach (var composite in composites) composite.Ring.IsHeavy = true;
 
@@ -166,7 +174,11 @@ namespace VerletEditor
             return i <= j ? (i, j) : (j, i);
         }
 
-        /// <summary>Ett kollisionsvarv: först de yttre sfärerna, sedan Verlets i de kroppar som överlappar.</summary>
+        /// <summary>
+        /// Ett kollisionsvarv: först de yttre sfärerna, sedan Verlets i de kroppar som överlappar. Två omslutande
+        /// Verlets kolliderar i stället med varandra, som klot: de knuffas isär efter sina massor, och var och en tar
+        /// med sig sin kropp lika långt.
+        /// </summary>
         public override void Solve()
         {
             for (int i = 0; i < _bodies.Count; i++)
@@ -177,7 +189,14 @@ namespace VerletEditor
                     var b = _bodies[j];
                     float reach = a.Outer.Radius + b.Outer.Radius;
                     if (Vector3.DistanceSquared(a.Outer.Position, b.Outer.Position) >= reach * reach) continue;
-                    if (_nested.Contains(PairOf(_index, a.Outer, b.Outer))) continue;
+                    var pair = PairOf(_index, a.Outer, b.Outer);
+                    if (_nested.Contains(pair)) continue;
+
+                    if (_enclosing.TryGetValue(a.Outer, out var ea) && _enclosing.TryGetValue(b.Outer, out var eb))
+                    {
+                        if (!_constrained.Contains(pair)) CollideEnclosing(ea, eb);
+                        continue;
+                    }
 
                     foreach (var va in a.Leaves)
                         foreach (var vb in b.Leaves)
@@ -193,15 +212,68 @@ namespace VerletEditor
             FollowChildren();
         }
 
-        /// <summary>Flyttar varje ring till den minsta sfären runt sina närmaste inre, de innersta först.</summary>
+        /// <summary>
+        /// Två omslutande Verlets som överlappar knuffas isär, som klot, efter sina massor, och var och en tar med sig
+        /// hela sin kropp. Knuffen flyttar både position och förra position, så att den inte i sig blir en hastighet:
+        /// ringarna ändrar radie med kroppens ställning, och en överlapp på några centimeter skulle annars skjuta iväg
+        /// kropparna. I stället tas den del av hastigheten bort som för kropparna mot varandra, fördelad efter massorna,
+        /// som en stöt utan studs. En tung ring, eller en tung led, flyttas inte.
+        /// </summary>
+        private static void CollideEnclosing(Composite a, Composite b)
+        {
+            Vector3 delta = b.Ring.Position - a.Ring.Position;
+            float distance = delta.Length();
+            float overlap = a.Ring.Radius + b.Ring.Radius - distance;
+            if (overlap <= 0f) return;
+            float wa = a.HeavyInScene || a.Ring.Mass <= 0f ? 0f : 1f / a.Ring.Mass;
+            float wb = b.HeavyInScene || b.Ring.Mass <= 0f ? 0f : 1f / b.Ring.Mass;
+            float sum = wa + wb;
+            if (sum <= 0f) return;
+            Vector3 normal = distance > 1e-6f ? delta / distance : Vector3.UnitZ;
+
+            // Hastigheten som förskjutning per delsteg: medelvärdet för kroppens rörliga leder.
+            static Vector3 Velocity(Composite c)
+            {
+                Vector3 total = Vector3.Zero;
+                int count = 0;
+                foreach (var v in c.Movable)
+                {
+                    if (v.IsHeavy) continue;
+                    total += v.Position - v.PreviousPosition;
+                    count++;
+                }
+                return count > 0 ? total / count : Vector3.Zero;
+            }
+            float approach = Vector3.Dot(Velocity(b) - Velocity(a), normal); // negativ när de närmar sig
+
+            static void Shift(Composite c, Vector3 move, Vector3 slowDown)
+            {
+                c.Ring.Position += move;
+                foreach (var v in c.Movable)
+                {
+                    if (v.IsHeavy) continue;
+                    v.Position += move;
+                    v.PreviousPosition += move + slowDown;
+                }
+            }
+            Vector3 stop = approach < 0f ? normal * approach : Vector3.Zero;
+            Shift(a, -normal * (overlap * wa / sum), -stop * (wa / sum));
+            Shift(b, normal * (overlap * wb / sum), stop * (wb / sum));
+        }
+
+        /// <summary>
+        /// Flyttar varje ring till den minsta sfären runt sina närmaste inre, de innersta först. En omslutande
+        /// Verlet får också den sfärens radie, så att hela kroppen alltid ligger inuti den, i varje ställning.
+        /// </summary>
         private void FollowChildren()
         {
             foreach (var composite in _composites)
             {
                 if (composite.HeavyInScene) continue;
-                var (center, _) = SceneRoot.Enclosing(composite.Children.Select(c => (c.Position, c.Radius)));
+                var (center, radius) = SceneRoot.Enclosing(composite.Children.Select(c => (c.Position, c.Radius)));
                 composite.Ring.Position = center;
                 composite.Ring.PreviousPosition = center;
+                if (composite.Enclosing && radius > 0f) composite.Ring.Radius = radius;
             }
         }
 

@@ -282,8 +282,12 @@ namespace VerletEditor
                                                    IReadOnlyList<(string a, string b)> bones,
                                                    IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
-                                                   float radius, float mass, string sourceName) =>
-            Editing.AddSkeleton(joints, bones, braces, angles, radius, mass, sourceName);
+                                                   float radius, float mass, float totalMass, string sourceName) =>
+            Editing.AddSkeleton(joints, bones, braces, angles, radius, mass, totalMass, sourceName);
+
+        /// <inheritdoc cref="SceneEditing.AddEnclosing"/>
+        public static SceneVerlet AddEnclosing(Scene scene, IEnumerable<int> ids, float mass) =>
+            SceneEditing.AddEnclosing(scene, ids, mass);
 
         /// <inheritdoc cref="SceneEditing.AddSkeletonTo"/>
         public static Dictionary<string, int> AddSkeletonTo(Scene scene,

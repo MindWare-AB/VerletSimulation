@@ -49,6 +49,14 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? Parent { get; set; }
 
+        /// <summary>
+        /// En omslutande Verlet: den sammansatta Verlet som VerletEditor lägger runt en inläst kropp, så att hela
+        /// kroppen ligger inuti den. I editorns testfönster kolliderar omslutande Verlets med varandra som klot och
+        /// ritas som en ring. Simuleringen bryr sig inte om fältet. Skrivs bara när det är true; saknas det är det false.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Enclosing { get; set; }
+
         [JsonIgnore]
         public Vector3 Position
         {
@@ -57,6 +65,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing };
     }
 }

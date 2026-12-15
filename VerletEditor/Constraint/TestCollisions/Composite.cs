@@ -6,9 +6,11 @@ namespace VerletEditor
     public sealed partial class TestCollisions
     {
         /// <summary>
-        /// En sammansatt Verlet i simuleringen: ringen, dess närmaste inre, alla inre på alla nivåer, och de
-        /// inre som följer med när ringen flyttas: alla som inte är tunga i scenen.
+        /// En sammansatt Verlet i simuleringen: ringen, dess närmaste inre, alla inre på alla nivåer, de inre som
+        /// följer med när ringen flyttas (alla som inte är tunga i scenen), om ringen är tung i scenen och om den
+        /// är en omslutande Verlet runt en kropp (<see cref="SceneVerlet.Enclosing"/>).
         /// </summary>
-        private sealed record Composite(Verlet Ring, List<Verlet> Children, List<Verlet> Descendants, List<Verlet> Movable, bool HeavyInScene);
+        private sealed record Composite(Verlet Ring, List<Verlet> Children, List<Verlet> Descendants, List<Verlet> Movable,
+                                        bool HeavyInScene, bool Enclosing);
     }
 }

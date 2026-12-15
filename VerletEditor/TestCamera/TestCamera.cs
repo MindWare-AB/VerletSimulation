@@ -12,9 +12,9 @@ namespace VerletEditor
     /// - upp- och nerpil flyttar den framåt och bakåt i blickriktningen,
     /// - Page Up och Page Down flyttar den rakt uppåt och nedåt.
     /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
-    /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot kroppen, så att den fyller
-    /// vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut. Medan simuleringen går följer kameran
-    /// kroppen: den flyttas lika mycket som kroppens mittpunkt, så att vyn och det man själv har ändrat i den behålls.
+    /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot fokuspunkten, i testfönstren
+    /// skålen, så att den fyller vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut. Ges en punkt att
+    /// följa, till exempel kroppens mittpunkt, flyttas kameran lika mycket som den medan simuleringen går; testfönstren gör inte det.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed partial class TestCamera : IMessageFilter
@@ -47,7 +47,12 @@ namespace VerletEditor
 
         // Kamerorna i de öppna testfönstren, för Reset View.
         private static readonly Dictionary<Form, TestCamera> Installed = [];
-        private readonly Action<Camera> _setStartView;
+
+        // Börjar följa kroppen från där den är nu, utan att flytta kameran.
+        private Action _followFromHere = () => { };
+
+        /// <summary>Kamerans läge: fokuspunkten, vridningen, lutningen, avståndet, zoomens gränser och synfältet.</summary>
+        public sealed record View(Vector3 Target, float Yaw, float Pitch, float Distance, float MinDistance, float MaxDistance, float FieldOfView);
 
         /// <summary>Visar eller döljer vinklarna i ett testfönster, som View > Show Angle i editorn.</summary>
         public static void ShowAngles(Form window, bool show)
@@ -57,16 +62,36 @@ namespace VerletEditor
             camera._view.Invalidate();
         }
 
-        /// <summary>Ställer tillbaka kameran i ett testfönster till startvyn. Gör ingenting om fönstret inte har någon.</summary>
-        public static void ResetView(Form window)
+        /// <summary>Kamerans läge i ett testfönster, eller null om fönstret inte har någon.</summary>
+        public static View? SaveView(Form window)
         {
-            if (!Installed.TryGetValue(window, out var camera)) return;
-            camera._setStartView(camera._view.Camera);
-            camera._view.Invalidate();
+            if (!Installed.TryGetValue(window, out var camera)) return null;
+            var c = camera._view.Camera;
+            return new View(c.Target, c.Yaw, c.Pitch, c.Distance, c.MinDistance, c.MaxDistance, c.FieldOfView);
         }
 
         /// <summary>
-        /// Startvyn, samma för File > Import Motion, Test > Rest Pose och Reset View: vågrätt längs x-axeln, med z åt
+        /// Ställer kameran i ett testfönster exakt som i <paramref name="saved"/>, och följer kroppen från där den är nu,
+        /// så att kameran inte flyttas med när kroppen just har ställts tillbaka. Gör ingenting om fönstret inte har någon.
+        /// </summary>
+        public static void RestoreView(Form window, View saved)
+        {
+            if (!Installed.TryGetValue(window, out var camera)) return;
+            var c = camera._view.Camera;
+            c.MinDistance = saved.MinDistance;
+            c.MaxDistance = saved.MaxDistance;
+            c.FieldOfView = saved.FieldOfView;
+            c.Target = saved.Target;
+            c.Yaw = saved.Yaw;
+            c.Pitch = saved.Pitch;
+            c.Distance = saved.Distance;
+            camera._followFromHere();
+            camera._view.Invalidate();
+            camera.ShowStatus();
+        }
+
+        /// <summary>
+        /// Startvyn, samma för File > Import Motion och Test > Rest Pose: vågrätt längs x-axeln, med z åt
         /// höger och y uppåt, riktad mot <paramref name="focus"/> så att en sfär med radien <paramref name="focusRadius"/> fyller höjden.
         /// </summary>
         public static void SetStartView(Camera camera, Vector3 focus, float focusRadius)
@@ -81,9 +106,8 @@ namespace VerletEditor
             camera.Distance = distance;
         }
 
-        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius, Action<Camera> setStartView)
+        private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius)
         {
-            _setStartView = setStartView;
             _window = window;
             _view = view;
             _status = status;
@@ -96,7 +120,7 @@ namespace VerletEditor
         /// Kopplar kameran till simuleringsvyn i VerletSimulations fönster och lägger till statusraden.
         /// Golvet, som inte ritas, läggs vid botten av skålen, med mitten <paramref name="center"/> och radien <paramref name="radius"/>,
         /// och kameran zoomas in på kroppen, med mitten <paramref name="focus"/> och radien <paramref name="focusRadius"/>.
-        /// Ger <paramref name="follow"/> kroppens mittpunkt följer kameran den, och Reset View riktar den mot där kroppen är nu.
+        /// Ger <paramref name="follow"/> kroppens mittpunkt följer kameran den.
         /// Returnerar false om vyn inte hittas.
         /// </summary>
         public static bool Install(Form window, Vector3 center, float radius, Vector3 focus, float focusRadius, Func<Vector3>? follow = null)
@@ -112,8 +136,7 @@ namespace VerletEditor
 
             // Kameran flyttas lika mycket som kroppens mittpunkt efter varje steg. Vyn ritas om efter varje steg,
             // och Invalidated kommer före ritningen, så att bilden visar kroppen där den är nu.
-            Vector3 start = follow?.Invoke() ?? focus;
-            Vector3 last = start;
+            Vector3 last = follow?.Invoke() ?? focus;
             if (follow != null)
                 view.Invalidated += (_, _) =>
                 {
@@ -122,7 +145,6 @@ namespace VerletEditor
                     view.Camera.Target += now - last;
                     last = now;
                 };
-            Vector3 CurrentFocus() => focus + (last - start);
 
             // Fast mörk bakgrund som resten av fönstret, i stället för den ljusa toningen som en StatusStrip annars får.
             var label = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
@@ -136,7 +158,8 @@ namespace VerletEditor
             strip.Items.Add(label);
             window.Controls.Add(strip); // läggs sist, så att den dockas nertill före vyn
 
-            var camera = new TestCamera(window, view, label, focusRadius, c => SetStartView(c, CurrentFocus(), focusRadius));
+            var camera = new TestCamera(window, view, label, focusRadius);
+            if (follow != null) camera._followFromHere = () => last = follow();
             Installed[window] = camera;
             // Piltangenterna når annars knapparna och sifferfältet i fönstret och byter fokus.
             Application.AddMessageFilter(camera);
