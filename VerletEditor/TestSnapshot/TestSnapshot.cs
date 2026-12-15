@@ -2,8 +2,9 @@ namespace VerletEditor
 {
     /// <summary>
     /// Allt som behövs för att återskapa rörelsen i ett testfönster: rörelsefilerna, var i rörelsen den är,
-    /// kroppens position, riktning och leder, skålen och simuleringens inställningar. Sparas i scenfilen med
-    /// File > Save, i fältet "tests", ett för varje öppet testfönster. Längder i meter och vinklar i grader.
+    /// kroppens position, riktning och leder, skålen, kameran och simuleringens inställningar. Sparas i scenfilen med
+    /// File > Save och Save As, i fältet "tests", ett för varje öppet testfönster, och File > Open öppnar ett
+    /// testfönster för vart och ett, i exakt samma tillstånd. Längder i meter och vinklar i grader.
     /// </summary>
     public sealed class TestSnapshot
     {
@@ -14,6 +15,12 @@ namespace VerletEditor
 
         /// <summary>Rörelsefilen (amc), tom i viloställningen.</summary>
         public string MotionFile { get; set; } = "";
+
+        /// <summary>Skelettfilens fullständiga sökväg, som File > Open läser den från.</summary>
+        public string SkeletonPath { get; set; } = "";
+
+        /// <summary>Rörelsefilens fullständiga sökväg, tom i viloställningen.</summary>
+        public string MotionPath { get; set; } = "";
 
         /// <summary>True för Test > Rest Pose, där kroppen dras mot skelettets viloställning.</summary>
         public bool RestPose { get; set; }
@@ -31,6 +38,15 @@ namespace VerletEditor
 
         /// <summary>Simuleringens tid i sekunder.</summary>
         public double Time { get; set; }
+
+        /// <summary>Längden på simuleringens senaste delsteg, i sekunder, så att hastigheten behålls i nästa steg.</summary>
+        public float LastSubStep { get; set; }
+
+        /// <summary>
+        /// Om testet hade startats, med Test > Iterate, Next eller Previous. Annars har kroppen inte lyfts in i skålen
+        /// än, och det görs när det startas.
+        /// </summary>
+        public bool Started { get; set; }
 
         /// <summary>Hur många bildrutor som har spelats sedan start; negativt om Previous har backat förbi starten.</summary>
         public long PlayedFrames { get; set; }
@@ -63,6 +79,23 @@ namespace VerletEditor
 
         /// <summary>Varje led, roten först.</summary>
         public List<TestSnapshotJoint> Joints { get; set; } = [];
+
+        /// <summary>
+        /// Alla Verlets i simuleringen, i dess ordning, inre efter sin yttre: lederna, ringen runt kroppen, skålen
+        /// och scenens övriga, så att allt fortsätter exakt därifrån.
+        /// </summary>
+        public List<TestSnapshotVerlet> Verlets { get; set; } = [];
+
+        /// <summary>
+        /// Scenen som testfönstret byggdes av, före skålen och kroppen, i editorns format. File > Open bygger
+        /// testfönstret av den, så att det får samma Verlets i samma ordning.
+        /// </summary>
+        public System.Text.Json.Nodes.JsonNode? Scene { get; set; }
+
+        // ---- Kameran ----
+
+        /// <summary>Kamerans läge i testfönstret.</summary>
+        public TestSnapshotCamera? Camera { get; set; }
 
         // ---- Skålen ----
 

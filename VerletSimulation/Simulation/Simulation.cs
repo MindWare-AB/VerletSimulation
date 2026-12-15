@@ -160,6 +160,16 @@ namespace VerletSimulation
         /// </summary>
         public void SetTime(double time) => Time = time;
 
+        /// <summary>
+        /// Längden på senaste delsteget, i sekunder. Nästa steg skalar förskjutningen med den, så att hastigheten
+        /// behålls; den sparas därför med ett tillstånd som ska fortsätta exakt. Värden som inte är positiva ignoreras.
+        /// </summary>
+        public float LastSubStep
+        {
+            get => _lastSubStep;
+            set { if (value > 0f && float.IsFinite(value)) _lastSubStep = value; }
+        }
+
         /// <summary>Sparar simuleringens tillstånd, så att den senare kan ställas tillbaka dit med <see cref="RestoreState"/>.</summary>
         public SimulationState SaveState() =>
             new(Time, _lastSubStep, [.. Verlets.SelectMany(v => v.SelfAndDescendants())]);

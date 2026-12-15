@@ -14,6 +14,12 @@ namespace VerletEditor
         {
             /// <summary>Massan för varje led, så att hela kroppen väger <see cref="MotionTotalMass"/>.</summary>
             public float JointMass => MotionTotalMass / Joints.Count;
+
+            /// <summary>Skelettfilen (asf) som kroppen lästes från, med fullständig sökväg.</summary>
+            public string SkeletonPath { get; init; } = "";
+
+            /// <summary>Rörelsefilen (amc) som kroppen lästes från, med fullständig sökväg, eller null i viloställningen.</summary>
+            public string? MotionPath { get; init; }
         }
 
         // Bålens fyrkant, med hörnen i ordning runt den: vänster höft, höger höft, höger axel och vänster axel.
