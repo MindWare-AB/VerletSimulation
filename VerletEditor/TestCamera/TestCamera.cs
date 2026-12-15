@@ -14,7 +14,9 @@ namespace VerletEditor
     /// Fokuspunkten följer med. Hålls en tangent nere tas ett steg var 30:e millisekund, som i
     /// TriRandomLandscape. Kameran startar rakt från sidan, med z åt höger och y uppåt, riktad mot fokuspunkten, i testfönstren
     /// skålen, så att den fyller vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut. Ges en punkt att
-    /// följa, till exempel kroppens mittpunkt, flyttas kameran lika mycket som den medan simuleringen går; testfönstren gör inte det.
+    /// följa flyttas kameran lika mycket som den medan simuleringen går, så att vyn behålls; testfönstren ger ingen, utan
+    /// kameran står fast mot skålen. <see cref="FrameBody"/> riktar kameran mot skålens botten, där kroppen står, efter
+    /// File > Open och när Iterate startar.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed partial class TestCamera : IMessageFilter
@@ -104,6 +106,33 @@ namespace VerletEditor
             camera.MinDistance = distance * 0.1f;
             camera.MaxDistance = distance * 20f;
             camera.Distance = distance;
+        }
+
+        /// <summary>Hur stor del av bildens höjd kroppen tar upp när kameran riktas mot den med <see cref="FrameBody"/>.</summary>
+        public const float BodyShareOfHeight = 0.5f;
+
+        /// <summary>
+        /// Riktar kameran i ett testfönster mot kroppen: i sidvyn, vågrätt längs x-axeln med z åt höger och y uppåt, som
+        /// startvyn, med <paramref name="center"/> mitt i bilden, i testfönstren mitt över skålens botten, och så nära att
+        /// kroppens höjd <paramref name="height"/> tar upp <see cref="BodyShareOfHeight"/> av bildens höjd. Följer kameran
+        /// en punkt gör den det från där den är nu. Gör ingenting om fönstret inte har någon kamera.
+        /// </summary>
+        public static void FrameBody(Form window, Vector3 center, float height)
+        {
+            if (!Installed.TryGetValue(window, out var camera) || !(height > 0f) || !float.IsFinite(center.X + center.Y + center.Z)) return;
+            var c = camera._view.Camera;
+            c.Yaw = -MathF.PI / 2f;
+            c.Pitch = 0f;
+            c.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
+            c.Target = center;
+            // Det synliga på avståndet d är 2·d·tan(synfält/2) högt; kroppen ska vara BodyShareOfHeight av det.
+            float distance = height / BodyShareOfHeight / 2f / MathF.Tan(c.FieldOfView / 2f);
+            c.MinDistance = MathF.Min(c.MinDistance, distance * 0.1f);
+            c.MaxDistance = MathF.Max(c.MaxDistance, distance * 20f);
+            c.Distance = distance;
+            camera._followFromHere();
+            camera._view.Invalidate();
+            camera.ShowStatus();
         }
 
         private TestCamera(Form window, SimulationView view, ToolStripStatusLabel status, float radius)

@@ -94,7 +94,10 @@ namespace VerletEditor
 
         // ---- Kameran ----
 
-        /// <summary>Kamerans läge i testfönstret.</summary>
+        /// <summary>
+        /// Kamerans läge i testfönstret när det sparades. File > Open använder det inte, utan riktar kameran mot
+        /// kroppen; det finns kvar för den som läser filen.
+        /// </summary>
         public TestSnapshotCamera? Camera { get; set; }
 
         // ---- Skålen ----

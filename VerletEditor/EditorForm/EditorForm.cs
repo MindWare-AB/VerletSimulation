@@ -174,11 +174,23 @@ namespace VerletEditor
                 _motionStrength = restore.MotionStrength;
             }
             // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
-            // Den riktas mot skålen, så att hela skålen syns, och står kvar där i stället för att följa kroppen.
+            // Den visar först hela skålen och står fast mot skålen; den följer inte kroppen. Efter File > Open, och när
+            // Iterate startar, riktas den mot skålens botten, där kroppen står, så att kroppen tar upp halva höjden.
             var ring = scene.Find(scene.Find(joints[SceneMotion.RootName])!.Parent!.Value)!;
+            var bodyHeight = BodyHeight(window, scene, joints);
             TestCamera.Install(window, bowl.Position, bowl.Radius, bowl.Position, bowl.Radius);
-            if (restore?.Camera is { } camera && TestCamera.FindView(window) is { } view)
-                TestSnapshotFile.Apply(camera, view.Camera);
+            if (bodyHeight != null)
+            {
+                // Mitt över skålens botten, en halv kroppshöjd upp, så att en kropp som står på botten hamnar mitt i bilden.
+                var bottom = bowl.Position - System.Numerics.Vector3.UnitY * bowl.Radius;
+                _frameBody[window] = () =>
+                {
+                    float height = bodyHeight();
+                    TestCamera.FrameBody(window, bottom + System.Numerics.Vector3.UnitY * (height / 2f), height);
+                };
+                window.FormClosed += (_, _) => _frameBody.Remove(window);
+                if (restore != null) _frameBody[window]();
+            }
             TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
             // Ett sparat test som redan hade startats har lyfts in i skålen, och den låsta rotens tyngd är sparad.
             bool started = restore != null && (restore.Started || restore.Time != 0);
@@ -408,14 +420,36 @@ namespace VerletEditor
         private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _beforeStart = [];
 
         /// <summary>
-        /// Startar simuleringen i ett testfönster. Medan Test > Step är aktivt står den i stället kvar, och startas
-        /// när Step stängs av.
+        /// Startar simuleringen i ett testfönster, med Test > Iterate (F6), och riktar kameran mot skålens botten,
+        /// där kroppen står, se <see cref="TestCamera.FrameBody"/>. Medan Test > Step är aktivt står den i stället
+        /// kvar, och startas när Step stängs av.
         /// </summary>
         private void StartTest(VerletSimulation.FormVerletSimulation window)
         {
             if (_beforeStart.Remove(window, out var prepare)) prepare();
+            if (_frameBody.TryGetValue(window, out var frame)) frame();
             if (testStepMenuItem.Checked) _runAfterStep.Add(window);
             else window.Running = true;
+        }
+
+        // Riktar kameran mot skålens botten i varje öppet testfönster, se TestCamera.FrameBody.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _frameBody = [];
+
+        /// <summary>
+        /// Kroppens höjd i testfönstrets simulering, med ledernas radier medräknade, som kameran zoomar efter. Null om
+        /// simuleringen inte går att nå. Simuleringens Verlets ligger i samma ordning som scenens.
+        /// </summary>
+        private static Func<float>? BodyHeight(
+            VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return null;
+            var body = joints.Values
+                .Select(id => scene.Verlets.FindIndex(v => v.Id == id))
+                .Where(i => i >= 0 && i < simulation.Verlets.Count)
+                .Select(i => simulation.Verlets[i])
+                .ToArray();
+            if (body.Length == 0) return null;
+            return () => body.Max(v => v.Position.Y + v.Radius) - body.Min(v => v.Position.Y - v.Radius);
         }
 
         // ---- Test > Step ----
@@ -1088,6 +1122,7 @@ namespace VerletEditor
             _runAfterStep.Clear();
             _stepHistory.Clear();
             _openStates.Clear();
+            _frameBody.Clear();
         }
 
         private void OpenWithDialog()

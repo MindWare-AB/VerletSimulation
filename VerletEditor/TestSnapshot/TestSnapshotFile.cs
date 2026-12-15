@@ -93,23 +93,6 @@ namespace VerletEditor
             };
         }
 
-        /// <summary>Ställer en kamera som i ett sparat testfönster.</summary>
-        public static void Apply(TestSnapshotCamera saved, VerletSimulation.Camera camera)
-        {
-            if (saved.MaxDistance > 0f && saved.MinDistance <= saved.MaxDistance)
-            {
-                camera.MinDistance = saved.MinDistance;
-                camera.MaxDistance = saved.MaxDistance;
-            }
-            if (saved.FieldOfViewDegrees > 0) camera.FieldOfView = (float)(saved.FieldOfViewDegrees / Degrees);
-            camera.Target = V(saved.Target);
-            camera.Yaw = (float)(saved.Yaw / Degrees);
-            camera.Pitch = (float)(saved.Pitch / Degrees);
-            camera.MinDistance = MathF.Min(camera.MinDistance, saved.Distance);
-            camera.MaxDistance = MathF.Max(camera.MaxDistance, saved.Distance);
-            camera.Distance = saved.Distance;
-        }
-
         /// <summary>En vektor som tre tal, x, y och z.</summary>
         public static float[] A(Vector3 v) => [v.X, v.Y, v.Z];
 
