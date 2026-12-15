@@ -219,7 +219,7 @@ public partial class Form1 : Form
     /// Återskapar scenen i <paramref name="saved"/>: simuleringen stoppas och kropparna som finns tas bort, scenen
     /// med skålen och kropparna byggs om, och varje Verlet ställs där den var, lika snabb, med samma tid, så att
     /// varje kropp står i samma bildruta och samma varv som när filen sparades. Kroppar som inte hade startats lyfts
-    /// in i skålen när Body > Iterate startar. Kameran ställs som den var, och simuleringen startar om den gick.
+    /// in i skålen när Body > Iterate startar. Kameran riktas med FrameAllBodies, och simuleringen startar om den gick.
     /// </summary>
     private void Restore(SavedScene saved, Scene scene)
     {
@@ -256,21 +256,8 @@ public partial class Form1 : Form
             }
         }
 
-        if (saved.Camera is { } c)
-        {
-            var camera = simulationView.Camera;
-            camera.FieldOfView = (float)(c.FieldOfViewDegrees * Math.PI / 180);
-            camera.MinDistance = c.MinDistance;
-            camera.MaxDistance = c.MaxDistance;
-            camera.Target = V(c.Target);
-            camera.Yaw = (float)(c.Yaw * Math.PI / 180);
-            camera.Pitch = (float)(c.Pitch * Math.PI / 180);
-            camera.Distance = c.Distance;
-        }
-        else
-        {
-            SetStartView(simulationView.Camera, _bowl.Position, _bowl.Radius);
-        }
+        // Kameran ställs inte som den sparades, utan så att skålen är mitt i bilden och alla kroppar syns.
+        FrameAllBodies();
 
         if (saved.Running)
         {
@@ -446,6 +433,49 @@ public partial class Form1 : Form
             return (offset - direction * Vector3.Dot(offset, direction)).Length();
         }
         return rings[rings.Keys.MinBy(DistanceToRay)!];
+    }
+
+    /// <summary>Hur stor del av fönstrets höjd eller bredd kropparna högst fyller efter File > Open.</summary>
+    private const float BodiesShareOfView = 0.9f;
+
+    /// <summary>
+    /// Riktar kameran som efter File > Open: i sidvyn, med skålens mitt i sidled mitt i fönstret och kropparna mitt
+    /// i höjdled, och så nära att alla kroppar, med sina omslutande Verlets, ryms i fönstret. Eftersom skålen står
+    /// i mitten ryms kropparna på båda sidor om den: bredden räknas från skålens mitt till den kropp som är längst
+    /// bort, åt vilket håll som helst. Utan kroppar blir det startvyn, med hela skålen.
+    /// </summary>
+    private void FrameAllBodies()
+    {
+        var verlets = _bodies.SelectMany(b =>
+        {
+            var list = JointsOf(b);
+            if (TestScene.Find(_simulation, _scene, b.Ring) is { } ring) list.Add(ring);
+            return list;
+        }).ToList();
+        var camera = simulationView.Camera;
+        if (verlets.Count == 0)
+        {
+            SetStartView(camera, _bowl.Position, _bowl.Radius);
+            simulationView.Invalidate();
+            return;
+        }
+
+        // I sidvyn är z bredden och y höjden.
+        float minY = verlets.Min(v => v.Position.Y - v.Radius);
+        float maxY = verlets.Max(v => v.Position.Y + v.Radius);
+        float halfWidth = verlets.Max(v => MathF.Abs(v.Position.Z - _bowl.Position.Z) + v.Radius);
+        camera.Yaw = -MathF.PI / 2f;
+        camera.Pitch = 0f;
+        camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
+        camera.Target = new Vector3(_bowl.Position.X, (minY + maxY) / 2f, _bowl.Position.Z);
+        float aspect = simulationView.ClientSize.Height > 0
+            ? (float)simulationView.ClientSize.Width / simulationView.ClientSize.Height : 16f / 9f;
+        float height = MathF.Max(maxY - minY, 2f * halfWidth / aspect);
+        float distance = MathF.Max(height, 0.01f) / BodiesShareOfView / 2f / MathF.Tan(camera.FieldOfView / 2f);
+        camera.MinDistance = MathF.Min(camera.MinDistance, distance * 0.1f);
+        camera.MaxDistance = MathF.Max(camera.MaxDistance, distance * 20f);
+        camera.Distance = distance;
+        simulationView.Invalidate();
     }
 
     /// <summary>Simuleringens Verlets för kroppens leder.</summary>
