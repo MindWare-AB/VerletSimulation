@@ -65,8 +65,31 @@ public partial class Form1 : Form
 
     // ---- File-menyn ----
 
-    // New gör ännu ingenting.
-    private void NewMenuItem_Click(object? sender, EventArgs e) { }
+    /// <summary>
+    /// File > New: tar bort alla kroppar, så att bara skålen är kvar. Simuleringen stoppas och börjar om från
+    /// tiden 0 med samma inställningar, kameran visar startvyn med hela skålen, och nästa Save föreslår ingen fil.
+    /// </summary>
+    private void NewMenuItem_Click(object? sender, EventArgs e)
+    {
+        _timer.Stop();
+        _dragged = null;
+        _bodies.Clear();
+        _notStarted.Clear();
+        _scene.Verlets.RemoveAll(v => v != _bowl);
+        _scene.Constraints.Clear();
+        // En tom simulering, så att Rebuild inte för över något från den gamla, med samma inställningar.
+        _simulation = new Simulation
+        {
+            Gravity = _simulation.Gravity,
+            SubSteps = _simulation.SubSteps,
+            SolverIterations = _simulation.SolverIterations
+        };
+        Rebuild();
+        SetStartView(simulationView.Camera, _bowl.Position, _bowl.Radius);
+        _path = null;
+        Text = "VerletMotion";
+        simulationView.Invalidate();
+    }
 
     // Filen som senast sparades eller öppnades, som Save och Open föreslår nästa gång.
     private string? _path;
