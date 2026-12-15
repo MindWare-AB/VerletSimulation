@@ -9,7 +9,8 @@ namespace VerletSimulation
     /// Verlets som andra Verlets ska vara inuti (t.ex. skålen) ritas som genomskinliga trådnät
     /// och alla andra som skuggade klot, sorterade bakifrån och fram.
     /// Musdrag med vänster knapp vrider kameran, scrollhjulet zoomar och ett klick
-    /// utan drag skickar strålen genom muspekaren med RayClicked. Fysiken ligger i Simulation.
+    /// utan drag skickar strålen genom muspekaren med RayClicked. Med Shift nedtryckt skickar ett drag i stället
+    /// strålarna genom muspekarens förra och nya läge med ShiftDragged, och kameran står still. Fysiken ligger i Simulation.
     /// </summary>
     public class SimulationView : UserControl
     {
@@ -56,6 +57,15 @@ namespace VerletSimulation
 
         /// <summary>Klick utan drag: strålens startpunkt och normerade riktning i världen.</summary>
         public event Action<Vector3, Vector3>? RayClicked;
+
+        /// <summary>
+        /// Drag med vänster knapp medan Shift hölls nere när knappen trycktes: strålarna genom muspekarens förra och
+        /// nya läge, var och en som startpunkt och normerad riktning i världen. Kameran vrids inte under ett sådant drag.
+        /// </summary>
+        public event Action<(Vector3 Origin, Vector3 Direction), (Vector3 Origin, Vector3 Direction)>? ShiftDragged;
+
+        // Om Shift hölls nere när vänster knapp trycktes och någon lyssnar på ShiftDragged.
+        private bool _shiftDrag;
 
         private const int DragThreshold = 4;     // pixlar innan ett klick räknas som drag
         private const float RotateSpeed = 0.008f; // radianer per pixel
@@ -357,6 +367,7 @@ namespace VerletSimulation
             _mouseDownAt = e.Location;
             _lastMouse = e.Location;
             _dragging = false;
+            _shiftDrag = (ModifierKeys & Keys.Shift) != 0 && ShiftDragged != null;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -368,7 +379,13 @@ namespace VerletSimulation
                 (Math.Abs(e.X - _mouseDownAt.X) > DragThreshold || Math.Abs(e.Y - _mouseDownAt.Y) > DragThreshold))
                 _dragging = true;
 
-            if (_dragging)
+            if (_dragging && _shiftDrag)
+            {
+                var size = new SizeF(ClientSize.Width, ClientSize.Height);
+                ShiftDragged?.Invoke(Camera.ScreenRay(_lastMouse, size), Camera.ScreenRay(e.Location, size));
+                Invalidate();
+            }
+            else if (_dragging)
             {
                 Camera.Yaw -= (e.X - _lastMouse.X) * RotateSpeed;
                 Camera.Pitch += (e.Y - _lastMouse.Y) * RotateSpeed;
@@ -389,6 +406,7 @@ namespace VerletSimulation
                 RayClicked?.Invoke(origin, direction);
             }
             _dragging = false;
+            _shiftDrag = false;
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

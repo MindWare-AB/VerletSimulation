@@ -197,6 +197,7 @@ namespace VerletEditor
             if (!started) PrepareStart(window, scene, joints, bowl);
             if (lockRoot && restore == null) LockRoot(window, scene, joints);
             DriveTowardsMotion(window, scene, joints, body.Motion);
+            DragBodyWithShift(window, scene, joints, ring);
             RememberTest(window, scene, bowl, body, lockRoot, sceneJson);
             ShowFrame(window, body.Motion);
             ShowEnclosingAsRings(window, scene);
@@ -577,24 +578,68 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// Shift + drag med vänster musknapp i testfönstret flyttar kroppen: alla dess leder och den omslutande
+        /// Verleten <paramref name="ring"/>, lika mycket, i det lodräta plan genom kroppens mitt som är vänt mot
+        /// kameran, så att kroppen följer muspekaren åt sidan och upp och ner på skärmen men inte närmare eller
+        /// längre bort. Förra positionen flyttas lika mycket, så att farten inte ändras. Det går både när
+        /// simuleringen står still och när den går.
+        /// </summary>
+        private static void DragBodyWithShift(VerletSimulation.FormVerletSimulation window, Scene scene,
+                                              Dictionary<string, int> joints, SceneVerlet ring)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation } view) return;
+            // Simuleringens Verlets ligger i samma ordning som scenens.
+            var body = joints.Values.Append(ring.Id)
+                .Select(id => scene.Verlets.FindIndex(v => v.Id == id))
+                .Where(i => i >= 0 && i < simulation.Verlets.Count)
+                .Select(i => simulation.Verlets[i])
+                .ToList();
+            if (body.Count == 0) return;
+            view.ShiftDragged += (from, to) =>
+            {
+                // Planets normal: kamerans blickriktning, vågrät, så att kroppen bara flyttas åt sidan och i höjdled.
+                var forward = view.Camera.Forward;
+                var normal = new System.Numerics.Vector3(forward.X, 0f, forward.Z);
+                if (normal.LengthSquared() < 1e-6f) return; // kameran tittar rakt upp eller ner
+                normal = System.Numerics.Vector3.Normalize(normal);
+                var center = body.Aggregate(System.Numerics.Vector3.Zero, (s, v) => s + v.Position) / body.Count;
+                System.Numerics.Vector3? Hit((System.Numerics.Vector3 Origin, System.Numerics.Vector3 Direction) ray)
+                {
+                    float along = System.Numerics.Vector3.Dot(ray.Direction, normal);
+                    if (MathF.Abs(along) < 1e-4f) return null;
+                    float t = System.Numerics.Vector3.Dot(center - ray.Origin, normal) / along;
+                    return t > 0f ? ray.Origin + ray.Direction * t : null;
+                }
+                if (Hit(from) is not { } a || Hit(to) is not { } b) return;
+                var move = b - a;
+                foreach (var v in body)
+                {
+                    v.Position += move;
+                    v.PreviousPosition += move;
+                }
+            };
+        }
+
+        /// <summary>
         /// När simuleringen startar lyfts kroppen så mycket som behövs för att alla leder ska vara inuti skålen.
         /// Annars skulle skålens constraints trycka in fötterna på ett enda delsteg och skjuta iväg kroppen.
-        /// Förra positionen lyfts lika mycket, så att kroppen fortfarande är stillastående.
+        /// Förra positionen lyfts lika mycket, så att kroppen fortfarande är stillastående. Lyftet räknas från
+        /// var lederna står när simuleringen startar, så att det stämmer även om kroppen har flyttats med Shift + drag.
         /// </summary>
         private void PrepareStart(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneVerlet bowl)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
             float reach = bowl.Radius - MotionJointRadius - BowlClearance;
-            float lift = 0f;
-            foreach (int id in joints.Values)
-            {
-                var d = scene.Find(id)!.Position - bowl.Position;
-                lift = MathF.Max(lift, -MathF.Sqrt(MathF.Max(0f, reach * reach - d.X * d.X - d.Z * d.Z)) - d.Y);
-            }
             // Simuleringens Verlets ligger i samma ordning som scenens. Ringen följer lederna av sig själv.
             var body = joints.Values.Select(id => simulation.Verlets[scene.Verlets.FindIndex(v => v.Id == id)]).ToList();
             _beforeStart[window] = () =>
             {
+                float lift = 0f;
+                foreach (var v in body)
+                {
+                    var d = v.Position - bowl.Position;
+                    lift = MathF.Max(lift, -MathF.Sqrt(MathF.Max(0f, reach * reach - d.X * d.X - d.Z * d.Z)) - d.Y);
+                }
                 var up = new System.Numerics.Vector3(0f, lift, 0f);
                 foreach (var v in body)
                 {
