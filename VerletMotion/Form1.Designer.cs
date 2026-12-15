@@ -28,11 +28,87 @@ partial class Form1
     /// </summary>
     private void InitializeComponent()
     {
-        components = new System.ComponentModel.Container();
+        simulationView = new SimulationView();
+        menuStrip = new MenuStrip();
+        fileMenu = new ToolStripMenuItem();
+        newMenuItem = new ToolStripMenuItem();
+        openMenuItem = new ToolStripMenuItem();
+        saveMenuItem = new ToolStripMenuItem();
+        fileSeparator = new ToolStripSeparator();
+        exitMenuItem = new ToolStripMenuItem();
+        menuStrip.SuspendLayout();
+        SuspendLayout();
+        //
+        // menuStrip
+        //
+        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu });
+        menuStrip.Name = "menuStrip";
+        //
+        // fileMenu
+        //
+        fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, fileSeparator, exitMenuItem });
+        fileMenu.Name = "fileMenu";
+        fileMenu.Text = "&File";
+        //
+        // newMenuItem
+        //
+        newMenuItem.Name = "newMenuItem";
+        newMenuItem.ShortcutKeys = Keys.Control | Keys.N;
+        newMenuItem.Text = "&New";
+        newMenuItem.Click += NewMenuItem_Click;
+        //
+        // openMenuItem
+        //
+        openMenuItem.Name = "openMenuItem";
+        openMenuItem.ShortcutKeys = Keys.Control | Keys.O;
+        openMenuItem.Text = "&Open…";
+        openMenuItem.Click += OpenMenuItem_Click;
+        //
+        // saveMenuItem
+        //
+        saveMenuItem.Name = "saveMenuItem";
+        saveMenuItem.ShortcutKeys = Keys.Control | Keys.S;
+        saveMenuItem.Text = "&Save";
+        saveMenuItem.Click += SaveMenuItem_Click;
+        //
+        // fileSeparator
+        //
+        fileSeparator.Name = "fileSeparator";
+        //
+        // exitMenuItem
+        //
+        exitMenuItem.Name = "exitMenuItem";
+        exitMenuItem.Text = "E&xit";
+        exitMenuItem.Click += ExitMenuItem_Click;
+        //
+        // simulationView
+        //
+        simulationView.Dock = DockStyle.Fill;
+        simulationView.Name = "simulationView";
+        //
+        // Form1
+        //
+        AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(800, 450);
-        Text = "Form1";
+        ClientSize = new Size(1600, 900);
+        Controls.Add(simulationView);
+        Controls.Add(menuStrip);
+        MainMenuStrip = menuStrip;
+        Text = "VerletMotion";
+        menuStrip.ResumeLayout(false);
+        menuStrip.PerformLayout();
+        ResumeLayout(false);
+        PerformLayout();
     }
 
     #endregion
+
+    private SimulationView simulationView;
+    private MenuStrip menuStrip;
+    private ToolStripMenuItem fileMenu;
+    private ToolStripMenuItem newMenuItem;
+    private ToolStripMenuItem openMenuItem;
+    private ToolStripMenuItem saveMenuItem;
+    private ToolStripSeparator fileSeparator;
+    private ToolStripMenuItem exitMenuItem;
 }
