@@ -85,12 +85,18 @@ namespace VerletSimulation
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public double LastPaintMs { get; private set; }
 
+        /// <summary>
+        /// Körs efter att scenen har ritats, så att den som vill kan rita något ovanpå, till exempel text vid en kropp.
+        /// </summary>
+        public event PaintEventHandler? Painted;
+
         protected override void OnPaint(PaintEventArgs e)
         {
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 PaintScene(e);
+                if (Simulation != null) Painted?.Invoke(this, e);
             }
             finally
             {

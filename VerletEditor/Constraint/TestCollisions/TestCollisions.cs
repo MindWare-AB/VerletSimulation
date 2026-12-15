@@ -4,7 +4,7 @@ using System.Reflection;
 namespace VerletEditor
 {
     /// <summary>
-    /// Kollisioner i testsimuleringen under Test > Scene. En scen från editorn har inga constraints för
+    /// Kollisioner i testsimuleringen under File > Import Motion. En scen från editorn har inga constraints för
     /// utanför mellan alla par, som 100-bollarsscenen i VerletSimulation har, så utan det här kolliderar
     /// ingenting. Kollisionerna hanteras i två steg:
     ///

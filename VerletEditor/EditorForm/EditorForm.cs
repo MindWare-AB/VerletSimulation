@@ -45,7 +45,6 @@ namespace VerletEditor
 
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
-            testSceneMenuItem.Click += (_, _) => TestScene();
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
             testMotionStrengthMenuItem.Click += (_, _) => ChangeMotionStrength();
             testStepMenuItem.CheckedChanged += (_, _) => ToggleStep();
@@ -113,26 +112,7 @@ namespace VerletEditor
         // ---- Test ----
 
         /// <summary>
-        /// Test > Scene: väljer en rörelse (amc) i mappen MotionData, bygger kroppen av den och skelettet (asf)
-        /// som hör till den, och visar den öppna scenen tillsammans med kroppen i VerletSimulations
-        /// simuleringsfönster, med gravitation, kollisioner, constraints och tunga Verlets. Kroppen ställs i
-        /// scenens skål; har scenen ingen läggs en till. Allt görs i en kopia av scenen, som skrivs till en
-        /// tillfällig fil, så scenen i editorn ändras inte. Kameran riktas mot kroppen.
-        /// Scenen står still tills Test > Iterate startar simuleringen.
-        /// </summary>
-        private void TestScene()
-        {
-            string? amc = AskForMotionFile("amc", "Testa scen: välj rörelsen (amc)", FindMotionDataFolder() ?? "");
-            if (amc == null) return;
-            string? asf = FindSkeletonFor(amc)
-                ?? AskForMotionFile("asf", $"Välj skelettet (asf) till {Path.GetFileName(amc)}", Path.GetDirectoryName(amc) ?? "");
-            if (asf == null) return;
-            if (LoadMotionBody(asf, amc, "Test") is { } body)
-                ShowTest(body, Path.GetFileNameWithoutExtension(amc), $"{Path.GetFileName(amc)}, bildruta {body.Motion.FirstFrameNumber}");
-        }
-
-        /// <summary>
-        /// Test > Rest Pose: som Test > Scene, men med kroppen i skelettets (asf) viloställning, där alla
+        /// Test > Rest Pose: som testfönstret från File > Import Motion, men med kroppen i skelettets (asf) viloställning, där alla
         /// vinklar är noll, så att det syns om skelettet i sig står rakt.
         /// </summary>
         private void TestRestPose()
@@ -143,8 +123,11 @@ namespace VerletEditor
                 ShowTest(body, Path.GetFileNameWithoutExtension(asf) + "-rest", $"{Path.GetFileName(asf)}, viloställning");
         }
 
-        /// <summary>Visar scenen med kroppen, stillastående, i ett simuleringsfönster med namnet <paramref name="title"/>.</summary>
-        private void ShowTest(MotionBody body, string fileName, string title)
+        /// <summary>
+        /// Visar scenen med kroppen, stillastående, i ett simuleringsfönster med namnet <paramref name="title"/>.
+        /// <paramref name="sceneJson"/> är scenen som kroppen läggs i, som JSON; utan den används den öppna scenen.
+        /// </summary>
+        private void ShowTest(MotionBody body, string fileName, string title, string? sceneJson = null)
         {
             Scene scene;
             SceneVerlet bowl;
@@ -152,7 +135,7 @@ namespace VerletEditor
             string path;
             try
             {
-                scene = Scene.FromJson(_scene.ToJson());
+                scene = Scene.FromJson(sceneJson ?? _scene.ToJson());
                 bowl = FindBowl(scene, body) ?? AddBowl(scene, body);
                 joints = AddBodyAsComposite(scene, body, bowl);
                 string folder = Path.Combine(Path.GetTempPath(), "VerletEditor");
@@ -183,6 +166,7 @@ namespace VerletEditor
             PrepareStart(window, scene, joints, bowl);
             if (lockRoot) LockRoot(window, scene, joints);
             DriveTowardsMotion(window, scene, joints, body.Motion);
+            RememberTest(window, scene, bowl, body.Motion, lockRoot);
             ShowFrame(window, body.Motion);
             HideBodyRingAndBowl(window, scene, joints, ring, bowl);
             // Över editorns vy men under menyraden, så att Test > Iterate går att nå. F6 fungerar också i fönstret.
@@ -206,7 +190,7 @@ namespace VerletEditor
             window.Show(this);
         }
 
-        /// <summary>Öppna simuleringsfönster från Test > Scene där scenen står still.</summary>
+        /// <summary>Öppna simuleringsfönster från File > Import Motion där scenen står still.</summary>
         private IEnumerable<VerletSimulation.FormVerletSimulation> PausedTests() =>
             OwnedForms.OfType<VerletSimulation.FormVerletSimulation>().Where(w => !w.IsDisposed && !w.Running);
 
@@ -454,6 +438,42 @@ namespace VerletEditor
             window.FormClosed += (_, _) => _drives.Remove(window);
         }
 
+        // Det som behövs för att spara ett öppet testfönsters tillstånd med scenen: rörelsen, skålen och Lock Root.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, (SceneMotion Motion, Verlet? Bowl, SceneVerlet SceneBowl, bool LockRoot)> _tests = [];
+
+        /// <summary>Kommer ihåg ett testfönsters rörelse, skål och Lock Root, så att File > Save kan spara dem.</summary>
+        private void RememberTest(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet bowl, SceneMotion motion, bool lockRoot)
+        {
+            Verlet? simBowl = null;
+            if (TestCamera.FindView(window) is { Simulation: { } simulation })
+            {
+                int index = scene.Verlets.IndexOf(bowl);
+                if (index >= 0 && index < simulation.Verlets.Count) simBowl = simulation.Verlets[index];
+            }
+            _tests[window] = (motion, simBowl, bowl, lockRoot);
+            window.FormClosed += (_, _) => _tests.Remove(window);
+        }
+
+        /// <summary>
+        /// Tillståndet i varje öppet testfönster med en rörelse, som File > Save sparar med scenen: se
+        /// <see cref="TestSnapshot"/>.
+        /// </summary>
+        private List<TestSnapshot> TestSnapshots()
+        {
+            var snapshots = new List<TestSnapshot>();
+            foreach (var (window, test) in _tests)
+            {
+                if (window.IsDisposed || !_drives.TryGetValue(window, out var drive)) continue;
+                if (TestCamera.FindView(window) is not { Simulation: { } simulation }) continue;
+                var center = test.Bowl?.Position ?? test.SceneBowl.Position;
+                float radius = test.Bowl?.Radius ?? test.SceneBowl.Radius;
+                bool stepping = _frameDisplays.TryGetValue(window, out var display) && display.Stepping;
+                snapshots.Add(TestSnapshotFile.Create(simulation, drive, test.Motion, center, radius, drive.Strength,
+                                                      test.LockRoot, window.Running, stepping));
+            }
+            return snapshots;
+        }
+
         /// <summary>Test > Motion Strength: ändrar dragningens styrka i nya och redan öppna testfönster.</summary>
         private void ChangeMotionStrength()
         {
@@ -483,10 +503,10 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Radien på skålen som Test > Scene lägger till när scenen saknar en: 2 meter, lika stor som skålen i
+        /// Radien på skålen som File > Import Motion lägger till när scenen saknar en: 8 meter, 4 gånger skålen i
         /// MotionData/walk.json. Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
         /// </summary>
-        private const float TestBowlRadius = 2f;
+        private const float TestBowlRadius = 8f;
 
         /// <summary>Mitten på den skålen: rakt ovanför origo, så att botten ligger vid y = 0, där kroppen står.</summary>
         private static readonly System.Numerics.Vector3 TestBowlCenter = new(0f, TestBowlRadius, 0f);
@@ -857,6 +877,13 @@ namespace VerletEditor
         /// led en Verlet och varje ben en constraint för fast avstånd med benets längd. Det skalas till
         /// meter med skelettfilens längdenhet och ställs på y = 0 vid origo. Rörelsedatan sparas
         /// sedan med scenen, så att gången kan spelas upp senare.
+        ///
+        /// Sedan öppnas ett testfönster, som Test > Rest Pose men med rörelsen: scenen som den var före importen
+        /// visas i VerletSimulations simuleringsfönster tillsammans med kroppen, med gravitation, kollisioner,
+        /// constraints och tunga Verlets. Kroppen ställs i scenens skål; har scenen ingen läggs en till. Det görs i
+        /// en kopia av scenen, som skrivs till en tillfällig fil, så scenen i editorn ändras inte av testet. Den
+        /// importerade kroppen är inte med i kopian, så kroppen finns bara en gång i testfönstret. Kameran riktas
+        /// mot kroppen, och scenen står still tills Test > Iterate startar simuleringen.
         /// </summary>
         private void ImportMotionWithDialog()
         {
@@ -879,6 +906,9 @@ namespace VerletEditor
             if (asf == null || amc == null) return;
 
             if (LoadMotionBody(asf, amc, "Import Motion") is not { } body) return;
+            // Testfönstret får scenen utan den importerade kroppen och en egen kropp, så att de inte delar något.
+            string sceneBefore = _scene.ToJson();
+            var testBody = LoadMotionBody(asf, amc, "Import Motion");
             var motion = body.Motion;
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass, Path.GetFileName(amc));
 
@@ -888,6 +918,10 @@ namespace VerletEditor
                                 "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
             _motion = motion;
             MarkDirty();
+
+            if (testBody != null)
+                ShowTest(testBody, Path.GetFileNameWithoutExtension(amc),
+                         $"{Path.GetFileName(amc)}, bildruta {testBody.Motion.FirstFrameNumber}", sceneBefore);
         }
 
         /// <summary>
@@ -1001,6 +1035,7 @@ namespace VerletEditor
             {
                 SceneRoot.SaveWithRoot(_scene, path);
                 if (_motion != null) SceneMotion.AppendTo(path, _motion);
+                TestSnapshotFile.AppendTo(path, TestSnapshots());
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

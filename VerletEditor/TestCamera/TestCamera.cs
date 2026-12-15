@@ -4,7 +4,7 @@ using VerletSimulation;
 namespace VerletEditor
 {
     /// <summary>
-    /// Fritt rörlig kamera i testsimuleringen under Test > Scene, likt kameran i TriRandomLandscape men
+    /// Fritt rörlig kamera i testsimuleringen under File > Import Motion, likt kameran i TriRandomLandscape men
     /// utan mark. Scenen visas i 3D av simuleringsfönstrets egen vy; den här klassen styr dess kamera.
     ///
     /// Kameran står i en punkt och tittar på en fokuspunkt rakt fram, på oförändrat avstånd:
@@ -66,7 +66,7 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Startvyn, samma för Test > Scene, Test > Rest Pose och Reset View: vågrätt längs x-axeln, med z åt
+        /// Startvyn, samma för File > Import Motion, Test > Rest Pose och Reset View: vågrätt längs x-axeln, med z åt
         /// höger och y uppåt, riktad mot <paramref name="focus"/> så att en sfär med radien <paramref name="focusRadius"/> fyller höjden.
         /// </summary>
         public static void SetStartView(Camera camera, Vector3 focus, float focusRadius)

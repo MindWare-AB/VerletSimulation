@@ -66,6 +66,16 @@ namespace VerletEditor
         /// <summary>Rot-Verletens position, där kroppen är.</summary>
         public Vector3 RootPosition => _root.Position;
 
+        /// <summary>Kroppens leder med sina namn i rörelsen, roten först.</summary>
+        public IEnumerable<(string Name, Verlet Verlet)> Body =>
+            _names.Zip(_joints).Prepend((SceneMotion.RootName, _root));
+
+        /// <summary>Hur mycket varje varv vrids kring den lodräta axeln, i radianer.</summary>
+        public float TurnPerLoop => _turnPerLoop;
+
+        /// <summary>Kroppens lägsta punkt i höjdled: den lägsta ledens undersida, i meter.</summary>
+        public float LowestY => _joints.Append(_root).Min(v => v.Position.Y - v.Radius);
+
         /// <summary>
         /// Hur många bildrutor som har spelats sedan start, vid simuleringens nuvarande tid. Negativt när Previous
         /// har backat förbi första bildrutan.

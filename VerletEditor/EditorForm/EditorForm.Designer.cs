@@ -62,7 +62,6 @@ namespace VerletEditor
             zoomHost = new ToolStripControlHost(zoomTrackBar);
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
-            testSceneMenuItem = new ToolStripMenuItem();
             testRestPoseMenuItem = new ToolStripMenuItem();
             testLockRootMenuItem = new ToolStripMenuItem();
             testMotionStrengthMenuItem = new ToolStripMenuItem();
@@ -129,6 +128,7 @@ namespace VerletEditor
             // importMotionMenuItem
             //
             importMotionMenuItem.Name = "importMotionMenuItem";
+            importMotionMenuItem.ShortcutKeys = Keys.F5;
             importMotionMenuItem.Text = "Import &Motion…";
             //
             // fileSeparator
@@ -282,15 +282,9 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testSceneMenuItem, testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
-            //
-            // testSceneMenuItem
-            //
-            testSceneMenuItem.Name = "testSceneMenuItem";
-            testSceneMenuItem.ShortcutKeys = Keys.F5;
-            testSceneMenuItem.Text = "&Scene…";
             //
             // testRestPoseMenuItem
             //
@@ -485,7 +479,6 @@ namespace VerletEditor
         private ToolStripControlHost zoomHost;
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
-        private ToolStripMenuItem testSceneMenuItem;
         private ToolStripMenuItem testRestPoseMenuItem;
         private ToolStripMenuItem testLockRootMenuItem;
         private ToolStripMenuItem testMotionStrengthMenuItem;

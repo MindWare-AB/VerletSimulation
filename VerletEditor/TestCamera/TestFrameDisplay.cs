@@ -61,6 +61,7 @@ namespace VerletEditor
             view.Controls.Add(_label);
             view.Controls.Add(_buttons);
             view.Invalidated += (_, _) => Refresh();
+            view.Painted += (_, e) => DrawPositionUnderBody(view, e.Graphics);
             Refresh();
             // Panelen läggs under texten, som får sin höjd först när den har en text.
             _buttons.Location = new Point(Px(8), _label.Bottom + Px(6));
@@ -103,6 +104,26 @@ namespace VerletEditor
             var root = _drive.RootPosition;
             text += $"\nRot: x {root.X:0.000}  y {root.Y:0.000}  z {root.Z:0.000} m";
             if (_label.Text != text) _label.Text = text;
+        }
+
+        /// <summary>
+        /// Skriver rotens position, x, y och z i meter, strax under kroppen i bilden, centrerad under roten. Punkten
+        /// räknas från roten rakt ner till kroppens lägsta punkt, så att texten följer med när kroppen rör sig.
+        /// </summary>
+        private void DrawPositionUnderBody(SimulationView view, Graphics g)
+        {
+            var root = _drive.RootPosition;
+            var below = new System.Numerics.Vector3(root.X, _drive.LowestY, root.Z);
+            var size = new SizeF(view.ClientSize.Width, view.ClientSize.Height);
+            if (!view.Camera.Project(below, size, out var at, out _)) return;
+            string text = $"x {root.X:0.000}   y {root.Y:0.000}   z {root.Z:0.000} m";
+            using var font = new Font(view.Font.FontFamily, view.Font.Size, FontStyle.Bold);
+            var measured = g.MeasureString(text, font);
+            float gap = view.LogicalToDeviceUnits(6);
+            var box = new RectangleF(at.X - measured.Width / 2 - gap, at.Y + gap, measured.Width + 2 * gap, measured.Height + gap / 2);
+            using var back = new SolidBrush(Color.FromArgb(170, 35, 35, 45));
+            g.FillRectangle(back, box);
+            g.DrawString(text, font, Brushes.Gainsboro, box.X + gap, box.Y + gap / 4);
         }
     }
 }
