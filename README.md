@@ -9,6 +9,7 @@ En scen består bara av Verlets, alltså klot med position, radie och massa, och
 - **VerletCore** är ett klassbibliotek med Verlets, constraints och scener.
 - **VerletSimulation** kör standardscenen eller en scen från en JSON-fil.
 - **VerletEditor** bygger scener av Verlets och constraints och sparar dem som JSON-filer.
+- **VerletMotion** är ett nytt Windows Forms-program, ännu bara ett tomt fönster.
 
 ## Kom igång
 

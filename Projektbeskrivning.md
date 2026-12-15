@@ -4,11 +4,12 @@ Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-ver
 
 ## Projekt
 
-Solution-filen Verlet.slnx innehåller tre projekt, alla i C# och .NET 10:
+Solution-filen Verlet.slnx innehåller fyra projekt, alla i C# och .NET 10:
 
 - **VerletCore** är ett klassbibliotek med det som båda programmen använder: Verlet, Constraint och dess varianter, scenerna (Scene, SceneVerlet, SceneConstraint och SceneBuilder) och ConstraintStyle med färgerna som constraints ritas med.
 - **VerletSimulation** är simuleringen i Windows Forms. Den kör standardscenen eller en scen från en fil.
 - **VerletEditor** är en editor i Windows Forms där man bygger scener av Verlets och constraints och sparar dem som JSON-filer.
+- **VerletMotion** är ett nytt program i Windows Forms. Det är ännu bara mallens tomma fönster, Form1.
 
 Varje projekt ligger i en egen mapp bredvid solution-filen, och mappen MotionData med rörelsefilerna ligger också där. Editorn hittar MotionData genom att leta uppåt från sin programmapp, så den hittas oavsett vad solution-mappen heter.
 
@@ -52,6 +53,9 @@ VerletEditor/
         SceneRenderer/       SceneRenderer.cs, Arc.cs
     TestCamera/              TestCamera.cs, SolidRenderer.cs, TestFrameDisplay.cs
     TestSnapshot/            TestSnapshot.cs, TestSnapshotJoint.cs, TestSnapshotFile.cs
+VerletMotion/
+    VerletMotion.csproj
+    Program.cs, Form1.cs, Form1.Designer.cs
 ```
 
 Filerna följer de här reglerna:
@@ -62,7 +66,7 @@ Filerna följer de här reglerna:
 - **Uppdelade klasser:** en stor klass är uppdelad i en tunn koordinator och delar med var sitt ansvar, i en mapp med klassens namn. Koordinatorn har kvar alla publika medlemmar och skickar dem vidare till delarna, som är internal. Så är SceneView, SceneAdding och SceneMotion uppdelade. SceneMotions delar är internal, så att de inte sparas i scenfilen.
 - **Nästlade typer** har egna filer i samma mapp som huvudklassen, som en del av samma partial-klass. De har kvar sina namn och sin synlighet, till exempel Scene.LegacyScene och SceneRenderer.Arc.
 - **Formulär** ligger tillsammans med sina .Designer.cs- och .resx-filer.
-- **Namnrymderna** följer projekten och inte mapparna: VerletCore, VerletSimulation och VerletEditor.
+- **Namnrymderna** följer projekten och inte mapparna: VerletCore, VerletSimulation, VerletEditor och VerletMotion.
 
 ## Allt är Verlets
 
