@@ -78,14 +78,16 @@ namespace VerletMotionCore
         /// senast, vid Iterate, och med Verletarnas sammanlagda massa. Är den en InnerBody får varje Verlet på översta
         /// nivån en constraint inuti mot den, så att den hänger ihop som sammansatt Verlet när scenen importeras; en
         /// OuterBody får inga. Den sparas även när den är tom, så att sorten följer med. En scen utan yttersta Body
-        /// får en InnerBody runt Verlets på översta nivån, som förr. Den öppna scenen ändras inte.
+        /// får en InnerBody runt Verlets på översta nivån, som förr. Filen skrivs som en hierarki, i version 4 (se
+        /// Scene.ToTreeJson): den yttersta Bodyn med sin typ, och allt den innehåller inuti den, på alla nivåer. Den
+        /// öppna scenen ändras inte.
         /// </summary>
         public static void SaveWithRoot(Scene scene, string path)
         {
             var top = scene.Verlets.Where(v => v.Parent == null).ToList();
             if (top.Count == 0 && scene.RootBody == null)
             {
-                scene.Save(path);
+                scene.SaveTree(path);
                 return;
             }
 
@@ -103,7 +105,7 @@ namespace VerletMotionCore
             scene.Constraints.AddRange(inside);
             try
             {
-                scene.Save(path);
+                scene.SaveTree(path);
             }
             finally
             {

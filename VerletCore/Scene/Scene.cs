@@ -12,16 +12,20 @@ namespace VerletCore
     public partial class Scene
     {
         /// <summary>
-        /// Filformatets version. Höjs om formatet ändras så att äldre program inte kan läsa det.
-        /// Version 3 har bara Verlets och constraints. Version 1 och 2, med skål och bollar,
+        /// Den högsta versionen av filformatet som kan läsas. Höjs om formatet ändras så att äldre program inte kan läsa det.
+        /// Version 4 är scenen som en hierarki, se <see cref="ToTreeJson"/>; File > Save Body i VerletEditor sparar den.
+        /// Version 3, som <see cref="ToJson"/> skriver, har Verlets i en platt lista, med parent, och constraints. Version 1 och 2, med skål och bollar,
         /// kan fortfarande läsas och görs då om till Verlets och constraints.
         /// </summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = TreeVersion;
+
+        /// <summary>Versionen för den platta scenfilen, som <see cref="ToJson"/> skriver.</summary>
+        public const int FlatVersion = 3;
 
         public static readonly Color DefaultVerletColor = Color.FromArgb(70, 150, 230);
         public static readonly Color DefaultContainerColor = Color.FromArgb(45, 55, 80);
 
-        public int Version { get; set; } = CurrentVersion;
+        public int Version { get; set; } = FlatVersion;
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
 
@@ -65,7 +69,15 @@ namespace VerletCore
         public HashSet<int> ContainerIds() =>
             Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => c.B).ToHashSet();
 
-        public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+        /// <summary>
+        /// Scenen som JSON i version 3: Verlets i en platt lista, där en inre Verlet pekar på sin yttre med parent. Används
+        /// där ordningen på Verletarna måste behållas exakt, t.ex. i testfönstrens tillstånd. Se även <see cref="ToTreeJson"/>.
+        /// </summary>
+        public string ToJson()
+        {
+            Version = FlatVersion;
+            return JsonSerializer.Serialize(this, JsonOptions);
+        }
 
         /// <summary>Läser en scen från JSON. Kastar InvalidDataException om innehållet inte är en giltig scen.</summary>
         public static Scene FromJson(string json)
@@ -78,7 +90,8 @@ namespace VerletCore
                 if (version > CurrentVersion)
                     throw new InvalidDataException($"Scenen har version {version}, men det här programmet kan bara läsa upp till version {CurrentVersion}.");
 
-                scene = version < 3
+                scene = version >= TreeVersion ? FromTreeJson(json)
+                    : version < 3
                     ? (JsonSerializer.Deserialize<LegacyScene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.")).ToScene()
                     : JsonSerializer.Deserialize<Scene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.");
             }
@@ -89,8 +102,8 @@ namespace VerletCore
 
             scene.Verlets ??= new();
             scene.Constraints ??= new();
-            if (version >= 3) ReadOldFixed(json, scene);
-            scene.Version = CurrentVersion;
+            if (version == FlatVersion) ReadOldFixed(json, scene);
+            scene.Version = FlatVersion;
             scene.Validate();
             return scene;
         }

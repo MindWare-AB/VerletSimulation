@@ -1208,7 +1208,7 @@ namespace VerletEditor
             }
 
             // Ett äldre format sparas alltid i den nya versionen.
-            _scene.Version = Scene.CurrentVersion;
+            _scene.Version = Scene.FlatVersion;
             _path = path;
             _dirty = false;
             sceneView.SetStatusMessage(notComputed == null
