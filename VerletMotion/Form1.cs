@@ -336,6 +336,20 @@ public partial class Form1 : Form
     /// </summary>
     private void AddBody(MotionBody motionBody, string source)
     {
+        // Scenen får kropparnas nuvarande platser, så att den nya kroppen ställs bredvid där de står nu.
+        for (int i = 0; i < Math.Min(_scene.Verlets.Count, _simulation.Verlets.Count); i++)
+        {
+            var s = _scene.Verlets[i];
+            if (s.Heavy) continue;
+            s.Position = _simulation.Verlets[i].Position;
+            if (s.Enclosing) s.Radius = _simulation.Verlets[i].Radius;
+        }
+        // Allt sker i 2D: lederna ställs i planet x = 0 och vridningsgränserna, som kräver 3D, tas bort.
+        motionBody = motionBody with
+        {
+            Joints = [.. motionBody.Joints.Select(j => (j.name, DepthLock.Flat(j.position), j.color))],
+            Angles = [.. motionBody.Angles.Select(a => a with { Twist = null })]
+        };
         var joints = TestScene.AddBodyAsComposite(_scene, motionBody, _bowl);
         // Lederna pekar på sin omslutande Verlet med Parent.
         int ring = _scene.Find(joints[SceneMotion.RootName])!.Parent!.Value;
@@ -366,6 +380,17 @@ public partial class Form1 : Form
         simulationView.Invalidate();
     }
 
+    /// <summary>
+    /// Body > Stop (F7): stoppar simuleringen, så att alla rörelser stannar där de är. Body > Iterate startar den
+    /// igen, och kropparna fortsätter då som de var, i samma bildruta och lika snabba. Står den redan still händer
+    /// ingenting.
+    /// </summary>
+    private void StopBodyMenuItem_Click(object? sender, EventArgs e)
+    {
+        _timer.Stop();
+        simulationView.Invalidate();
+    }
+
     /// <summary>Ett steg i simuleringen, som i VerletSimulations fönster: lika långt som tiden sedan förra steget, högst 1/30 s.</summary>
     private void OnTick(object? sender, EventArgs e)
     {
@@ -373,8 +398,23 @@ public partial class Form1 : Form
         _clock.Restart();
         // Begränsa steget så att simuleringen inte exploderar efter t.ex. fönsterflytt eller minimering.
         dt = Math.Min(dt, 1f / 30f);
-        if (WindowState != FormWindowState.Minimized) _simulation.Step(dt);
+        if (WindowState != FormWindowState.Minimized)
+        {
+            _collisions?.ResetCounts();
+            _simulation.Step(dt);
+            FlattenAll();
+            ShowCollisions();
+        }
         simulationView.Invalidate();
+    }
+
+    /// <summary>
+    /// Ställer alla Verlets i simuleringen i planet x = 0, sidvyns plan, med position, förra position och hastighet;
+    /// se <see cref="DepthLock"/>. Görs efter varje steg, så att allt sker i 2D.
+    /// </summary>
+    private void FlattenAll()
+    {
+        foreach (var verlet in _simulation.Verlets.SelectMany(v => v.SelfAndDescendants())) DepthLock.Flatten(verlet);
     }
 
     /// <summary>
@@ -401,21 +441,65 @@ public partial class Form1 : Form
         simulation.LastSubStep = old.LastSubStep;
 
         // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
-        if (!TestCollisions.Install(simulation, _scene) && _bodies.Count > 0)
+        // Den omslutande Verleten är bara en förkontroll: det är kropparnas leder som stöter i varandra.
+        if (!TestCollisions.Install(simulation, _scene, enclosingAsSphere: false) && _bodies.Count > 0)
             MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                             "Body", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var collisions = simulation.Constraints.OfType<TestCollisions>().FirstOrDefault();
         foreach (var body in _bodies)
-            TestScene.DriveTowardsMotion(simulation, _scene, body.Joints, body.Motion, MotionDrive.DefaultStrength);
+        {
+            if (TestScene.DriveTowardsMotion(simulation, _scene, body.Joints, body.Motion, MotionDrive.DefaultStrength) is { } drive)
+                drive.LockDepth = true;
+            // Rötterna ger knuffriktningen när två leder i olika kroppar står nästan på samma plats.
+            if (collisions != null && TestScene.Find(simulation, _scene, body.Ring) is { } ring
+                && TestScene.Find(simulation, _scene, body.Joints[SceneMotion.RootName]) is { } root)
+                collisions.SetRoot(ring, root);
+        }
+
+        // Allt sker i 2D, i sidvyns plan x = 0: låset ligger efter dragningen mot rörelsen, som ligger först, och
+        // före kollisionerna, som ligger sist, så att kollisionerna räknas i planet i varje constraint-varv.
+        var all = simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
+        foreach (var verlet in all) DepthLock.Flatten(verlet);
+        if (all.Count > 0)
+        {
+            int at = collisions != null ? simulation.Constraints.IndexOf(collisions) : simulation.Constraints.Count;
+            simulation.Constraints.Insert(at, new DepthLock(all));
+        }
 
         _simulation = simulation;
+        _collisions = collisions;
         simulationView.Containers = built.Containers;
         simulationView.Rings = _scene.Verlets
             .Select((v, i) => (v, i))
             .Where(x => x.v.Enclosing)
             .Select(x => simulation.Verlets[x.i])
             .ToHashSet();
+        // De omslutande Verlets som överlappar en annan, så att förkontrollen slår till, ritas röda.
+        simulationView.RedRings = collisions?.OverlappingEnclosing ?? new HashSet<Verlet>();
         simulationView.Simulation = simulation;
+        ShowCollisions();
         simulationView.Invalidate();
+    }
+
+    // Kollisionerna i simuleringen, för att visa hur många inre kollisioner varje steg hittar.
+    private TestCollisions? _collisions;
+
+    /// <summary>
+    /// Visar i statusraden längst ner hur många gånger leder i olika kroppar hittades överlappa och knuffades isär
+    /// i det senaste steget, i alla delsteg och constraint-varv, hur många olika ledpar det var, och hur många
+    /// omslutande Verlets som överlappar, så att man ser att förkontrollen slår till och att kollisionerna hittas.
+    /// </summary>
+    private void ShowCollisions()
+    {
+        if (_collisions == null)
+        {
+            collisionStatusLabel.Text = "Inre kollisioner: inga kroppar";
+            return;
+        }
+        collisionStatusLabel.Text =
+            $"Inre kollisioner senaste steget: {_collisions.JointContacts} ({_collisions.JointContactPairs} olika ledpar)" +
+            $"   ·   Ringar som överlappar: {_collisions.OverlappingEnclosing.Count}" +
+            $"   ·   Tid: {_simulation.Time:F2} s";
     }
 
     // Kroppen som flyttas med Shift + drag, vald när draget började; null mellan dragen.

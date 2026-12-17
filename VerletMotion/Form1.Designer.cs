@@ -39,7 +39,11 @@ partial class Form1
         bodyMenu = new ToolStripMenuItem();
         addBodyMenuItem = new ToolStripMenuItem();
         iterateBodyMenuItem = new ToolStripMenuItem();
+        stopBodyMenuItem = new ToolStripMenuItem();
+        statusStrip = new StatusStrip();
+        collisionStatusLabel = new ToolStripStatusLabel();
         menuStrip.SuspendLayout();
+        statusStrip.SuspendLayout();
         SuspendLayout();
         //
         // menuStrip
@@ -86,7 +90,7 @@ partial class Form1
         //
         // bodyMenu
         //
-        bodyMenu.DropDownItems.AddRange(new ToolStripItem[] { addBodyMenuItem, iterateBodyMenuItem });
+        bodyMenu.DropDownItems.AddRange(new ToolStripItem[] { addBodyMenuItem, iterateBodyMenuItem, stopBodyMenuItem });
         bodyMenu.Name = "bodyMenu";
         bodyMenu.Text = "&Body";
         //
@@ -103,6 +107,23 @@ partial class Form1
         iterateBodyMenuItem.Text = "&Iterate";
         iterateBodyMenuItem.Click += IterateBodyMenuItem_Click;
         //
+        // stopBodyMenuItem
+        //
+        stopBodyMenuItem.Name = "stopBodyMenuItem";
+        stopBodyMenuItem.ShortcutKeys = Keys.F7;
+        stopBodyMenuItem.Text = "&Stop";
+        stopBodyMenuItem.Click += StopBodyMenuItem_Click;
+        //
+        // statusStrip
+        //
+        statusStrip.Items.AddRange(new ToolStripItem[] { collisionStatusLabel });
+        statusStrip.Name = "statusStrip";
+        //
+        // collisionStatusLabel
+        //
+        collisionStatusLabel.Name = "collisionStatusLabel";
+        collisionStatusLabel.Text = "Inre kollisioner: -";
+        //
         // simulationView
         //
         simulationView.Dock = DockStyle.Fill;
@@ -115,10 +136,13 @@ partial class Form1
         ClientSize = new Size(1600, 900);
         Controls.Add(simulationView);
         Controls.Add(menuStrip);
+        Controls.Add(statusStrip);
         MainMenuStrip = menuStrip;
         Text = "VerletMotion";
         menuStrip.ResumeLayout(false);
         menuStrip.PerformLayout();
+        statusStrip.ResumeLayout(false);
+        statusStrip.PerformLayout();
         ResumeLayout(false);
         PerformLayout();
     }
@@ -136,4 +160,7 @@ partial class Form1
     private ToolStripMenuItem bodyMenu;
     private ToolStripMenuItem addBodyMenuItem;
     private ToolStripMenuItem iterateBodyMenuItem;
+    private ToolStripMenuItem stopBodyMenuItem;
+    private StatusStrip statusStrip;
+    private ToolStripStatusLabel collisionStatusLabel;
 }

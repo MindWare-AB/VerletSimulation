@@ -39,6 +39,14 @@ namespace VerletSimulation
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public IReadOnlySet<Verlet> Rings { get; set; } = new HashSet<Verlet>();
 
+        /// <summary>
+        /// Ringar bland <see cref="Rings"/> som ritas röda i stället för i sin färg, t.ex. omslutande Verlets som
+        /// överlappar en annan. Läses varje gång vyn ritas, så mängden kan ändras medan simuleringen går.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IReadOnlySet<Verlet> RedRings { get; set; } = new HashSet<Verlet>();
+
         /// <summary>Verlets som inte ritas alls. De är fortfarande med i simuleringen.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -208,7 +216,8 @@ namespace VerletSimulation
             if (!Camera.Project(verlet.Position, view, out var center, out float scale)) return;
             float r = verlet.Radius * scale;
             if (r < 1f) return;
-            using var pen = new Pen(Color.FromArgb(200, verlet.Color), 1.5f * DeviceDpi / 96f);
+            var color = RedRings.Contains(verlet) ? Color.Red : verlet.Color;
+            using var pen = new Pen(Color.FromArgb(200, color), 1.5f * DeviceDpi / 96f);
             g.DrawEllipse(pen, center.X - r, center.Y - r, 2 * r, 2 * r);
         }
 
