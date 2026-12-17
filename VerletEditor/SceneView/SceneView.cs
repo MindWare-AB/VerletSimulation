@@ -110,14 +110,14 @@ namespace VerletEditor
 
         /// <summary>
         /// Kontrollerar att scenen har en yttersta Body, som nya Verlets kan läggas i. Saknas den visas ett
-        /// felmeddelande om att File > New > Inner eller Outer behövs först, och false returneras.
+        /// felmeddelande om att File > New Body > Inner eller Outer behövs först, och false returneras.
         /// </summary>
         internal bool RequireRootBody(string what)
         {
             if (Scene == null) return false;
             if (Scene.RootBody != null) return true;
             ReportBodyRule($"{what} gjordes inte: scenen saknar en Body, och en Verlet får aldrig stå fristående.\n\n" +
-                "Skapa en scen med en Body med File > New > Inner eller File > New > Outer först.");
+                "Skapa en scen med en Body med File > New Body > Inner eller File > New Body > Outer först.");
             return false;
         }
 

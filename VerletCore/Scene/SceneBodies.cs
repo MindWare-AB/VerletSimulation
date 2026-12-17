@@ -65,7 +65,7 @@ namespace VerletCore
                 : string.Join(", ", free.Take(10).Select(v => v.Id)) + $" och {free.Count - 10} till";
             return $"En Verlet får aldrig stå fristående, utan måste alltid ingå i en InnerBody eller OuterBody. " +
                    $"{(free.Count == 1 ? "Verlet" : "Verletarna")} {which} ingår inte i någon Body." +
-                   (scene.RootBody == null ? "\n\nScenen saknar en yttersta Body. Skapa en scen med File > New > Inner eller Outer först." : "");
+                   (scene.RootBody == null ? "\n\nScenen saknar en yttersta Body. Skapa en scen med File > New Body > Inner eller Outer först." : "");
         }
 
         /// <summary>Alla kroppar i scenen: den yttersta först, om den finns, sedan de bland scenens Verlets.</summary>

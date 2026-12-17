@@ -107,7 +107,7 @@ namespace VerletEditor
             //
             newMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newInnerMenuItem, newOuterMenuItem });
             newMenuItem.Name = "newMenuItem";
-            newMenuItem.Text = "&New";
+            newMenuItem.Text = "&New Body";
             //
             // newInnerMenuItem
             //
@@ -124,7 +124,7 @@ namespace VerletEditor
             //
             openMenuItem.Name = "openMenuItem";
             openMenuItem.ShortcutKeys = Keys.Control | Keys.O;
-            openMenuItem.Text = "&Open…";
+            openMenuItem.Text = "&Open Body…";
             //
             // saveMenuItem
             //

@@ -217,6 +217,16 @@ namespace VerletSimulation
             float r = verlet.Radius * scale;
             if (r < 1f) return;
             var color = RedRings.Contains(verlet) ? Color.Red : verlet.Color;
+            if (verlet is TestBody)
+            {
+                // TestBody, behållaren i VerletEditors test, ska synas tydligt men inte dölja något: en bred,
+                // halvgenomskinlig blå ring med en svag fyllning.
+                using var fill = new SolidBrush(Color.FromArgb(28, color));
+                g.FillEllipse(fill, center.X - r, center.Y - r, 2 * r, 2 * r);
+                using var wide = new Pen(Color.FromArgb(140, color), 4f * DeviceDpi / 96f);
+                g.DrawEllipse(wide, center.X - r, center.Y - r, 2 * r, 2 * r);
+                return;
+            }
             using var pen = new Pen(Color.FromArgb(200, color), 1.5f * DeviceDpi / 96f);
             g.DrawEllipse(pen, center.X - r, center.Y - r, 2 * r, 2 * r);
         }

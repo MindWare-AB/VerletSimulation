@@ -20,7 +20,7 @@ namespace VerletEditor
         public void BeginAddVerlet()
         {
             if (_owner.Scene == null) return;
-            // En ny Verlet läggs alltid i en Body; saknar scenen en behövs File > New > Inner eller Outer först.
+            // En ny Verlet läggs alltid i en Body; saknar scenen en behövs File > New Body > Inner eller Outer först.
             if (!_owner.RequireRootBody("Add Verlet")) return;
             _owner.Adding.CancelPending();
             _placingVerlet = true;

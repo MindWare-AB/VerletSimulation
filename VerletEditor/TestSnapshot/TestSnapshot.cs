@@ -3,7 +3,7 @@ namespace VerletEditor
     /// <summary>
     /// Allt som behövs för att återskapa rörelsen i ett testfönster: rörelsefilerna, var i rörelsen den är,
     /// kroppens position, riktning och leder, skålen, kameran och simuleringens inställningar. Sparas i scenfilen med
-    /// File > Save Body och Save As, i fältet "tests", ett för varje öppet testfönster, och File > Open öppnar ett
+    /// File > Save Body och Save As, i fältet "tests", ett för varje öppet testfönster, och File > Open Body öppnar ett
     /// testfönster för vart och ett, i exakt samma tillstånd. Längder i meter och vinklar i grader.
     /// </summary>
     public sealed class TestSnapshot
@@ -16,7 +16,7 @@ namespace VerletEditor
         /// <summary>Rörelsefilen (amc), tom i viloställningen.</summary>
         public string MotionFile { get; set; } = "";
 
-        /// <summary>Skelettfilens fullständiga sökväg, som File > Open läser den från.</summary>
+        /// <summary>Skelettfilens fullständiga sökväg, som File > Open Body läser den från.</summary>
         public string SkeletonPath { get; set; } = "";
 
         /// <summary>Rörelsefilens fullständiga sökväg, tom i viloställningen.</summary>
@@ -81,13 +81,14 @@ namespace VerletEditor
         public List<TestSnapshotJoint> Joints { get; set; } = [];
 
         /// <summary>
-        /// Alla Verlets i simuleringen, i dess ordning, inre efter sin yttre: lederna, ringen runt kroppen, skålen
-        /// och scenens övriga, så att allt fortsätter exakt därifrån.
+        /// Alla Verlets i simuleringen, i dess ordning, inre efter sin yttre: lederna, ringen runt kroppen och scenens
+        /// övriga, så att allt fortsätter exakt därifrån. TestBody som testet lägger runt den Body som
+        /// editeras sparas aldrig; den skapas på nytt när testfönstret öppnas.
         /// </summary>
         public List<TestSnapshotVerlet> Verlets { get; set; } = [];
 
         /// <summary>
-        /// Scenen som testfönstret byggdes av, före skålen och kroppen, i editorns format. File > Open bygger
+        /// Scenen som testfönstret byggdes av, före skålen och kroppen, i editorns format. File > Open Body bygger
         /// testfönstret av den, så att det får samma Verlets i samma ordning.
         /// </summary>
         public System.Text.Json.Nodes.JsonNode? Scene { get; set; }
@@ -95,18 +96,10 @@ namespace VerletEditor
         // ---- Kameran ----
 
         /// <summary>
-        /// Kamerans läge i testfönstret när det sparades. File > Open använder det inte, utan riktar kameran mot
+        /// Kamerans läge i testfönstret när det sparades. File > Open Body använder det inte, utan riktar kameran mot
         /// kroppen; det finns kvar för den som läser filen.
         /// </summary>
         public TestSnapshotCamera? Camera { get; set; }
-
-        // ---- Skålen ----
-
-        /// <summary>Skålens mitt, x, y och z.</summary>
-        public float[] BowlCenter { get; set; } = [0, 0, 0];
-
-        /// <summary>Skålens radie.</summary>
-        public float BowlRadius { get; set; }
 
         // ---- Inställningar ----
 

@@ -136,21 +136,18 @@ namespace VerletEditor
         private void ShowTest(MotionBody body, string fileName, string title, string? sceneJson = null, TestSnapshot? restore = null)
         {
             Scene scene;
-            SceneVerlet bowl;
+            SceneVerlet container;
+            List<SceneVerlet> edited;
             Dictionary<string, int> joints;
             string path;
             sceneJson ??= _scene.ToJson();
             try
             {
                 scene = Scene.FromJson(sceneJson);
-                bowl = TestScene.FindBowl(scene, body) ?? TestScene.AddBowl(scene, body);
-                // Skålen får den sparade storleken, om den har ändrats sedan dess.
-                if (restore is { BowlRadius: > 0f })
-                {
-                    bowl.Position = TestSnapshotFile.V(restore.BowlCenter);
-                    bowl.Radius = restore.BowlRadius;
-                }
-                joints = TestScene.AddBodyAsComposite(scene, body, bowl);
+                // Det finns ingen skål i testet. I stället ligger den Body som editeras i en TestBody med fyra
+                // gånger dess radie, som håller kroppen från rörelsefilen; se AddTestBody.
+                container = AddTestBody(scene, _scene.RootBody?.Body ?? SceneBodyKind.Inner, body, out edited);
+                joints = TestScene.AddBodyAsComposite(scene, body, container);
                 string folder = Path.Combine(Path.GetTempPath(), "VerletEditor");
                 Directory.CreateDirectory(folder);
                 path = Path.Combine(folder, fileName + ".json");
@@ -168,25 +165,30 @@ namespace VerletEditor
                 Running = false,
                 Text = $"Test – {title}{(lockRoot ? " – roten låst" : "")}"
             };
+            // TestBody i simuleringen i stället för den vanliga Verlet som byggdes ur scenen, före kollisionerna, som
+            // bygger om constraints efter simuleringens Verlets.
+            var testBody = InstallTestBody(window, scene, container, edited, _scene.RootBody?.Body ?? SceneBodyKind.Inner);
             // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
             if (!TestCollisions.Install(window, scene))
                 MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                                 "Test", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UpdateTestBodyEachStep(window, testBody);
             if (restore != null)
             {
-                RestoreSimulation(window, scene, joints, restore);
+                RestoreSimulation(window, scene, joints, restore, container);
+                testBody?.Update();
                 _motionStrength = restore.MotionStrength;
             }
             // Fritt rörlig kamera med piltangenterna och Page Up/Down, och kamerans position i en statusrad; se TestCamera.
-            // Den visar först hela skålen och står fast mot skålen; den följer inte kroppen. Efter File > Open, och när
-            // Iterate startar, riktas den mot skålens botten, där kroppen står, så att kroppen tar upp halva höjden.
+            // Den visar först hela TestBody och står fast mot den; den följer inte kroppen. Efter File > Open
+            // Body, och när Iterate startar, riktas den mot dess botten, där kroppen står, så att kroppen tar upp halva höjden.
             var ring = scene.Find(scene.Find(joints[SceneMotion.RootName])!.Parent!.Value)!;
             var bodyHeight = BodyHeight(window, scene, joints);
-            TestCamera.Install(window, bowl.Position, bowl.Radius, bowl.Position, bowl.Radius);
+            TestCamera.Install(window, container.Position, container.Radius, container.Position, container.Radius);
             if (bodyHeight != null)
             {
-                // Mitt över skålens botten, en halv kroppshöjd upp, så att en kropp som står på botten hamnar mitt i bilden.
-                var bottom = bowl.Position - System.Numerics.Vector3.UnitY * bowl.Radius;
+                // Mitt över TestBodys botten, en halv kroppshöjd upp, så att en kropp som står på botten hamnar mitt i bilden.
+                var bottom = container.Position - System.Numerics.Vector3.UnitY * container.Radius;
                 _frameBody[window] = () =>
                 {
                     float height = bodyHeight();
@@ -196,15 +198,16 @@ namespace VerletEditor
                 if (restore != null) _frameBody[window]();
             }
             TestCamera.ShowAngles(window, showAngleMenuItem.Checked);
-            // Ett sparat test som redan hade startats har lyfts in i skålen, och den låsta rotens tyngd är sparad.
+            // Ett sparat test som redan hade startats har lyfts in i TestBody, och den låsta rotens tyngd är sparad.
             bool started = restore != null && (restore.Started || restore.Time != 0);
-            if (!started) PrepareStart(window, scene, joints, bowl);
+            if (!started) PrepareStart(window, scene, joints, container);
             if (lockRoot && restore == null) LockRoot(window, scene, joints);
             DriveTowardsMotion(window, scene, joints, body.Motion);
             DragBodyWithShift(window, scene, joints, ring);
-            RememberTest(window, scene, bowl, body, lockRoot, sceneJson);
+            RememberTest(window, scene, container, body, lockRoot, sceneJson);
             ShowFrame(window, body.Motion);
             ShowEnclosingAsRings(window, scene);
+            ShowAsRing(window, scene, container);
             // Över editorns vy men under menyraden, så att Test > Iterate Body går att nå. F6 fungerar också i fönstret.
             window.WindowState = FormWindowState.Normal;
             window.StartPosition = FormStartPosition.Manual;
@@ -226,12 +229,145 @@ namespace VerletEditor
             if (restore == null)
                 window.Shown += (_, _) => // först då har vyn sin storlek
                 {
-                    LogHeadAndFeet(body, scene, joints, window, bowl);
-                    CheckStartView(scene, joints, window, bowl, ring);
+                    LogHeadAndFeet(body, scene, joints, window, container);
+                    CheckStartView(scene, joints, window, container, ring);
                 };
             RememberOpenState(window);
             window.Show(this);
             if (restore != null) ResumeTest(window, restore, started);
+        }
+
+        /// <summary>Hur många gånger större radie TestBody i testet har än den Body som editeras.</summary>
+        private const float TestBodyScale = 4f;
+
+        /// <summary>
+        /// Lägger TestBody, en tillfällig InnerBody, i testscenen i stället för en skål: runt den Body som editeras, med
+        /// samma mittpunkt och <see cref="TestBodyScale"/> gånger dess radie. Den Body som editeras är Verletarna på
+        /// översta nivån i editorns scen, som blir <paramref name="edited"/>; dess mittpunkt och radie räknas som för en
+        /// InnerBody, den minsta cirkeln runt dem, eller som för en OuterBody, den största tomma cirkeln mellan dem, efter
+        /// <paramref name="kind"/>. TestBody är tung, så att bara den egna uträkningen flyttar den, och varje Verlet på
+        /// översta nivån får en constraint inuti mot den. Kroppen från rörelsefilen ställs sedan på dess botten och hålls
+        /// inuti den. Här är den en vanlig Verlet, så att kroppen kan ställas i den; i testfönstret byts den ut mot en
+        /// <see cref="TestBody"/>, som räknas om medan testet går, se <see cref="InstallTestBody"/>. Den finns bara i
+        /// testscenen, som byggs av en kopia av editorns scen, så den sparas aldrig med File > Save Body.
+        /// </summary>
+        /// <exception cref="InvalidDataException">
+        /// Om den Body som editeras inte har några Verlets, eller om kroppen från rörelsefilen inte får plats.
+        /// </exception>
+        private static SceneVerlet AddTestBody(Scene scene, SceneBodyKind kind, MotionBody body, out List<SceneVerlet> edited)
+        {
+            var top = scene.Verlets.Where(v => v.Parent == null).ToList();
+            edited = top;
+            if (top.Count == 0)
+                throw new InvalidDataException("Den Body som editeras har inga Verlets, så det finns ingen TestBody att ställa kroppen i. " +
+                                               "Lägg till Verlets i den först.");
+            var (center, radius) = SceneRoot.Enclosing(top);
+            if (kind == SceneBodyKind.Outer && top.Count >= OuterBody.MinimumVerlets)
+            {
+                var outer = new OuterBody(top.Select(v => new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color)), SceneBodies.OuterBodyColor);
+                (center, radius) = (outer.Position, outer.Radius);
+            }
+            var testBody = new SceneVerlet
+            {
+                Id = scene.NextId(),
+                Body = SceneBodyKind.Inner,
+                Position = center,
+                Radius = TestBodyScale * radius,
+                Mass = MathF.Max(1f, top.Sum(v => v.Mass)),
+                Color = InnerBody.InnerBodyColor,
+                Heavy = true,
+                Transparent = true
+            };
+            if (TestScene.ShiftIntoBowl(body, testBody) == null)
+                throw new InvalidDataException(FormattableString.Invariant(
+                    $"Kroppen från rörelsefilen får inte plats i TestBody, som har radien {testBody.Radius:0.###} m, ") +
+                    FormattableString.Invariant($"{TestBodyScale:0} gånger radien {radius:0.###} m på den Body som editeras. Gör den Body som editeras större."));
+            scene.Verlets.Add(testBody);
+            foreach (var v in top)
+                scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = testBody.Id });
+            return testBody;
+        }
+
+        /// <summary>Ritar TestBody i testfönstret som en blå ring, inte som ett trådnät.</summary>
+        private static void ShowAsRing(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet verlet)
+        {
+            if (TestCamera.FindView(window) is not { } view || SimulationVerlet(window, scene, verlet) is not { } ring) return;
+            view.Rings = view.Rings.Append(ring).ToHashSet();
+        }
+
+        // TestBody i varje öppet testfönster.
+        private readonly Dictionary<VerletSimulation.FormVerletSimulation, TestBody> _testBodies = [];
+
+        /// <summary>
+        /// Byter ut den Verlet i testfönstrets simulering som byggdes ur <paramref name="container"/> mot en
+        /// <see cref="TestBody"/> runt den Body som editeras: simuleringens Verlets som byggdes ur
+        /// <paramref name="edited"/>, som en InnerBody eller, om <paramref name="kind"/> är Outer och de är minst tre,
+        /// en OuterBody. TestBody får samma plats i simuleringens lista, så att den fortfarande hör ihop med scenen,
+        /// och de constraints som pekade på den gamla Verleten byggs om mot TestBody.
+        /// Den editerade Bodyns Verlets, och de som ligger i dem, görs tunga i simuleringen, så att de står still under
+        /// testet och TestBody med dem; editorns scen ändras inte.
+        /// Null om simuleringen inte går att nå.
+        /// </summary>
+        private TestBody? InstallTestBody(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet container,
+                                          List<SceneVerlet> edited, SceneBodyKind kind)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return null;
+            int index = scene.Verlets.IndexOf(container);
+            if (index < 0 || index >= simulation.Verlets.Count) return null;
+            var verlets = edited.Select(v => SimulationVerlet(window, scene, v)).OfType<Verlet>().ToList();
+            if (verlets.Count == 0) return null;
+            Body body = kind == SceneBodyKind.Outer && verlets.Count >= OuterBody.MinimumVerlets
+                ? new OuterBody(verlets, SceneBodies.OuterBodyColor)
+                : new InnerBody(verlets);
+            // Den editerade Bodyns Verlets, och de som ligger i dem, är tunga under testet, så att de står still och
+            // TestBody, som följer dem, med dem. Bara i simuleringen: editorns scen ändras inte.
+            var ids = edited.Select(v => v.Id).ToHashSet();
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (var v in scene.Verlets)
+                    if (v.Parent is { } p && ids.Contains(p) && ids.Add(v.Id)) grew = true;
+            }
+            foreach (var v in scene.Verlets.Where(v => ids.Contains(v.Id)))
+                if (SimulationVerlet(window, scene, v) is { } heavy) heavy.IsHeavy = true;
+            var testBody = new TestBody(body, TestBodyScale);
+
+            var old = simulation.Verlets[index];
+            simulation.Verlets[index] = testBody;
+            Verlet Swap(Verlet v) => v == old ? testBody : v;
+            for (int i = 0; i < simulation.Constraints.Count; i++)
+            {
+                var c = simulation.Constraints[i];
+                if (c.A != old && c.B != old) continue;
+                simulation.Constraints[i] = c switch
+                {
+                    InsideConstraint => new InsideConstraint(Swap(c.A), Swap(c.B)),
+                    OutsideConstraint => new OutsideConstraint(Swap(c.A), Swap(c.B)),
+                    DistanceConstraint d => new DistanceConstraint(Swap(c.A), Swap(c.B), d.Distance),
+                    _ => c
+                };
+            }
+            _testBodies[window] = testBody;
+            window.FormClosed += (_, _) => _testBodies.Remove(window);
+            return testBody;
+        }
+
+        /// <summary>
+        /// Räknar om <paramref name="testBody"/> i varje delsteg medan testet går, med en <see cref="TestBodyUpdate"/>
+        /// först bland simuleringens constraints. Läggs till efter kollisionerna, som bygger om listan.
+        /// </summary>
+        private static void UpdateTestBodyEachStep(VerletSimulation.FormVerletSimulation window, TestBody? testBody)
+        {
+            if (testBody == null || TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
+            simulation.Constraints.Insert(0, new TestBodyUpdate(testBody, simulation));
+        }
+
+        /// <summary>Den Verlet i testfönstrets simulering som byggdes av <paramref name="verlet"/>; de ligger i samma ordning.</summary>
+        private static Verlet? SimulationVerlet(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet verlet)
+        {
+            if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return null;
+            int index = scene.Verlets.IndexOf(verlet);
+            return index >= 0 && index < simulation.Verlets.Count ? simulation.Verlets[index] : null;
         }
 
         /// <summary>
@@ -256,9 +392,9 @@ namespace VerletEditor
 
         /// <summary>
         /// Test > Reset View (F7): stoppar simuleringen i ett testfönster och ställer tillbaka allt exakt som det var
-        /// precis när fönstret öppnades, med File > Open, Import Motion eller Rest Pose: tiden och därmed bildrutan och
+        /// precis när fönstret öppnades, med File > Open Body, Import Motion eller Rest Pose: tiden och därmed bildrutan och
         /// varvet, varje Verlets position, förra position, hastighet och tyngd, alltså kroppens ställning, position och
-        /// riktning och skålen, simuleringens inställningar och kameran. Previous har inget att backa till, och
+        /// riktning och TestBody, simuleringens inställningar och kameran. Previous har inget att backa till, och
         /// testfönstret står still även när Step stängs av, tills det startas med Iterate eller Next.
         /// </summary>
         private void ResetTest(VerletSimulation.FormVerletSimulation window)
@@ -274,11 +410,13 @@ namespace VerletEditor
             simulation.SubSteps = state.SubSteps;
             simulation.SolverIterations = state.SolverIterations;
             if (_drives.TryGetValue(window, out var drive)) drive.Reset();
-            // Hade testet inte startats när fönstret öppnades lyfts kroppen in i skålen igen när det startas.
+            // Hade testet inte startats när fönstret öppnades lyfts kroppen in i TestBody igen när det startas.
             if (state.Prepare != null) _beforeStart[window] = state.Prepare;
             else _beforeStart.Remove(window);
 
             if (state.Camera != null) TestCamera.RestoreView(window, state.Camera);
+            // TestBody räknas om efter den editerade Bodyns återställda Verlets.
+            if (_testBodies.TryGetValue(window, out var testBody)) testBody.Update();
             UpdateCanGoBack(window);
             view.Invalidate();
         }
@@ -290,7 +428,7 @@ namespace VerletEditor
         /// bara lederna, efter namn. Simuleringens Verlets ligger i samma ordning som scenens.
         /// </summary>
         private static void RestoreSimulation(VerletSimulation.FormVerletSimulation window, Scene scene,
-                                              Dictionary<string, int> joints, TestSnapshot saved)
+                                              Dictionary<string, int> joints, TestSnapshot saved, SceneVerlet testBody)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
             if (saved.Gravity is { Length: >= 3 }) simulation.Gravity = TestSnapshotFile.V(saved.Gravity);
@@ -299,7 +437,9 @@ namespace VerletEditor
             simulation.LastSubStep = saved.LastSubStep;
             simulation.SetTime(saved.Time);
 
-            var all = simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
+            // TestBody sparas inte, utan står kvar där den skapades.
+            var skip = SimulationVerlet(window, scene, testBody);
+            var all = simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => v != skip).ToList();
             if (saved.Verlets.Count == all.Count)
             {
                 for (int i = 0; i < all.Count; i++)
@@ -343,8 +483,8 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// File > Open: öppnar ett testfönster för varje sparat testfönster i scenfilen, i exakt samma tillstånd:
-        /// samma rörelse, bildruta och varv, kroppen med alla leder där de var och lika snabba, samma skål, kamera
+        /// File > Open Body: öppnar ett testfönster för varje sparat testfönster i scenfilen, i exakt samma tillstånd:
+        /// samma rörelse, bildruta och varv, kroppen med alla leder där de var och lika snabba, samma TestBody, kamera
         /// och inställningar. Testfönstret byggs av den scen det sparades med; en fil från en äldre version, utan
         /// den, får den öppnade scenen utan rörelsens kropp. Rörelsefilerna letas efter på den sparade sökvägen,
         /// bredvid scenfilen och i MotionData, och frågas efter om de inte finns.
@@ -429,7 +569,7 @@ namespace VerletEditor
         private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _beforeStart = [];
 
         /// <summary>
-        /// Startar simuleringen i ett testfönster, med Test > Iterate Body (F6), och riktar kameran mot skålens botten,
+        /// Startar simuleringen i ett testfönster, med Test > Iterate Body (F6), och riktar kameran mot TestBodys botten,
         /// där kroppen står, se <see cref="TestCamera.FrameBody"/>. Medan Test > Step är aktivt står den i stället
         /// kvar, och startas när Step stängs av.
         /// </summary>
@@ -441,7 +581,7 @@ namespace VerletEditor
             else window.Running = true;
         }
 
-        // Riktar kameran mot skålens botten i varje öppet testfönster, se TestCamera.FrameBody.
+        // Riktar kameran mot TestBodys botten i varje öppet testfönster, se TestCamera.FrameBody.
         private readonly Dictionary<VerletSimulation.FormVerletSimulation, Action> _frameBody = [];
 
         /// <summary>
@@ -607,19 +747,28 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// När simuleringen startar lyfts kroppen så mycket som behövs för att alla leder ska vara inuti skålen.
-        /// Annars skulle skålens constraints trycka in fötterna på ett enda delsteg och skjuta iväg kroppen.
+        /// När simuleringen startar lyfts kroppen så mycket som behövs för att alla leder ska vara inuti TestBody.
+        /// Annars skulle dess constraints trycka in fötterna på ett enda delsteg och skjuta iväg kroppen.
         /// Förra positionen lyfts lika mycket, så att kroppen fortfarande är stillastående. Lyftet räknas från
         /// var lederna står när simuleringen startar, så att det stämmer även om kroppen har flyttats med Shift + drag.
         /// </summary>
-        private void PrepareStart(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneVerlet bowl)
+        private void PrepareStart(VerletSimulation.FormVerletSimulation window, Scene scene, Dictionary<string, int> joints, SceneVerlet container)
         {
             if (TestCamera.FindView(window) is not { Simulation: { } simulation }) return;
             // Simuleringens Verlets ligger i samma ordning som scenens. Ringen följer lederna av sig själv.
             var body = joints.Values.Select(id => simulation.Verlets[scene.Verlets.FindIndex(v => v.Id == id)]).ToList();
-            var center = bowl.Position;
-            float radius = bowl.Radius;
-            _beforeStart[window] = () => TestScene.LiftIntoBowl(body, center, radius);
+            var center = container.Position;
+            float radius = container.Radius;
+            // TestBody där den är när simuleringen startar, efter den editerade Bodyns Verlets.
+            _beforeStart[window] = () =>
+            {
+                if (_testBodies.TryGetValue(window, out var testBody))
+                {
+                    testBody.Update();
+                    (center, radius) = (testBody.Position, testBody.Radius);
+                }
+                TestScene.LiftIntoBowl(body, center, radius);
+            };
             window.FormClosed += (_, _) => _beforeStart.Remove(window);
         }
 
@@ -662,24 +811,23 @@ namespace VerletEditor
 
         /// <summary>
         /// Det som behövs för att spara ett öppet testfönsters tillstånd med scenen: rörelsen och filerna den lästes
-        /// från, skålen, Lock Root och scenen som testfönstret byggdes av, som JSON.
+        /// från, TestBody i simuleringen, som inte ska sparas, Lock Root och scenen som testfönstret
+        /// byggdes av, som JSON.
         /// </summary>
-        private sealed record OpenTest(SceneMotion Motion, string SkeletonPath, string? MotionPath, Verlet? Bowl,
-                                       SceneVerlet SceneBowl, bool LockRoot, string SceneJson);
+        private sealed record OpenTest(SceneMotion Motion, string SkeletonPath, string? MotionPath, Verlet? TestBody,
+                                       bool LockRoot, string SceneJson);
 
         private readonly Dictionary<VerletSimulation.FormVerletSimulation, OpenTest> _tests = [];
 
-        /// <summary>Kommer ihåg ett testfönsters rörelse, skål, Lock Root och scen, så att File > Save Body kan spara dem.</summary>
-        private void RememberTest(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet bowl, MotionBody body,
+        /// <summary>
+        /// Kommer ihåg ett testfönsters rörelse, Lock Root och scen, så att File > Save Body kan spara dem, och vilken Verlet
+        /// i simuleringen som är TestBody, så att den inte sparas.
+        /// </summary>
+        private void RememberTest(VerletSimulation.FormVerletSimulation window, Scene scene, SceneVerlet testBody, MotionBody body,
                                   bool lockRoot, string sceneJson)
         {
-            Verlet? simBowl = null;
-            if (TestCamera.FindView(window) is { Simulation: { } simulation })
-            {
-                int index = scene.Verlets.IndexOf(bowl);
-                if (index >= 0 && index < simulation.Verlets.Count) simBowl = simulation.Verlets[index];
-            }
-            _tests[window] = new OpenTest(body.Motion, body.SkeletonPath, body.MotionPath, simBowl, bowl, lockRoot, sceneJson);
+            _tests[window] = new OpenTest(body.Motion, body.SkeletonPath, body.MotionPath, SimulationVerlet(window, scene, testBody),
+                                          lockRoot, sceneJson);
             window.FormClosed += (_, _) => _tests.Remove(window);
         }
 
@@ -694,10 +842,8 @@ namespace VerletEditor
             {
                 if (window.IsDisposed || !_drives.TryGetValue(window, out var drive)) continue;
                 if (TestCamera.FindView(window) is not { Simulation: { } simulation } view) continue;
-                var center = test.Bowl?.Position ?? test.SceneBowl.Position;
-                float radius = test.Bowl?.Radius ?? test.SceneBowl.Radius;
                 bool stepping = _frameDisplays.TryGetValue(window, out var display) && display.Stepping;
-                var snapshot = TestSnapshotFile.Create(simulation, drive, test.Motion, view.Camera, center, radius,
+                var snapshot = TestSnapshotFile.Create(simulation, drive, test.Motion, view.Camera, test.TestBody,
                                                        drive.Strength, test.LockRoot, window.Running, stepping);
                 snapshot.SkeletonPath = test.SkeletonPath;
                 snapshot.MotionPath = snapshot.RestPose ? "" : test.MotionPath ?? "";
@@ -762,7 +908,7 @@ namespace VerletEditor
         /// Loggar vilken bildruta som visas, rotens läge och vinklar, och var huvudet och fötterna är efter inläsningen: i filens koordinater, i scenen och på skärmen,
         /// där y räknas nedåt, och alla constraints med namnen på lederna. Skrivs till test-scene.log i mappen för tillfälliga filer och till felsökarens utdata.
         /// </summary>
-        private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet bowl)
+        private static void LogHeadAndFeet(MotionBody body, Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet container)
         {
             if (TestCamera.FindView(window) is not { } view) return;
             var file = body.Motion.JointPositions(0);
@@ -787,7 +933,7 @@ namespace VerletEditor
             }
             var lowest = joints.MinBy(kv => scene.Find(kv.Value)!.Y);
             var highest = joints.MaxBy(kv => scene.Find(kv.Value)!.Y);
-            lines.Add(FormattableString.Invariant($"  golv y {bowl.Y - bowl.Radius:0.000}, lägsta led {lowest.Key} med underkant y {scene.Find(lowest.Value)!.Y - MotionJointRadius:0.000}, högsta led {highest.Key}"));
+            lines.Add(FormattableString.Invariant($"  golv y {container.Y - container.Radius:0.000}, lägsta led {lowest.Key} med underkant y {scene.Find(lowest.Value)!.Y - MotionJointRadius:0.000}, högsta led {highest.Key}"));
             var names = joints.ToDictionary(kv => kv.Value, kv => kv.Key);
             string NameOf(int id) => names.TryGetValue(id, out var name) ? name
                 : scene.Verlets.Any(v => v.Parent == id && names.ContainsKey(v.Id)) ? "kroppens ring"
@@ -815,15 +961,15 @@ namespace VerletEditor
 
         /// <summary>
         /// Kontrollerar startvyn på skärmen och loggar resultatet: kameran ska stå i startvyn, ingen Verlet som
-        /// ritas, utom skålen, får sticka ner mer än en pixel under golvet, och huvudet ska vara kroppens
+        /// ritas, utom TestBody, får sticka ner mer än en pixel under golvet, och huvudet ska vara kroppens
         /// högsta led. Returnerar felen; inga fel betyder att kontrollen gick igenom.
         /// </summary>
-        private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet bowl, SceneVerlet ring)
+        private static List<string> CheckStartView(Scene scene, Dictionary<string, int> joints, VerletSimulation.FormVerletSimulation window, SceneVerlet container, SceneVerlet ring)
         {
             var errors = new List<string>();
             if (TestCamera.FindView(window) is not { Floor: { } floor } view) return errors;
             var camera = new VerletSimulation.Camera();
-            TestCamera.SetStartView(camera, bowl.Position, bowl.Radius);
+            TestCamera.SetStartView(camera, container.Position, container.Radius);
             if (MathF.Abs(view.Camera.Pitch - camera.Pitch) > 1e-3f || MathF.Abs(view.Camera.Yaw - camera.Yaw) > 1e-3f)
                 errors.Add(FormattableString.Invariant($"kameran står inte i startvyn: pitch {view.Camera.Pitch:0.00}, yaw {view.Camera.Yaw:0.00}"));
 
@@ -832,7 +978,7 @@ namespace VerletEditor
             var names = joints.ToDictionary(kv => kv.Value, kv => kv.Key);
             var tops = new Dictionary<int, float>();
             int count = 0;
-            foreach (var v in scene.Verlets.Where(v => v != bowl && v != ring && !v.Enclosing))
+            foreach (var v in scene.Verlets.Where(v => v != container && v != ring && !v.Enclosing))
             {
                 string name = names.TryGetValue(v.Id, out var joint) ? joint : $"Verlet {v.Id}";
                 count++;
@@ -921,7 +1067,7 @@ namespace VerletEditor
         // ---- Scen och fil ----
 
         /// <summary>
-        /// File > New > Inner och Outer: en ny, tom scen med en tom InnerBody respektive OuterBody som yttersta
+        /// File > New Body > Inner och Outer: en ny, tom scen med en tom InnerBody respektive OuterBody som yttersta
         /// objekt. Alla Verlets som läggs till ingår i den, eller i en Body i den.
         /// </summary>
         private void NewScene(SceneBodyKind kind)
@@ -1048,7 +1194,7 @@ namespace VerletEditor
         ///
         /// Sedan öppnas ett testfönster, som Test > Rest Pose men med rörelsen: scenen som den var före importen
         /// visas i VerletSimulations simuleringsfönster tillsammans med kroppen, med gravitation, kollisioner,
-        /// constraints och tunga Verlets. Kroppen ställs i scenens skål; har scenen ingen läggs en till. Det görs i
+        /// constraints och tunga Verlets. Kroppen ställs på botten av en TestBody runt den Body som editeras; det finns ingen skål. Det görs i
         /// en kopia av scenen, som skrivs till en tillfällig fil, så scenen i editorn ändras inte av testet. Den
         /// importerade kroppen är inte med i kopian, så kroppen finns bara en gång i testfönstret. Kameran riktas
         /// mot kroppen, och scenen står still tills Test > Iterate Body startar simuleringen.

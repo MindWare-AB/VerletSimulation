@@ -16,7 +16,7 @@ namespace VerletEditor
     /// skålen, så att den fyller vyn. Den står långt bort med litet synfält, så att vågräta ringar ser vågräta ut. Ges en punkt att
     /// följa flyttas kameran lika mycket som den medan simuleringen går, så att vyn behålls; testfönstren ger ingen, utan
     /// kameran står fast mot skålen. <see cref="FrameBody"/> riktar kameran mot skålens botten, där kroppen står, efter
-    /// File > Open och när Iterate startar.
+    /// File > Open Body och när Iterate startar.
     /// Kamerans position och fokuspunkten visas i en statusrad längst ner i fönstret.
     /// </summary>
     public sealed partial class TestCamera : IMessageFilter

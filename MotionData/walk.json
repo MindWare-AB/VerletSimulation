@@ -1,401 +1,406 @@
 {
-  "version": 3,
+  "version": 4,
   "verlets": [
     {
+      "type": "InnerBody",
       "id": 33,
       "x": 0.0024916232,
       "y": 0.755134,
       "z": 0.05938852,
       "radius": 0.8287284,
       "mass": 70,
-      "color": "#BEC8E1",
+      "color": "#1E90FF",
       "heavy": false,
-      "transparent": false
-    },
-    {
-      "id": 1,
-      "x": 0,
-      "y": 0.9140667,
-      "z": 0,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 2,
-      "x": 0.11403149,
-      "y": 0.8188852,
-      "z": 0.029183269,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 3,
-      "x": -0.084569156,
-      "y": 0.8060381,
-      "z": 0.046287775,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 4,
-      "x": 0.006501496,
-      "y": 1.0402259,
-      "z": -0.0053395033,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 5,
-      "x": 0.07949376,
-      "y": 0.47882527,
-      "z": -0.16038227,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 6,
-      "x": -0.0557068,
-      "y": 0.4700177,
-      "z": 0.26844203,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 7,
-      "x": 0.013428569,
-      "y": 1.1633747,
-      "z": -0.020299792,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 8,
-      "x": 0.042559743,
-      "y": 0.11517099,
-      "z": -0.36310053,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 9,
-      "x": -0.04516402,
-      "y": 0.06850408,
-      "z": 0.29329586,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 10,
-      "x": 0.008518279,
-      "y": 1.2880275,
-      "z": -0.02680993,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 11,
-      "x": 0.056598783,
-      "y": 0.043713994,
-      "z": -0.2768352,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 12,
-      "x": -0.032780796,
-      "y": 0.049666695,
-      "z": 0.41033602,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 13,
-      "x": 0.014010072,
-      "y": 1.3688937,
-      "z": -0.042693138,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 14,
-      "x": 0.18707508,
-      "y": 1.3497858,
-      "z": 0.0023783445,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 15,
-      "x": -0.17948738,
-      "y": 1.331277,
-      "z": -0.031096697,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 16,
-      "x": 0.066013455,
-      "y": 0.04,
-      "z": -0.22092628,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 17,
-      "x": -0.027991742,
-      "y": 0.07805881,
-      "z": 0.4625218,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 18,
-      "x": 0.01882261,
-      "y": 1.4525136,
-      "z": -0.057911396,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 19,
-      "x": 0.22586352,
-      "y": 1.1042666,
-      "z": 0.13212681,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 20,
-      "x": -0.1952315,
-      "y": 1.0514292,
-      "z": -0.12166762,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 21,
-      "x": 0.0048383474,
-      "y": 1.5366852,
-      "z": -0.04674542,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#C8C8D2",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 22,
-      "x": 0.18244195,
-      "y": 1.0440294,
-      "z": 0.306486,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 23,
-      "x": -0.22381562,
-      "y": 0.86365473,
-      "z": -0.122023344,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 24,
-      "x": 0.16073114,
-      "y": 1.0139105,
-      "z": 0.3936659,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 25,
-      "x": -0.23810768,
-      "y": 0.76976764,
-      "z": -0.122201204,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 26,
-      "x": 0.1520856,
-      "y": 1.0261394,
-      "z": 0.43608415,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 27,
-      "x": 0.12652528,
-      "y": 1.0277352,
-      "z": 0.43041456,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 28,
-      "x": -0.2608366,
-      "y": 0.7438691,
-      "z": -0.12845469,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 29,
-      "x": -0.24624568,
-      "y": 0.7301237,
-      "z": -0.12456083,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 30,
-      "x": 0.14114153,
-      "y": 1.0339344,
-      "z": 0.46977115,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#4696E6",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 31,
-      "x": -0.27640334,
-      "y": 0.7211358,
-      "z": -0.134624,
-      "radius": 0.04,
-      "mass": 2.2580645,
-      "color": "#EB823C",
-      "heavy": false,
-      "transparent": false,
-      "parent": 32
-    },
-    {
-      "id": 32,
-      "x": 0.0024916232,
-      "y": 0.755134,
-      "z": 0.05938852,
-      "radius": 0.8287284,
-      "mass": 70,
-      "color": "#BEC8E1",
-      "heavy": false,
-      "transparent": false,
-      "parent": 33,
-      "enclosing": true
+      "transparent": true,
+      "verlets": [
+        {
+          "type": "Verlet",
+          "id": 32,
+          "x": 0.0024916232,
+          "y": 0.755134,
+          "z": 0.05938852,
+          "radius": 0.8287284,
+          "mass": 70,
+          "color": "#BEC8E1",
+          "heavy": false,
+          "transparent": false,
+          "enclosing": true,
+          "verlets": [
+            {
+              "type": "Verlet",
+              "id": 1,
+              "x": 0,
+              "y": 0.9140667,
+              "z": 0,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 2,
+              "x": 0.11403149,
+              "y": 0.8188852,
+              "z": 0.029183269,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 3,
+              "x": -0.084569156,
+              "y": 0.8060381,
+              "z": 0.046287775,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 4,
+              "x": 0.006501496,
+              "y": 1.0402259,
+              "z": -0.0053395033,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 5,
+              "x": 0.07949376,
+              "y": 0.47882527,
+              "z": -0.16038227,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 6,
+              "x": -0.0557068,
+              "y": 0.4700177,
+              "z": 0.26844203,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 7,
+              "x": 0.013428569,
+              "y": 1.1633747,
+              "z": -0.020299792,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 8,
+              "x": 0.042559743,
+              "y": 0.11517099,
+              "z": -0.36310053,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 9,
+              "x": -0.04516402,
+              "y": 0.06850408,
+              "z": 0.29329586,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 10,
+              "x": 0.008518279,
+              "y": 1.2880275,
+              "z": -0.02680993,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 11,
+              "x": 0.056598783,
+              "y": 0.043713994,
+              "z": -0.2768352,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 12,
+              "x": -0.032780796,
+              "y": 0.049666695,
+              "z": 0.41033602,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 13,
+              "x": 0.014010072,
+              "y": 1.3688937,
+              "z": -0.042693138,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 14,
+              "x": 0.18707508,
+              "y": 1.3497858,
+              "z": 0.0023783445,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 15,
+              "x": -0.17948738,
+              "y": 1.331277,
+              "z": -0.031096697,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 16,
+              "x": 0.066013455,
+              "y": 0.04,
+              "z": -0.22092628,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 17,
+              "x": -0.027991742,
+              "y": 0.07805881,
+              "z": 0.4625218,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 18,
+              "x": 0.01882261,
+              "y": 1.4525136,
+              "z": -0.057911396,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 19,
+              "x": 0.22586352,
+              "y": 1.1042666,
+              "z": 0.13212681,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 20,
+              "x": -0.1952315,
+              "y": 1.0514292,
+              "z": -0.12166762,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 21,
+              "x": 0.0048383474,
+              "y": 1.5366852,
+              "z": -0.04674542,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#C8C8D2",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 22,
+              "x": 0.18244195,
+              "y": 1.0440294,
+              "z": 0.306486,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 23,
+              "x": -0.22381562,
+              "y": 0.86365473,
+              "z": -0.122023344,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 24,
+              "x": 0.16073114,
+              "y": 1.0139105,
+              "z": 0.3936659,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 25,
+              "x": -0.23810768,
+              "y": 0.76976764,
+              "z": -0.122201204,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 26,
+              "x": 0.1520856,
+              "y": 1.0261394,
+              "z": 0.43608415,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 27,
+              "x": 0.12652528,
+              "y": 1.0277352,
+              "z": 0.43041456,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 28,
+              "x": -0.2608366,
+              "y": 0.7438691,
+              "z": -0.12845469,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 29,
+              "x": -0.24624568,
+              "y": 0.7301237,
+              "z": -0.12456083,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 30,
+              "x": 0.14114153,
+              "y": 1.0339344,
+              "z": 0.46977115,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#4696E6",
+              "heavy": false,
+              "transparent": false
+            },
+            {
+              "type": "Verlet",
+              "id": 31,
+              "x": -0.27640334,
+              "y": 0.7211358,
+              "z": -0.134624,
+              "radius": 0.04,
+              "mass": 2.2580645,
+              "color": "#EB823C",
+              "heavy": false,
+              "transparent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "constraints": [
@@ -2884,1108 +2889,5 @@
       [9.51391, 17.2264, 31.5369, 7.19885, -7.29451, -7.51525, -5.26517, 2.74057, 5.68504, -1.72528, 3.29349, 3.60758, 1.27442, 1.64365, 0.747595, -21.5448, -1.99955, -10.8224, 27.7528, -1.82191, 9.13949, 13.0713, -0.709271, 5.13583, 5.20909E-14, -2.42517E-14, -22.0742, 26.5487, -83.4699, 53.1492, -26.0425, -33.5526, -23.4556, 7.12502, -6.74769, -53.3281, 5.20909E-14, -2.42517E-14, -52.586, 13.865, 69.6928, 4.44232, -29.2051, -8.55198, -17.322, 7.12502, 17.3777, 11.9212, 15.9288, -1.77153, 30.5978, -5.08889E-14, -0.788421, 14.3911, -12.6185, -40.5278, 2.84987, -12.7861, 18.2763, -15.1495, 13.9434, -14.2793],
       [9.52838, 17.2035, 31.7462, 7.21976, -7.25307, -7.69534, -5.00696, 2.65193, 5.67743, -1.9548, 3.21089, 3.79183, 0.87952, 1.59343, 0.915437, -21.5173, -1.90974, -11.0048, 28.0091, -1.70477, 9.34619, 13.1589, -0.655242, 5.28498, 1.15894E-14, 2.42517E-14, -22.2221, 26.8545, -83.406, 53.2301, -25.3221, -33.5071, -23.1953, 7.12502, -6.70372, -53.0692, 1.15894E-14, 2.42517E-14, -53.6984, 13.8185, 69.5162, 4.20056, -28.8655, -8.10198, -17.1259, 7.12502, 17.8107, 12.0785, 16.6673, -1.73349, 30.5411, -6.36111E-15, -0.278664, 14.5031, -13.282, -39.8797, 2.72343, -12.7633, 17.8144, -14.6195, 14.7249, -11.395]
     ]
-  },
-  "tests": [
-    {
-      "skeletonFile": "07.asf",
-      "motionFile": "07_01.amc",
-      "skeletonPath": "C:\\Users\\bjorn\\source\\repos\\Verlet\\MotionData\\07.asf",
-      "motionPath": "C:\\Users\\bjorn\\source\\repos\\Verlet\\MotionData\\07_01.amc",
-      "restPose": false,
-      "frameRate": 120,
-      "frameCount": 316,
-      "scale": 0.0564444437623024,
-      "time": 0,
-      "lastSubStep": 0.0020833334,
-      "started": false,
-      "playedFrames": 0,
-      "frame": 1,
-      "frameNumber": 1,
-      "loop": 1,
-      "turnPerLoopDegrees": 0.0487795835462179,
-      "rootPosition": [
-        -0.0024916232,
-        0.9140667,
-        -0.05938852
-      ],
-      "headingDegrees": 4.922459350862816,
-      "forward": [
-        0.08580747,
-        -0,
-        0.9963117
-      ],
-      "joints": [
-        {
-          "name": "root",
-          "position": [
-            -0.0024916232,
-            0.9140667,
-            -0.05938852
-          ],
-          "previousPosition": [
-            -0.0024916232,
-            0.9140667,
-            -0.05938852
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lhipjoint",
-          "position": [
-            0.11153987,
-            0.8188852,
-            -0.03020525
-          ],
-          "previousPosition": [
-            0.11153987,
-            0.8188852,
-            -0.03020525
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rhipjoint",
-          "position": [
-            -0.08706078,
-            0.8060381,
-            -0.013100743
-          ],
-          "previousPosition": [
-            -0.08706078,
-            0.8060381,
-            -0.013100743
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lowerback",
-          "position": [
-            0.0040098727,
-            1.0402259,
-            -0.06472802
-          ],
-          "previousPosition": [
-            0.0040098727,
-            1.0402259,
-            -0.06472802
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lfemur",
-          "position": [
-            0.07700214,
-            0.47882527,
-            -0.21977079
-          ],
-          "previousPosition": [
-            0.07700214,
-            0.47882527,
-            -0.21977079
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rfemur",
-          "position": [
-            -0.058198422,
-            0.4700177,
-            0.20905352
-          ],
-          "previousPosition": [
-            -0.058198422,
-            0.4700177,
-            0.20905352
-          ],
-          "heavy": false
-        },
-        {
-          "name": "upperback",
-          "position": [
-            0.010936946,
-            1.1633747,
-            -0.07968831
-          ],
-          "previousPosition": [
-            0.010936946,
-            1.1633747,
-            -0.07968831
-          ],
-          "heavy": false
-        },
-        {
-          "name": "ltibia",
-          "position": [
-            0.04006812,
-            0.11517099,
-            -0.42248905
-          ],
-          "previousPosition": [
-            0.04006812,
-            0.11517099,
-            -0.42248905
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rtibia",
-          "position": [
-            -0.047655642,
-            0.06850408,
-            0.23390734
-          ],
-          "previousPosition": [
-            -0.047655642,
-            0.06850408,
-            0.23390734
-          ],
-          "heavy": false
-        },
-        {
-          "name": "thorax",
-          "position": [
-            0.0060266554,
-            1.2880275,
-            -0.08619845
-          ],
-          "previousPosition": [
-            0.0060266554,
-            1.2880275,
-            -0.08619845
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lfoot",
-          "position": [
-            0.05410716,
-            0.043713994,
-            -0.33622372
-          ],
-          "previousPosition": [
-            0.05410716,
-            0.043713994,
-            -0.33622372
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rfoot",
-          "position": [
-            -0.03527242,
-            0.049666695,
-            0.3509475
-          ],
-          "previousPosition": [
-            -0.03527242,
-            0.049666695,
-            0.3509475
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lowerneck",
-          "position": [
-            0.011518449,
-            1.3688937,
-            -0.10208166
-          ],
-          "previousPosition": [
-            0.011518449,
-            1.3688937,
-            -0.10208166
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lclavicle",
-          "position": [
-            0.18458346,
-            1.3497858,
-            -0.057010174
-          ],
-          "previousPosition": [
-            0.18458346,
-            1.3497858,
-            -0.057010174
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rclavicle",
-          "position": [
-            -0.181979,
-            1.331277,
-            -0.090485215
-          ],
-          "previousPosition": [
-            -0.181979,
-            1.331277,
-            -0.090485215
-          ],
-          "heavy": false
-        },
-        {
-          "name": "ltoes",
-          "position": [
-            0.06352183,
-            0.04,
-            -0.2803148
-          ],
-          "previousPosition": [
-            0.06352183,
-            0.04,
-            -0.2803148
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rtoes",
-          "position": [
-            -0.030483365,
-            0.07805881,
-            0.40313327
-          ],
-          "previousPosition": [
-            -0.030483365,
-            0.07805881,
-            0.40313327
-          ],
-          "heavy": false
-        },
-        {
-          "name": "upperneck",
-          "position": [
-            0.016330987,
-            1.4525136,
-            -0.117299914
-          ],
-          "previousPosition": [
-            0.016330987,
-            1.4525136,
-            -0.117299914
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lhumerus",
-          "position": [
-            0.2233719,
-            1.1042666,
-            0.07273829
-          ],
-          "previousPosition": [
-            0.2233719,
-            1.1042666,
-            0.07273829
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rhumerus",
-          "position": [
-            -0.19772312,
-            1.0514292,
-            -0.18105614
-          ],
-          "previousPosition": [
-            -0.19772312,
-            1.0514292,
-            -0.18105614
-          ],
-          "heavy": false
-        },
-        {
-          "name": "head",
-          "position": [
-            0.0023467243,
-            1.5366852,
-            -0.10613394
-          ],
-          "previousPosition": [
-            0.0023467243,
-            1.5366852,
-            -0.10613394
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lradius",
-          "position": [
-            0.17995033,
-            1.0440294,
-            0.24709749
-          ],
-          "previousPosition": [
-            0.17995033,
-            1.0440294,
-            0.24709749
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rradius",
-          "position": [
-            -0.22630724,
-            0.86365473,
-            -0.18141186
-          ],
-          "previousPosition": [
-            -0.22630724,
-            0.86365473,
-            -0.18141186
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lwrist",
-          "position": [
-            0.15823951,
-            1.0139105,
-            0.3342774
-          ],
-          "previousPosition": [
-            0.15823951,
-            1.0139105,
-            0.3342774
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rwrist",
-          "position": [
-            -0.2405993,
-            0.76976764,
-            -0.18158972
-          ],
-          "previousPosition": [
-            -0.2405993,
-            0.76976764,
-            -0.18158972
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lhand",
-          "position": [
-            0.14959398,
-            1.0261394,
-            0.37669563
-          ],
-          "previousPosition": [
-            0.14959398,
-            1.0261394,
-            0.37669563
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lthumb",
-          "position": [
-            0.12403366,
-            1.0277352,
-            0.37102604
-          ],
-          "previousPosition": [
-            0.12403366,
-            1.0277352,
-            0.37102604
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rhand",
-          "position": [
-            -0.26332822,
-            0.7438691,
-            -0.1878432
-          ],
-          "previousPosition": [
-            -0.26332822,
-            0.7438691,
-            -0.1878432
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rthumb",
-          "position": [
-            -0.2487373,
-            0.7301237,
-            -0.18394935
-          ],
-          "previousPosition": [
-            -0.2487373,
-            0.7301237,
-            -0.18394935
-          ],
-          "heavy": false
-        },
-        {
-          "name": "lfingers",
-          "position": [
-            0.13864991,
-            1.0339344,
-            0.41038263
-          ],
-          "previousPosition": [
-            0.13864991,
-            1.0339344,
-            0.41038263
-          ],
-          "heavy": false
-        },
-        {
-          "name": "rfingers",
-          "position": [
-            -0.27889496,
-            0.7211358,
-            -0.19401252
-          ],
-          "previousPosition": [
-            -0.27889496,
-            0.7211358,
-            -0.19401252
-          ],
-          "heavy": false
-        }
-      ],
-      "verlets": [
-        {
-          "position": [
-            0,
-            32,
-            0
-          ],
-          "previousPosition": [
-            0,
-            32,
-            0
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": true
-        },
-        {
-          "position": [
-            -0.0024916232,
-            0.9140667,
-            -0.05938852
-          ],
-          "previousPosition": [
-            -0.0024916232,
-            0.9140667,
-            -0.05938852
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.11153987,
-            0.8188852,
-            -0.03020525
-          ],
-          "previousPosition": [
-            0.11153987,
-            0.8188852,
-            -0.03020525
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.08706078,
-            0.8060381,
-            -0.013100743
-          ],
-          "previousPosition": [
-            -0.08706078,
-            0.8060381,
-            -0.013100743
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.0040098727,
-            1.0402259,
-            -0.06472802
-          ],
-          "previousPosition": [
-            0.0040098727,
-            1.0402259,
-            -0.06472802
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.07700214,
-            0.47882527,
-            -0.21977079
-          ],
-          "previousPosition": [
-            0.07700214,
-            0.47882527,
-            -0.21977079
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.058198422,
-            0.4700177,
-            0.20905352
-          ],
-          "previousPosition": [
-            -0.058198422,
-            0.4700177,
-            0.20905352
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.010936946,
-            1.1633747,
-            -0.07968831
-          ],
-          "previousPosition": [
-            0.010936946,
-            1.1633747,
-            -0.07968831
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.04006812,
-            0.11517099,
-            -0.42248905
-          ],
-          "previousPosition": [
-            0.04006812,
-            0.11517099,
-            -0.42248905
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.047655642,
-            0.06850408,
-            0.23390734
-          ],
-          "previousPosition": [
-            -0.047655642,
-            0.06850408,
-            0.23390734
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.0060266554,
-            1.2880275,
-            -0.08619845
-          ],
-          "previousPosition": [
-            0.0060266554,
-            1.2880275,
-            -0.08619845
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.05410716,
-            0.043713994,
-            -0.33622372
-          ],
-          "previousPosition": [
-            0.05410716,
-            0.043713994,
-            -0.33622372
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.03527242,
-            0.049666695,
-            0.3509475
-          ],
-          "previousPosition": [
-            -0.03527242,
-            0.049666695,
-            0.3509475
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.011518449,
-            1.3688937,
-            -0.10208166
-          ],
-          "previousPosition": [
-            0.011518449,
-            1.3688937,
-            -0.10208166
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.18458346,
-            1.3497858,
-            -0.057010174
-          ],
-          "previousPosition": [
-            0.18458346,
-            1.3497858,
-            -0.057010174
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.181979,
-            1.331277,
-            -0.090485215
-          ],
-          "previousPosition": [
-            -0.181979,
-            1.331277,
-            -0.090485215
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.06352183,
-            0.04,
-            -0.2803148
-          ],
-          "previousPosition": [
-            0.06352183,
-            0.04,
-            -0.2803148
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.030483365,
-            0.07805881,
-            0.40313327
-          ],
-          "previousPosition": [
-            -0.030483365,
-            0.07805881,
-            0.40313327
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.016330987,
-            1.4525136,
-            -0.117299914
-          ],
-          "previousPosition": [
-            0.016330987,
-            1.4525136,
-            -0.117299914
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.2233719,
-            1.1042666,
-            0.07273829
-          ],
-          "previousPosition": [
-            0.2233719,
-            1.1042666,
-            0.07273829
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.19772312,
-            1.0514292,
-            -0.18105614
-          ],
-          "previousPosition": [
-            -0.19772312,
-            1.0514292,
-            -0.18105614
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.0023467243,
-            1.5366852,
-            -0.10613394
-          ],
-          "previousPosition": [
-            0.0023467243,
-            1.5366852,
-            -0.10613394
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.17995033,
-            1.0440294,
-            0.24709749
-          ],
-          "previousPosition": [
-            0.17995033,
-            1.0440294,
-            0.24709749
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.22630724,
-            0.86365473,
-            -0.18141186
-          ],
-          "previousPosition": [
-            -0.22630724,
-            0.86365473,
-            -0.18141186
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.15823951,
-            1.0139105,
-            0.3342774
-          ],
-          "previousPosition": [
-            0.15823951,
-            1.0139105,
-            0.3342774
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.2405993,
-            0.76976764,
-            -0.18158972
-          ],
-          "previousPosition": [
-            -0.2405993,
-            0.76976764,
-            -0.18158972
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.14959398,
-            1.0261394,
-            0.37669563
-          ],
-          "previousPosition": [
-            0.14959398,
-            1.0261394,
-            0.37669563
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.12403366,
-            1.0277352,
-            0.37102604
-          ],
-          "previousPosition": [
-            0.12403366,
-            1.0277352,
-            0.37102604
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.26332822,
-            0.7438691,
-            -0.1878432
-          ],
-          "previousPosition": [
-            -0.26332822,
-            0.7438691,
-            -0.1878432
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.2487373,
-            0.7301237,
-            -0.18394935
-          ],
-          "previousPosition": [
-            -0.2487373,
-            0.7301237,
-            -0.18394935
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0.13864991,
-            1.0339344,
-            0.41038263
-          ],
-          "previousPosition": [
-            0.13864991,
-            1.0339344,
-            0.41038263
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            -0.27889496,
-            0.7211358,
-            -0.19401252
-          ],
-          "previousPosition": [
-            -0.27889496,
-            0.7211358,
-            -0.19401252
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": false
-        },
-        {
-          "position": [
-            0,
-            0.755134,
-            0
-          ],
-          "previousPosition": [
-            0,
-            0.755134,
-            0
-          ],
-          "velocity": [
-            0,
-            0,
-            0
-          ],
-          "heavy": true
-        }
-      ],
-      "scene": {
-        "version": 3,
-        "verlets": [],
-        "constraints": []
-      },
-      "camera": {
-        "target": [
-          0,
-          32,
-          0
-        ],
-        "eye": [
-          -21084.824,
-          32,
-          -0.00092164695
-        ],
-        "yaw": -90.00000250447816,
-        "pitch": 0,
-        "distance": 21084.824,
-        "minDistance": 2108.4824,
-        "maxDistance": 421696.5,
-        "fieldOfViewDegrees": 0.20000001179093987
-      },
-      "bowlCenter": [
-        0,
-        32,
-        0
-      ],
-      "bowlRadius": 32,
-      "gravity": [
-        0,
-        -9.81,
-        0
-      ],
-      "subSteps": 8,
-      "solverIterations": 10,
-      "motionStrength": 0.05,
-      "lockRoot": false,
-      "running": false,
-      "stepping": false
-    }
-  ]
+  }
 }

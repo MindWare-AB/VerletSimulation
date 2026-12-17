@@ -76,9 +76,10 @@ namespace VerletCore
         ///
         /// Simuleringen räknar inte om kroppen av sig själv: anropa Update när de inre har flyttats, till exempel
         /// efter varje steg. Utan inre Verlets får kroppen radien 0 och hastigheten 0, och står kvar där den är.
+        /// En subklass får räkna läget på ett annat sätt, se <see cref="TestBody"/>.
         /// </summary>
         /// <exception cref="InvalidOperationException">Om en OuterBody har lagts inuti kroppen.</exception>
-        public void Update()
+        public virtual void Update()
         {
             EnsureAllowedInside();
             foreach (var verlet in Inner)
