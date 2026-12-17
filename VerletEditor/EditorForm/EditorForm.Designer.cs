@@ -31,6 +31,8 @@ namespace VerletEditor
             menuStrip = new MenuStrip();
             fileMenu = new ToolStripMenuItem();
             newMenuItem = new ToolStripMenuItem();
+            newInnerMenuItem = new ToolStripMenuItem();
+            newOuterMenuItem = new ToolStripMenuItem();
             openMenuItem = new ToolStripMenuItem();
             saveMenuItem = new ToolStripMenuItem();
             saveAsMenuItem = new ToolStripMenuItem();
@@ -103,9 +105,20 @@ namespace VerletEditor
             //
             // newMenuItem
             //
+            newMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newInnerMenuItem, newOuterMenuItem });
             newMenuItem.Name = "newMenuItem";
-            newMenuItem.ShortcutKeys = Keys.Control | Keys.N;
-            newMenuItem.Text = "&New Empty Scene";
+            newMenuItem.Text = "&New";
+            //
+            // newInnerMenuItem
+            //
+            newInnerMenuItem.Name = "newInnerMenuItem";
+            newInnerMenuItem.ShortcutKeys = Keys.Control | Keys.N;
+            newInnerMenuItem.Text = "&Inner";
+            //
+            // newOuterMenuItem
+            //
+            newOuterMenuItem.Name = "newOuterMenuItem";
+            newOuterMenuItem.Text = "&Outer";
             //
             // openMenuItem
             //
@@ -117,7 +130,7 @@ namespace VerletEditor
             //
             saveMenuItem.Name = "saveMenuItem";
             saveMenuItem.ShortcutKeys = Keys.Control | Keys.S;
-            saveMenuItem.Text = "&Save";
+            saveMenuItem.Text = "&Save Body";
             //
             // saveAsMenuItem
             //
@@ -321,7 +334,7 @@ namespace VerletEditor
             //
             testIterateMenuItem.Name = "testIterateMenuItem";
             testIterateMenuItem.ShortcutKeys = Keys.F6;
-            testIterateMenuItem.Text = "&Iterate";
+            testIterateMenuItem.Text = "&Iterate Body";
             //
             // testResetViewMenuItem
             //
@@ -448,6 +461,8 @@ namespace VerletEditor
         private MenuStrip menuStrip;
         private ToolStripMenuItem fileMenu;
         private ToolStripMenuItem newMenuItem;
+        private ToolStripMenuItem newInnerMenuItem;
+        private ToolStripMenuItem newOuterMenuItem;
         private ToolStripMenuItem openMenuItem;
         private ToolStripMenuItem saveMenuItem;
         private ToolStripMenuItem saveAsMenuItem;

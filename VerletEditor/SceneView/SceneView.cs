@@ -96,6 +96,47 @@ namespace VerletEditor
             ErrorReported?.Invoke(this, message);
         }
 
+        /// <summary>
+        /// Man försökte skapa eller lägga en Body där den inte får ligga; texten förklarar varför. En Body får inte
+        /// ligga i en annan Body, utom en InnerBody i en InnerBody, se Body.NestingRule.
+        /// </summary>
+        public event EventHandler<string>? BodyRuleBroken;
+
+        internal void ReportBodyRule(string message)
+        {
+            StatusMessage = "En Body kan inte ligga där. Ändringen gjordes inte.";
+            BodyRuleBroken?.Invoke(this, message);
+        }
+
+        /// <summary>
+        /// Kontrollerar att scenen har en yttersta Body, som nya Verlets kan läggas i. Saknas den visas ett
+        /// felmeddelande om att File > New > Inner eller Outer behövs först, och false returneras.
+        /// </summary>
+        internal bool RequireRootBody(string what)
+        {
+            if (Scene == null) return false;
+            if (Scene.RootBody != null) return true;
+            ReportBodyRule($"{what} gjordes inte: scenen saknar en Body, och en Verlet får aldrig stå fristående.\n\n" +
+                "Skapa en scen med en Body med File > New > Inner eller File > New > Outer först.");
+            return false;
+        }
+
+        /// <summary>
+        /// Kontrollerar att scenen följer regeln för kroppar i kroppar efter en ändring som har lagt till Verlets och
+        /// constraints sist i scenen. Bryter den mot regeln tas de bort igen, så att scenen blir som före ändringen,
+        /// ett felmeddelande visas, och false returneras.
+        /// </summary>
+        internal bool KeepIfNestingAllowed(int verletsBefore, int constraintsBefore, string what)
+        {
+            if (Scene == null || SceneBodies.NestingError(Scene) is not { } error) return true;
+            Scene.Verlets.RemoveRange(verletsBefore, Scene.Verlets.Count - verletsBefore);
+            Scene.Constraints.RemoveRange(constraintsBefore, Scene.Constraints.Count - constraintsBefore);
+            Composites.ResetCompositePositions();
+            ReportBodyRule($"{what} gjordes inte.\n\n{error}");
+            Invalidate();
+            return false;
+        }
+
         /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
         public event EventHandler<string>? IterationFailed;
 
@@ -314,5 +355,11 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneIterator.IterateConstraints"/>
         public void IterateConstraints() => Iterator.IterateConstraints();
+
+        /// <inheritdoc cref="SceneIterator.UpdateBodies"/>
+        public bool UpdateBodies() => Iterator.UpdateBodies();
+
+        /// <inheritdoc cref="SceneIterator.UpdateBodiesIfValid"/>
+        public string? UpdateBodiesIfValid() => Iterator.UpdateBodiesIfValid();
     }
 }

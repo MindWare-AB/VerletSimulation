@@ -1,0 +1,70 @@
+{
+  "version": 3,
+  "verlets": [
+    {
+      "id": 4,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "radius": 0.001,
+      "mass": 9,
+      "color": "#1E90FF",
+      "heavy": false,
+      "transparent": true,
+      "body": "inner"
+    },
+    {
+      "id": 1,
+      "x": 0.90573,
+      "y": -1.1737523,
+      "z": 0,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "heavy": false,
+      "transparent": false,
+      "parent": 4
+    },
+    {
+      "id": 2,
+      "x": -0.6284658,
+      "y": 0.16327788,
+      "z": 0,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "heavy": false,
+      "transparent": false,
+      "parent": 4
+    },
+    {
+      "id": 3,
+      "x": 1.2256314,
+      "y": 0.31065923,
+      "z": 0,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "heavy": false,
+      "transparent": false,
+      "parent": 4
+    }
+  ],
+  "constraints": [
+    {
+      "type": "inside",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "type": "inside",
+      "a": 2,
+      "b": 4
+    },
+    {
+      "type": "inside",
+      "a": 3,
+      "b": 4
+    }
+  ]
+}

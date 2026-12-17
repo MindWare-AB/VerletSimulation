@@ -27,17 +27,29 @@ namespace VerletEditor
         public float IterateTolerance { get; set; } = DefaultIterateTolerance;
 
         /// <summary>
-        /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda inom
+        /// Constraint > Iterate: räknar ut radie och position för scenens kroppar, se <see cref="SceneBodies.Update"/>,
+        /// och flyttar sedan Verlets upprepade gånger tills alla constraints är uppfyllda inom
         /// <see cref="IterateTolerance"/>. Varje varv löser alla constraints en gång, med samma constraint-klasser
         /// som simuleringen, men utan gravitation och utan rörelse mellan varven. Tunga Verlets flyttas inte,
-        /// eftersom deras inversa massa är 0. Lyckas det skrivs de nya positionerna tillbaka till scenen och vyn
-        /// ritas om. Är inte alla constraints uppfyllda när <see cref="MaxIterations"/> varv är nådda avbryts
-        /// iterationen: scenen lämnas som den var, och ett felmeddelande med det största felet visas.
+        /// eftersom deras inversa massa är 0. Lyckas det skrivs de nya positionerna tillbaka till scenen, kropparna
+        /// räknas ut igen ur de nya positionerna, och vyn ritas om. Är inte alla constraints uppfyllda när
+        /// <see cref="MaxIterations"/> varv är nådda avbryts iterationen: scenen lämnas som den var, och ett
+        /// felmeddelande med det största felet visas. Innehåller en OuterBody färre än tre Verlets visas ett
+        /// felmeddelande, och inget räknas eller flyttas.
         /// </summary>
         public void IterateConstraints()
         {
-            if (_owner.Scene == null || _owner.Scene.Constraints.Count == 0) return;
+            if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
+            if (!UpdateBodies()) return;
+            if (_owner.Scene.Constraints.Count == 0)
+            {
+                _owner.SetStatusMessage("Iterate: kropparnas radie och position är uträknade. Det finns inga constraints.");
+                _owner.RaiseSceneChanged(EventArgs.Empty);
+                _owner.RaiseSelectionChanged(EventArgs.Empty);
+                _owner.Invalidate();
+                return;
+            }
 
             var built = SceneBuilder.Build(_owner.Scene);
             int rounds = 0;
@@ -51,6 +63,10 @@ namespace VerletEditor
 
             if (worst > IterateTolerance)
             {
+                // Scenen lämnas som den var, även kropparna.
+                foreach (var (body, position, radius) in _bodiesBefore) (body.Position, body.Radius) = (position, radius);
+                _owner.Composites.ResetCompositePositions();
+
                 WorstError(built.Constraints, out var worstConstraint);
                 int index = worstConstraint != null ? built.Constraints.IndexOf(worstConstraint) : -1;
                 var c = index >= 0 ? _owner.Scene.Constraints[index] : null;
@@ -77,16 +93,57 @@ namespace VerletEditor
                 moved++;
             }
 
+            SceneBodies.Update(_owner.Scene);
+
             _owner.SetStatusMessage(rounds == 0
                 ? "Iterate: alla constraints var redan uppfyllda."
                 : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.");
 
             _owner.Composites.ResetCompositePositions(); // de inre har flyttats av sina constraints, inte med ringen
             _owner.Viewport.GrowToFit();
-            if (moved > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.RaiseSceneChanged(EventArgs.Empty); // kropparna kan ha ändrats även om inga Verlets flyttades
             _owner.RaiseSelectionChanged(EventArgs.Empty); // så att positionerna i egenskapsfönstret följer med
             _owner.Invalidate();
             _owner.Update(); // rita om direkt
+        }
+
+        /// <summary>
+        /// Räknar ut radie och position för scenens kroppar, som <see cref="UpdateBodies"/>, men utan felmeddelande:
+        /// går de inte att räkna ut, t.ex. för att en OuterBody har färre än tre Verlets, lämnas de som de var och
+        /// felet returneras. Annars null. Används av File > Save Body, så att kropparna sparas där deras Verlets är.
+        /// </summary>
+        public string? UpdateBodiesIfValid()
+        {
+            if (_owner.Scene == null) return null;
+            if (SceneBodies.Validate(_owner.Scene) is { } error) return error;
+            SceneBodies.Update(_owner.Scene);
+            _owner.Composites.ResetCompositePositions();
+            _owner.Invalidate();
+            return null;
+        }
+
+        // Kropparnas radie och position före senaste UpdateBodies, så att de kan återställas om Iterate misslyckas.
+        private List<(SceneVerlet body, Vector3 position, float radius)> _bodiesBefore = [];
+
+        /// <summary>
+        /// Räknar ut radie och position för scenens kroppar, se <see cref="SceneBodies.Update"/>, som Iterate gör
+        /// innan något annat. Innehåller en OuterBody färre än tre Verlets räknas inget ut: ett felmeddelande visas,
+        /// och false returneras, så att Iterate inte körs.
+        /// </summary>
+        public bool UpdateBodies()
+        {
+            if (_owner.Scene == null) return false;
+            if (SceneBodies.Validate(_owner.Scene) is { } error)
+            {
+                _owner.SetStatusMessage("Iterate kördes inte: en OuterBody har färre än tre Verlets.");
+                _owner.RaiseIterationFailed(error + "\n\nIterate kördes inte. Lägg till Verlets i den, så att den har minst tre.");
+                _owner.Invalidate();
+                return false;
+            }
+            _bodiesBefore = SceneBodies.All(_owner.Scene).Select(b => (b, b.Position, b.Radius)).ToList();
+            SceneBodies.Update(_owner.Scene);
+            _owner.Composites.ResetCompositePositions(); // kropparna har flyttats till sina Verlets, inte tvärtom
+            return true;
         }
 
         /// <summary>Ett fel i meter som text: i millimeter, eller i meter när det är stort.</summary>

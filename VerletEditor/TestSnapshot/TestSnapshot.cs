@@ -3,7 +3,7 @@ namespace VerletEditor
     /// <summary>
     /// Allt som behövs för att återskapa rörelsen i ett testfönster: rörelsefilerna, var i rörelsen den är,
     /// kroppens position, riktning och leder, skålen, kameran och simuleringens inställningar. Sparas i scenfilen med
-    /// File > Save och Save As, i fältet "tests", ett för varje öppet testfönster, och File > Open öppnar ett
+    /// File > Save Body och Save As, i fältet "tests", ett för varje öppet testfönster, och File > Open öppnar ett
     /// testfönster för vart och ett, i exakt samma tillstånd. Längder i meter och vinklar i grader.
     /// </summary>
     public sealed class TestSnapshot
@@ -43,7 +43,7 @@ namespace VerletEditor
         public float LastSubStep { get; set; }
 
         /// <summary>
-        /// Om testet hade startats, med Test > Iterate, Next eller Previous. Annars har kroppen inte lyfts in i skålen
+        /// Om testet hade startats, med Test > Iterate Body, Next eller Previous. Annars har kroppen inte lyfts in i skålen
         /// än, och det görs när det startas.
         /// </summary>
         public bool Started { get; set; }

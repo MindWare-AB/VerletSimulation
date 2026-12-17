@@ -30,6 +30,9 @@ public static class SavedSceneFile
         var saved = JsonSerializer.Deserialize<SavedScene>(File.ReadAllText(path), JsonOptions);
         if (saved == null || saved.Format != FormatName || saved.Scene == null)
             throw new InvalidDataException($"{Path.GetFileName(path)} är inte en fil som VerletMotion har sparat.");
+        // I version 1 hette bollarna "bodies".
+        if (saved.Version1Balls is { Count: > 0 } old && saved.Balls.Count == 0) saved.Balls = old;
+        saved.Version1Balls = null;
         return saved;
     }
 }

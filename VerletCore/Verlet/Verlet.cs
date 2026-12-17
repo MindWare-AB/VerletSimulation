@@ -24,7 +24,8 @@ namespace VerletCore
         /// </summary>
         public Vector3 Velocity { get; set; }
 
-        public Color Color { get; set; }
+        /// <summary>Färgen den ritas med. Virtuell, så att en subklass kan ha en fast färg, som <see cref="InnerBody"/>.</summary>
+        public virtual Color Color { get; set; }
 
         /// <summary>
         /// Tung Verlet, t.ex. den stora behållaren: påverkas varken av gravitation, kollisioner eller
@@ -32,8 +33,11 @@ namespace VerletCore
         /// </summary>
         public bool IsHeavy { get; set; }
 
-        /// <summary>Ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns. Påverkar inte fysiken.</summary>
-        public bool IsTransparent { get; set; }
+        /// <summary>
+        /// Ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns. Påverkar inte fysiken.
+        /// Virtuell, så att en subklass alltid kan vara transparent, som <see cref="InnerBody"/>.
+        /// </summary>
+        public virtual bool IsTransparent { get; set; }
 
         /// <summary>Verlets som ligger inuti den här Verleten, t.ex. bollarna i skålen eller de tre inre i en Ball.</summary>
         public List<Verlet> Inner { get; } = new();

@@ -33,27 +33,15 @@ namespace VerletEditor
             DrawVerlets(g, _owner.Scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
             DrawVerlets(g, _owner.Scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
             foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
-            {
-                var c = _owner.Viewport.ToScreen(v);
-                float r = _owner.Viewport.ScreenRadius(v);
-                using var fill = new SolidBrush(Color.FromArgb(22, v.Color));
-                using var pen = new Pen(v.Color, width * 1.5f);
-                if (!v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
-                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Heavy) DrawPin(g, c, v.Color);
-            }
+                DrawBody(g, v, _owner.Viewport.ToScreen(v), _owner.Viewport.ScreenRadius(v), width * 1.5f);
 
-            // Scenens egen Verlet: den minsta ringen runt Verlets på översta nivån, uträknad på nytt varje
-            // gång, så att den följer när de flyttas, läggs till, tas bort eller ändrar radie. Den sparas
-            // i filen och blir den sammansatta Verleten när scenen importeras, men kan inte markeras här.
-            var top = _owner.Scene.Verlets.Where(v => v.Parent == null).ToList();
-            if (top.Count > 0)
+            // Scenens yttersta Body, som Verlets på översta nivån ingår i. Den ritas med den radie och position som
+            // räknades ut vid senaste Iterate, och kan inte markeras här.
+            if (_owner.Scene.RootBody is { } root)
             {
-                var (rootCenter, rootRadius) = SceneRoot.Enclosing(top);
-                var c = _owner.Viewport.ToScreen(_owner.Viewport.PlaneOf(rootCenter));
-                float r = MathF.Max(2f, rootRadius * _owner.Viewport.PixelsPerMeter);
-                using var pen = new Pen(Color.FromArgb(150, CompositeColor), width);
-                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+                var c = _owner.Viewport.ToScreen(_owner.Viewport.PlaneOf(root.Position));
+                float r = MathF.Max(2f, root.Radius * _owner.Viewport.PixelsPerMeter);
+                DrawBody(g, root, c, r, width);
             }
 
             // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg.
@@ -190,6 +178,22 @@ namespace VerletEditor
         /// Ritar Verlets: behållare först, de största längst bak, genomskinliga så att det som är inuti
         /// syns, och sedan övriga fyllda, sorterade efter den dolda koordinaten.
         /// </summary>
+        /// <summary>
+        /// Ritar en Body som en ring. En InnerBody ritas alltid genomskinlig och blå, som <see cref="InnerBody"/>;
+        /// en OuterBody, eller en sammansatt Verlet, i sin egen färg, fylld om den inte är genomskinlig.
+        /// </summary>
+        private void DrawBody(Graphics g, SceneVerlet v, PointF c, float r, float penWidth)
+        {
+            var kind = v == _owner.Scene?.RootBody || _owner.Scene == null ? v.Body : SceneBodies.KindOf(_owner.Scene, v);
+            bool isInner = kind == SceneBodyKind.Inner;
+            var color = isInner ? InnerBody.InnerBodyColor : v.Color;
+            using var fill = new SolidBrush(Color.FromArgb(22, color));
+            using var pen = new Pen(color, penWidth);
+            if (!isInner && !v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+            g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+            if (v.Heavy) DrawPin(g, c, color);
+        }
+
         private void DrawVerlets(Graphics g, IEnumerable<SceneVerlet> verlets, HashSet<int> containers, float width)
         {
             var list = verlets.ToList();

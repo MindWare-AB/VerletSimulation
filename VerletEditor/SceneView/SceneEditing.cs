@@ -58,7 +58,9 @@ namespace VerletEditor
         {
             if (_owner.Scene == null || _owner.Selection._selectedVerlets.Count == 0) return;
             _owner.Adding.CancelPending();
+            if (!_owner.RequireRootBody("Duplicate")) return;
 
+            int verletsBefore = _owner.Scene.Verlets.Count, constraintsBefore = _owner.Scene.Constraints.Count;
             float shift = _owner.Selection._selectedVerlets.Max(v => v.Radius);
             var copyOf = new Dictionary<int, SceneVerlet>();
             // En sammansatt Verlet kopieras med allt den innehåller, och kopiorna av de inre pekar på kopian.
@@ -92,6 +94,9 @@ namespace VerletEditor
                 }
             }
 
+            // En kopia av en Body hamnar där originalet ligger; får den inte ligga där tas kopiorna bort igen.
+            if (!_owner.KeepIfNestingAllowed(verletsBefore, constraintsBefore, "Duplicate")) return;
+
             var copies = _owner.Selection._selectedVerlets.Select(v => copyOf[v.Id]).ToList();
             _owner.Composites.ResetCompositePositions();
             _owner.Selection.SetSelection(copies, [], copies[^1]);
@@ -124,6 +129,7 @@ namespace VerletEditor
                                                    float radius, float mass, float totalMass, string sourceName)
         {
             if (_owner.Scene == null) return [];
+            if (!_owner.RequireRootBody("Import Motion")) return [];
             _owner.Adding.CancelPending();
             var ids = TestScene.AddSkeletonTo(_owner.Scene, joints, bones, braces, angles, radius, mass);
             var enclosing = TestScene.AddEnclosing(_owner.Scene, ids.Values, totalMass);
@@ -139,6 +145,7 @@ namespace VerletEditor
         public void ImportScene(Scene imported, string sourceName)
         {
             if (_owner.Scene == null) return;
+            if (!_owner.RequireRootBody($"Importen av {sourceName}")) return;
             _owner.Adding.CancelPending();
             if (imported.Verlets.Count == 0)
             {
@@ -146,23 +153,35 @@ namespace VerletEditor
                 return;
             }
 
-            // Den sammansatta Verleten är den importerade scenens egen Verlet: den minsta ringen som helt
-            // omsluter scenens Verlets på översta nivån. En fil från en äldre version, utan den, får en
-            // likadan ring uträknad här.
-            var root = SceneRoot.Detach(imported);
+            // Den sammansatta Verleten är den importerade scenens egen Verlet, dess yttersta Body, med sin sort, radie
+            // och position. Den läggs i den här scenens yttersta Body, och det går bara om regeln för kroppar i kroppar
+            // tillåter det, se SceneBodies.NestingError: en InnerBody får ligga i en InnerBody, men en OuterBody får inte
+            // ligga i någon Body, och ingen Body i en OuterBody. Annars importeras inget, och ett felmeddelande visas.
+            SceneVerlet root;
+            try
+            {
+                root = SceneRoot.Detach(imported);
+            }
+            catch (InvalidDataException ex)
+            {
+                _owner.ReportBodyRule($"{sourceName} importerades inte.\n\n{ex.Message}");
+                return;
+            }
             var top = imported.Verlets.Where(v => v.Parent == null).ToList();
-            var (center, radius) = SceneRoot.Enclosing(top);
+            bool inner = root.Body != SceneBodyKind.Outer;
+            int verletsBefore = _owner.Scene.Verlets.Count, constraintsBefore = _owner.Scene.Constraints.Count;
 
             int nextId = _owner.Scene.NextId();
             var composite = new SceneVerlet
             {
                 Id = nextId++,
-                Position = center,
-                Radius = radius,
-                Mass = root?.Mass ?? top.Sum(v => v.Mass),
-                Color = root?.Color ?? SceneRenderer.CompositeColor,
-                Heavy = root?.Heavy ?? false,
-                Transparent = root?.Transparent ?? false
+                Body = root.Body ?? SceneBodyKind.Inner,
+                Position = root.Position,
+                Radius = root.Radius,
+                Mass = top.Sum(v => v.Mass),
+                Color = root.Color,
+                Heavy = root.Heavy,
+                Transparent = root.Transparent
             };
 
             var idMap = new Dictionary<int, int>();
@@ -182,12 +201,14 @@ namespace VerletEditor
             var constraints = imported.Constraints
                 .Select(c => c.CopyFor(id => idMap[id]))
                 .ToList();
-            // Varje Verlet på översta nivån hålls inuti ringen, så att den sammansatta hänger ihop i simuleringen.
-            constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = idMap[v.Id], B = composite.Id }));
+            // Varje Verlet på översta nivån hålls inuti en InnerBody, så att den hänger ihop i simuleringen. En OuterBody
+            // har sina Verlets utanför sin cirkel och får inga constraints mot dem.
+            if (inner) constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = idMap[v.Id], B = composite.Id }));
 
             _owner.Scene.Verlets.Add(composite);
             _owner.Scene.Verlets.AddRange(copies);
             _owner.Scene.Constraints.AddRange(constraints);
+            if (!_owner.KeepIfNestingAllowed(verletsBefore, constraintsBefore, $"Importen av {sourceName}")) return;
             _owner.Composites.ResetCompositePositions();
 
             _owner.Selection.SetSelection([composite], [], composite);

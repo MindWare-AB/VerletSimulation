@@ -11,8 +11,8 @@ public sealed class SavedScene
     /// <summary>Märker filen som en VerletMotion-fil, så att File > Open känner igen den: <see cref="SavedSceneFile.FormatName"/>.</summary>
     public string Format { get; set; } = "";
 
-    /// <summary>Filformatets version.</summary>
-    public int Version { get; set; } = 1;
+    /// <summary>Filformatets version. I version 1 hette bollarna "bodies", se <see cref="Version1Balls"/>.</summary>
+    public int Version { get; set; } = 2;
 
     /// <summary>Scenen med skålen och kropparna, som simuleringen byggs ur, i VerletCores scenformat.</summary>
     public JsonNode? Scene { get; set; }
@@ -21,7 +21,15 @@ public sealed class SavedScene
     public int Bowl { get; set; }
 
     /// <summary>Kropparna, i den ordning de lades till.</summary>
-    public List<SavedBody> Bodies { get; set; } = [];
+    public List<SavedBall> Balls { get; set; } = [];
+
+    /// <summary>
+    /// Bollarna i en fil av version 1, där fältet hette "bodies". Läses bara: File > Open flyttar dem till
+    /// <see cref="Balls"/>, och de skrivs aldrig.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("bodies")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SavedBall>? Version1Balls { get; set; }
 
     // ---- Simuleringen ----
 

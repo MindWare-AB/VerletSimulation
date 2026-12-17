@@ -17,9 +17,10 @@ namespace VerletEditor
         // I editorn beter den sig som en enda Verlet: den markeras, Ctrl-klickas och dras som en
         // vanlig Verlet, och dess inre Verlets och constraints följer med men kan inte markeras.
 
-        /// <summary>Id för alla sammansatta Verlets: de som någon annan Verlet pekar på med Parent.</summary>
-        internal HashSet<int> CompositeIds() =>
-            _owner.Scene == null ? [] : _owner.Scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
+        /// <summary>Id för alla sammansatta Verlets: kropparna, de som är markerade som Body eller som någon annan Verlet pekar på med Parent.</summary>
+        internal HashSet<int> CompositeIds() => _owner.Scene == null ? [] :
+            _owner.Scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value)
+                .Concat(_owner.Scene.Verlets.Where(v => v.Body != null).Select(v => v.Id)).ToHashSet();
 
         /// <summary>Id för alla inre Verlets, på alla nivåer: de som ingår i en sammansatt Verlet.</summary>
         internal HashSet<int> InnerIds() =>

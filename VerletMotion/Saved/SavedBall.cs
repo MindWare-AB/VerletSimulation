@@ -7,7 +7,7 @@ namespace VerletMotion;
 /// dras mot och om den har startats. Position, riktning, bildruta och varv sparas också, så att filen går att läsa;
 /// File > Open får dem ur Verlets och tiden.
 /// </summary>
-public sealed class SavedBody
+public sealed class SavedBall
 {
     /// <summary>Filen som kroppen lades till från.</summary>
     public string Source { get; set; } = "";
@@ -20,7 +20,7 @@ public sealed class SavedBody
 
     /// <summary>
     /// Om kroppen har startats, så att den redan har lyfts in i skålen. En kropp som inte har startats lyfts in när
-    /// Body > Iterate startar simuleringen.
+    /// Ball > Iterate startar simuleringen.
     /// </summary>
     public bool Started { get; set; }
 

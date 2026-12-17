@@ -25,6 +25,14 @@ namespace VerletCore
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
 
+        /// <summary>
+        /// Scenens yttersta Body, som Verlets på översta nivån, utan Parent, ingår i. Den finns inte bland
+        /// <see cref="Verlets"/> medan scenen redigeras, utan läggs till i filen när scenen sparas, se VerletMotionCores
+        /// SceneRoot. Null i en scen som inte har någon, t.ex. en som byggs av simuleringen.
+        /// </summary>
+        [JsonIgnore]
+        public SceneVerlet? RootBody { get; set; }
+
         public static JsonSerializerOptions JsonOptions { get; } = new()
         {
             WriteIndented = true,
@@ -135,6 +143,12 @@ namespace VerletCore
                     if (!parentOf.TryGetValue(p, out p)) break;
                 }
             }
+            // En Body får inte ligga i en annan Body, på någon nivå, utom en InnerBody i en InnerBody; se Body.NestingRule.
+            var bodies = Verlets.Where(v => v.Body != null).ToDictionary(v => v.Id, v => v.Body!.Value);
+            foreach (var (id, kind) in bodies)
+                for (int p = id; parentOf.TryGetValue(p, out p);)
+                    if (bodies.TryGetValue(p, out var outer) && (kind == SceneBodyKind.Outer || outer == SceneBodyKind.Outer))
+                        throw new InvalidDataException($"{kind}Body {id} ligger i {outer}Body {p}. {Body.NestingRule}");
             foreach (var c in Constraints)
             {
                 if (!ids.Contains(c.A) || !ids.Contains(c.B))

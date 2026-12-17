@@ -36,10 +36,10 @@ partial class Form1
         saveMenuItem = new ToolStripMenuItem();
         fileSeparator = new ToolStripSeparator();
         exitMenuItem = new ToolStripMenuItem();
-        bodyMenu = new ToolStripMenuItem();
-        addBodyMenuItem = new ToolStripMenuItem();
-        iterateBodyMenuItem = new ToolStripMenuItem();
-        stopBodyMenuItem = new ToolStripMenuItem();
+        ballMenu = new ToolStripMenuItem();
+        addBallMenuItem = new ToolStripMenuItem();
+        iterateBallMenuItem = new ToolStripMenuItem();
+        stopBallMenuItem = new ToolStripMenuItem();
         statusStrip = new StatusStrip();
         collisionStatusLabel = new ToolStripStatusLabel();
         menuStrip.SuspendLayout();
@@ -48,7 +48,7 @@ partial class Form1
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, bodyMenu });
+        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, ballMenu });
         menuStrip.Name = "menuStrip";
         //
         // fileMenu
@@ -88,31 +88,31 @@ partial class Form1
         exitMenuItem.Text = "E&xit";
         exitMenuItem.Click += ExitMenuItem_Click;
         //
-        // bodyMenu
+        // ballMenu
         //
-        bodyMenu.DropDownItems.AddRange(new ToolStripItem[] { addBodyMenuItem, iterateBodyMenuItem, stopBodyMenuItem });
-        bodyMenu.Name = "bodyMenu";
-        bodyMenu.Text = "&Body";
+        ballMenu.DropDownItems.AddRange(new ToolStripItem[] { addBallMenuItem, iterateBallMenuItem, stopBallMenuItem });
+        ballMenu.Name = "ballMenu";
+        ballMenu.Text = "&Ball";
         //
-        // addBodyMenuItem
+        // addBallMenuItem
         //
-        addBodyMenuItem.Name = "addBodyMenuItem";
-        addBodyMenuItem.Text = "&Add";
-        addBodyMenuItem.Click += AddBodyMenuItem_Click;
+        addBallMenuItem.Name = "addBallMenuItem";
+        addBallMenuItem.Text = "&Add";
+        addBallMenuItem.Click += AddBallMenuItem_Click;
         //
-        // iterateBodyMenuItem
+        // iterateBallMenuItem
         //
-        iterateBodyMenuItem.Name = "iterateBodyMenuItem";
-        iterateBodyMenuItem.ShortcutKeys = Keys.F6;
-        iterateBodyMenuItem.Text = "&Iterate";
-        iterateBodyMenuItem.Click += IterateBodyMenuItem_Click;
+        iterateBallMenuItem.Name = "iterateBallMenuItem";
+        iterateBallMenuItem.ShortcutKeys = Keys.F6;
+        iterateBallMenuItem.Text = "&Iterate";
+        iterateBallMenuItem.Click += IterateBallMenuItem_Click;
         //
-        // stopBodyMenuItem
+        // stopBallMenuItem
         //
-        stopBodyMenuItem.Name = "stopBodyMenuItem";
-        stopBodyMenuItem.ShortcutKeys = Keys.F7;
-        stopBodyMenuItem.Text = "&Stop";
-        stopBodyMenuItem.Click += StopBodyMenuItem_Click;
+        stopBallMenuItem.Name = "stopBallMenuItem";
+        stopBallMenuItem.ShortcutKeys = Keys.F7;
+        stopBallMenuItem.Text = "&Stop";
+        stopBallMenuItem.Click += StopBallMenuItem_Click;
         //
         // statusStrip
         //
@@ -157,10 +157,10 @@ partial class Form1
     private ToolStripMenuItem saveMenuItem;
     private ToolStripSeparator fileSeparator;
     private ToolStripMenuItem exitMenuItem;
-    private ToolStripMenuItem bodyMenu;
-    private ToolStripMenuItem addBodyMenuItem;
-    private ToolStripMenuItem iterateBodyMenuItem;
-    private ToolStripMenuItem stopBodyMenuItem;
+    private ToolStripMenuItem ballMenu;
+    private ToolStripMenuItem addBallMenuItem;
+    private ToolStripMenuItem iterateBallMenuItem;
+    private ToolStripMenuItem stopBallMenuItem;
     private StatusStrip statusStrip;
     private ToolStripStatusLabel collisionStatusLabel;
 }
