@@ -178,7 +178,7 @@ namespace VerletEditor
         /// <summary>
         /// Var en ny kropp med en omslutande ring med mitten <paramref name="center"/> och radien <paramref name="radius"/>
         /// kan läggas utan att ringen överlappar något som redan finns, med <see cref="TestScene.BodyGap"/> emellan.
-        /// Ringen flyttas bara åt sidan, längs x, som syns i både sidvyn och vyn uppifrån.
+        /// Ringen flyttas bara åt sidan, längs x, som syns i både sidvyn och vyn uppifrån. Överlapp räknas i vyns plan.
         ///
         /// Fristående: det som ligger på översta nivån, alla Verlets utan Parent, är i vägen, och ringen flyttas från
         /// där kroppen lästes in åt höger förbi det, så att den aldrig hamnar inuti något. Inuti
@@ -190,8 +190,11 @@ namespace VerletEditor
         {
             var scene = _owner.Scene!;
             float gap = TestScene.BodyGap;
+            // Avståndet räknas i vyns plan, som ringen ritas i: det är aldrig större än i rummet, så en Verlet som bara
+            // ligger på ett annat djup, i den koordinat som inte syns, räknas också som i vägen.
+            float Seen(Vector3 a, Vector3 b) => Vector2.Distance(_owner.Viewport.PlaneOf(a), _owner.Viewport.PlaneOf(b));
             bool Blocked(Vector3 at, IEnumerable<SceneVerlet> others) =>
-                others.Any(o => Vector3.Distance(o.Position, at) < o.Radius + radius + gap);
+                others.Any(o => Seen(o.Position, at) < o.Radius + radius + gap);
 
             if (container == null)
             {
@@ -200,7 +203,7 @@ namespace VerletEditor
                 // Varje varv flyttar ringen förbi en Verlet i vägen, åt höger, så det tar som mest ett varv per Verlet.
                 for (int attempt = 0; attempt <= top.Count; attempt++)
                 {
-                    var blocking = top.Where(o => Vector3.Distance(o.Position, at) < o.Radius + radius + gap).ToList();
+                    var blocking = top.Where(o => Seen(o.Position, at) < o.Radius + radius + gap).ToList();
                     if (blocking.Count == 0) return (at, true);
                     at.X = blocking.Max(o => o.X + o.Radius) + radius + gap;
                 }

@@ -43,18 +43,9 @@ namespace VerletEditor
                 if (v.Heavy) DrawPin(g, c, v.Color);
             }
 
-            // Scenens egen Verlet: den minsta ringen runt Verlets på översta nivån, uträknad på nytt varje
-            // gång, så att den följer när de flyttas, läggs till, tas bort eller ändrar radie. Den sparas
-            // i filen och blir den sammansatta Verleten när scenen importeras, men kan inte markeras här.
-            var top = _owner.Scene.Verlets.Where(v => v.Parent == null).ToList();
-            if (top.Count > 0)
-            {
-                var (rootCenter, rootRadius) = SceneRoot.Enclosing(top);
-                var c = _owner.Viewport.ToScreen(_owner.Viewport.PlaneOf(rootCenter));
-                float r = MathF.Max(2f, rootRadius * _owner.Viewport.PixelsPerMeter);
-                using var pen = new Pen(Color.FromArgb(150, CompositeColor), width);
-                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-            }
+            // Scenens egen ring, runt alla Verlets på översta nivån, ritas inte: den är ingen Verlet i den öppna
+            // scenen, utan läggs bara till i filen när scenen sparas (SceneRoot.SaveWithRoot). Ritad såg den ut som
+            // en Verlet som omslöt Verlets som inte hör ihop, t.ex. en fristående Verlet och en importerad kropp.
 
             // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg.
             // Inuti går från den inre Verletens mitt till den yttres mitt, utan ring. De constraints som
