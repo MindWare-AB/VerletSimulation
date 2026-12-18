@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
+    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Shift + drag som ändrar radien och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
     internal sealed class SceneMouseInput
     {
         private readonly SceneView _owner;
@@ -15,6 +15,29 @@ namespace VerletEditor
         private List<(SceneVerlet verlet, Vector2 offset)>? _drag;
 
         private bool _dragMoved;
+
+        /// <summary>
+        /// Pågående Shift + drag som ändrar en markerad Verlets radie: Verleten, dess radie och musens avstånd från
+        /// dess mitt, i vyns plan, när draget började.
+        /// </summary>
+        private (SceneVerlet verlet, float startRadius, float startDistance)? _resize;
+
+        private bool _resizeChanged;
+
+        /// <summary>Den minsta radie, i meter, som Shift + drag kan ge en Verlet. Radien måste vara större än 0.</summary>
+        private const float MinimumResizeRadius = 0.001f;
+
+        /// <summary>
+        /// Den Verlet som Shift + drag ändrar radien på: den markerade Verlet som klickades senast, eller, om ingen
+        /// sådan finns, den enda markerade Verleten. Null om ingen Verlet är markerad.
+        /// </summary>
+        private SceneVerlet? ResizeTarget() =>
+            _owner.Selection._selected as SceneVerlet ??
+            (_owner.Selection._selectedVerlets.Count == 1 ? _owner.Selection._selectedVerlets[0] : null);
+
+        /// <summary>Musens avstånd, i meter i vyns plan, från en Verlets mitt.</summary>
+        private float PlaneDistance(SceneVerlet verlet, Point at) =>
+            Vector2.Distance(_owner.Viewport.ToPlane(at), _owner.Viewport.PlaneOf(verlet.Position));
 
         /// <summary>
         /// Förra klicket på en Verlet: var det var, vilka Verlets som innehöll punkten, vilken av dem som
@@ -74,10 +97,24 @@ namespace VerletEditor
                 return;
             }
 
+            bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
+
+            // Shift + drag med en markerad Verlet ändrar dess radie: dras musen utåt från mitten blir den större,
+            // inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkten ligger still, och
+            // markeringen ändras inte.
+            _resize = null;
+            _resizeChanged = false;
+            if (!ctrl && (Control.ModifierKeys & Keys.Shift) != 0 && ResizeTarget() is { } target)
+            {
+                _drag = null;
+                _resize = (target, target.Radius, PlaneDistance(target, e.Location));
+                _owner.Cursor = Cursors.SizeNWSE;
+                return;
+            }
+
             var hit = _owner.HitTester.HitTest(e.Location);
             _drag = null;
             _dragMoved = false;
-            bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
 
             // Ett klick på en punkt som ligger inuti flera Verlets gäller den minsta, och ett nytt klick
             // på samma punkt nästa större. Ctrl-klick följer samma regler.
@@ -127,6 +164,19 @@ namespace VerletEditor
 
         internal void MouseMove(MouseEventArgs e)
         {
+            if (_resize is { } resize)
+            {
+                _owner.Cursor = Cursors.SizeNWSE;
+                if ((e.Button & MouseButtons.Left) == 0) return;
+                float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
+                if (radius == resize.verlet.Radius) return;
+                resize.verlet.Radius = radius;
+                _resizeChanged = true;
+                _owner.Invalidate();
+                _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
+                return;
+            }
+
             if (_owner.Adding.Placement._placingVerlet) _owner.Cursor = Cursors.Cross;
             else if (_owner.Adding.Picking._pendingConstraint != null) _owner.Cursor = _owner.HitTester.VerletAt(e.Location) != null ? Cursors.Hand : Cursors.No;
             else if (_drag == null)
@@ -150,6 +200,19 @@ namespace VerletEditor
         internal void MouseUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+
+            if (_resize != null)
+            {
+                _resize = null;
+                if (_resizeChanged)
+                {
+                    _resizeChanged = false;
+                    _owner.Viewport.GrowToFit();
+                    _owner.RaiseSceneChanged(EventArgs.Empty);
+                    _owner.Invalidate();
+                }
+                return;
+            }
 
             // Släpptes knappen på samma punkt var det ett klick, och då växlar det till nästa större Verlet.
             bool click = SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels;
