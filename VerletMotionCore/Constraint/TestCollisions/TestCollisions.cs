@@ -129,7 +129,11 @@ namespace VerletMotionCore
                 }
                 compositeOf.TryGetValue(c.A, out var ca);
                 compositeOf.TryGetValue(c.B, out var cb);
-                if (c is InsideConstraint && cb != null && cb.Descendants.Contains(c.A)) continue; // inre mot sin egen ring
+                // En ring som är tung i scenen följer inte sina inre, se FollowChildren: den är en fast behållare, som
+                // skålen. Constraints för inuti mot den behålls därför och gäller de inres leder, som mot skålen;
+                // annars faller det som ligger i en tung Verlet, t.ex. en importerad kropp, rakt igenom den.
+                if (c is InsideConstraint && cb is { HeavyInScene: true }) cb = null;
+                if (c is InsideConstraint && cb != null && cb.Descendants.Contains(c.A)) continue; // inre mot sin egen, rörliga ring
                 bool aOutside = ca != null && !ca.Descendants.Contains(c.B);
                 bool bOutside = cb != null && !cb.Descendants.Contains(c.A);
                 if (!aOutside && !bOutside)

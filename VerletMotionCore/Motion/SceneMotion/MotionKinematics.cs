@@ -62,7 +62,16 @@ namespace VerletMotionCore
                     queue.Enqueue(bone.Name);
                 }
             }
-            return positions.ToDictionary(kv => kv.Key, kv => new Vector3((float)kv.Value.X, (float)kv.Value.Y, (float)kv.Value.Z));
+            // Vridningen runt Y-axeln och planet z = 0, se SceneMotion.Heading och Planar: (x, z) vrids så att
+            // riktningen (cos h, sin h) hamnar på +x.
+            double cos = Math.Cos(_owner.Heading), sin = Math.Sin(_owner.Heading);
+            bool planar = _owner.Planar;
+            return positions.ToDictionary(kv => kv.Key, kv =>
+            {
+                var p = kv.Value;
+                double x = p.X * cos + p.Z * sin, z = -p.X * sin + p.Z * cos;
+                return new Vector3((float)x, (float)p.Y, planar ? 0f : (float)z);
+            });
         }
     }
 }

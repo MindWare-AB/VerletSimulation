@@ -69,6 +69,38 @@ namespace VerletMotionCore
         /// <summary>Förskjutning i meter som läggs till efter skalningen, så att skelettet står på y = 0 vid origo.</summary>
         public double[] Offset { get; set; } = [0, 0, 0];
 
+        /// <summary>
+        /// Vridning runt den lodräta axeln (Y), i radianer, som läggs på ledernas positioner i varje bildruta innan
+        /// de skalas: positiv vrider z-axeln mot x-axeln. <see cref="AlignWalkWithX"/> väljer den så att kroppen går
+        /// längs x-axeln. 0 i äldre scenfiler.
+        /// </summary>
+        public double Heading { get; set; }
+
+        /// <summary>
+        /// Om ledernas positioner läggs i planet z = 0 efter vridningen, så att kroppen och dragningen mot rörelsen
+        /// hålls i 2D. False i äldre scenfiler.
+        /// </summary>
+        public bool Planar { get; set; }
+
+        /// <summary>
+        /// Vrider rörelsen runt Y-axeln, med <see cref="Heading"/>, så att rotens väg från första till sista
+        /// bildrutan går åt +x, och lägger den i planet z = 0 (<see cref="Planar"/>), så att kroppen går åt höger i
+        /// editorns 2D-vy. Står roten still i filen vrids inget. Görs före <see cref="MotionBody.FromMotion"/>.
+        /// </summary>
+        public void AlignWalkWithX()
+        {
+            Heading = 0;
+            Planar = false;
+            if (Frames.Count >= 2)
+            {
+                var first = JointPositions(0)[RootName];
+                var last = JointPositions(Frames.Count - 1)[RootName];
+                double dx = last.X - first.X, dz = last.Z - first.Z;
+                if (Math.Sqrt(dx * dx + dz * dz) > 1e-6) Heading = Math.Atan2(dz, dx);
+            }
+            Planar = true;
+        }
+
         public MotionSkeleton Skeleton { get; set; } = new();
 
         /// <summary>Vilken Verlet varje led är: roten och slutet av varje ben.</summary>

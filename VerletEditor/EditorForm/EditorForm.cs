@@ -18,6 +18,14 @@ namespace VerletEditor
         // Rörelsedata från File > Import Motion, som sparas i scenfilen så att gången kan spelas upp senare.
         private SceneMotion? _motion;
 
+        // Rörelserna för kropparna i den öppna scenen, med vilken Verlet varje led blev: den sparade eller importerade
+        // rörelsen, och viloställningen från Test > Rest Pose. Test > Iterate drar varje kropp mot sin rörelse med en
+        // MotionDrive, se EditorForm.SceneTest.cs. Bara _motion sparas i scenfilen.
+        private readonly List<SceneMotion> _bodyMotions = [];
+
+        // Test > Motion Strength: hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta.
+        private float _motionStrength = MotionDrive.DefaultStrength;
+
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
 
@@ -46,6 +54,7 @@ namespace VerletEditor
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
+            testMotionStrengthMenuItem.Click += (_, _) => ChangeMotionStrength();
             // Test > Iterate, Step och Reset View simulerar editorns scen i huvudfönstret; se EditorForm.SceneTest.cs.
             testStepMenuItem.CheckedChanged += (_, _) => ToggleSceneTestStep();
             testResetViewMenuItem.Click += (_, _) => ResetSceneTest();
@@ -124,9 +133,26 @@ namespace VerletEditor
             string? asf = AskForMotionFile("asf", "Viloställning: välj skelettet (asf)", FindMotionDataFolder() ?? "");
             if (asf == null) return;
             if (LoadMotionBody(asf, null, "Rest Pose") is not { } body) return;
-            sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
-                                  MotionTotalMass, $"{Path.GetFileName(asf)}, viloställning", sceneView.SelectedVerlet);
+            var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
+                                            MotionTotalMass, $"{Path.GetFileName(asf)}, viloställning", sceneView.SelectedVerlet);
+            // Test > Iterate drar kroppen mot viloställningen, så att den håller formen.
+            body.Motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
+            _bodyMotions.Add(body.Motion);
             MarkDirty();
+        }
+
+        /// <summary>
+        /// Test > Motion Strength: hur hårt Test > Iterate drar varje led mot sin plats i rörelsens aktuella bildruta,
+        /// räknat från rot-Verleten, i procent av avståndet per delsteg. 0 stänger av dragningen. Gäller direkt i ett
+        /// pågående test och tills editorn stängs.
+        /// </summary>
+        private void ChangeMotionStrength()
+        {
+            using var dialog = new MotionStrengthDialog(_motionStrength);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            _motionStrength = dialog.Strength;
+            SetSceneTestMotionStrength(_motionStrength);
+            sceneView.SetStatusMessage($"Motion Strength: {_motionStrength * 100f:0.#} % av avståndet per delsteg.");
         }
 
         /// <summary>
@@ -232,6 +258,7 @@ namespace VerletEditor
             _path = path;
             _dirty = false;
             _motion = null;
+            _bodyMotions.Clear();
 
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingControls = true;
@@ -281,6 +308,7 @@ namespace VerletEditor
                 var ring = AddMissingEnclosing(scene, motion);
                 SetScene(scene, path);
                 _motion = motion;
+                if (motion != null) _bodyMotions.Add(motion);
                 if (ring != null)
                 {
                     sceneView.SetStatusMessage($"{Path.GetFileName(path)} är sparad innan kroppar fick en omslutande Verlet. Kroppens leder ligger nu i en ny, Verlet {ring.Id}; spara för att behålla den.");
@@ -355,9 +383,11 @@ namespace VerletEditor
 
             motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
             if (_motion != null)
-                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar.",
+                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar, " +
+                                      "och Test > Iterate drar dem mot den gamla rörelsen tills scenen stängs.",
                                 "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
             _motion = motion;
+            _bodyMotions.Add(motion);
             MarkDirty();
         }
 
@@ -371,6 +401,8 @@ namespace VerletEditor
             try
             {
                 motion = amc == null ? SceneMotion.LoadRestPose(asf) : SceneMotion.Load(asf, amc);
+                // Editorn och testet är i 2D: rörelsen vrids så att kroppen går åt höger, längs x, och läggs i z = 0.
+                motion.AlignWalkWithX();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
             {

@@ -18,6 +18,9 @@ namespace VerletEditor
             /// <summary>Editorns Verlets som simuleringen byggdes ur, i samma ordning som simuleringens.</summary>
             public required List<SceneVerlet> Targets { get; set; }
 
+            /// <summary>Dragningen mot rörelsen för varje kropp med en rörelse, se <see cref="AddMotionDrives"/>.</summary>
+            public List<MotionDrive> Drives { get; init; } = [];
+
             /// <summary>Om scenen har ändrats sedan simuleringen byggdes, så att den måste byggas om innan den går igen.</summary>
             public bool Stale { get; set; }
 
@@ -122,13 +125,42 @@ namespace VerletEditor
                 simulation.Constraints.AddRange(built.Constraints);
                 if (!TestCollisions.Install(simulation, _scene))
                     sceneView.SetStatusMessage("Testet körs utan kollisioner, eftersom de inte gick att lägga till.");
-                return new SceneTest { Simulation = simulation, Targets = _scene.Verlets.ToList() };
+                return new SceneTest { Simulation = simulation, Targets = _scene.Verlets.ToList(), Drives = AddMotionDrives(simulation) };
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException or InvalidOperationException or KeyNotFoundException)
             {
                 MessageBox.Show(this, $"Testet kunde inte startas:\n\n{ex.Message}", "Test", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Drar varje kropp med en rörelse mjukt mot sin plats i rörelsefilens aktuella bildruta, så att den inte faller
+        /// ihop: en <see cref="MotionDrive"/> per kropp, som drar varje led mot sin position räknat från rot-Verleten,
+        /// med styrkan från Test > Motion Strength, och flyttar kroppen framåt längs filens väg; se
+        /// <see cref="TestScene.DriveTowardsMotion"/>. Kropparna är de som har importerats med File > Import Motion,
+        /// lästs in med Test > Rest Pose, som dras mot viloställningen, eller öppnats med sin sparade rörelse. En kropp
+        /// vars leder inte längre finns i scenen, eller som har tagits bort, får ingen.
+        /// </summary>
+        private List<MotionDrive> AddMotionDrives(VerletSimulation.Simulation simulation)
+        {
+            var drives = new List<MotionDrive>();
+            var ids = _scene.Verlets.Select(v => v.Id).ToHashSet();
+            foreach (var motion in _bodyMotions)
+            {
+                if (motion.Joints is not { Count: > 0 } joints || !joints.All(j => ids.Contains(j.Verlet))) continue;
+                var byName = joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet);
+                if (!byName.ContainsKey(SceneMotion.RootName)) continue;
+                if (TestScene.DriveTowardsMotion(simulation, _scene, byName, motion, _motionStrength) is { } drive) drives.Add(drive);
+            }
+            return drives;
+        }
+
+        /// <summary>Ändrar styrkan i dragningen mot rörelsen i ett pågående test, efter Test > Motion Strength.</summary>
+        private void SetSceneTestMotionStrength(float strength)
+        {
+            if (_sceneTest == null) return;
+            foreach (var drive in _sceneTest.Drives) drive.Strength = strength;
         }
 
         /// <summary>Ett steg med timern: simuleringen går fram den tid som har gått, högst 1/30 s.</summary>

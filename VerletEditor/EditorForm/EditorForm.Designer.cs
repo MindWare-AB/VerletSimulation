@@ -63,6 +63,7 @@ namespace VerletEditor
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
             testRestPoseMenuItem = new ToolStripMenuItem();
+            testMotionStrengthMenuItem = new ToolStripMenuItem();
             testStepMenuItem = new ToolStripMenuItem();
             testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
@@ -280,7 +281,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -288,6 +289,12 @@ namespace VerletEditor
             //
             testRestPoseMenuItem.Name = "testRestPoseMenuItem";
             testRestPoseMenuItem.Text = "&Rest Pose…";
+            //
+            // testMotionStrengthMenuItem
+            //
+            testMotionStrengthMenuItem.Name = "testMotionStrengthMenuItem";
+            testMotionStrengthMenuItem.Text = "Motion &Strength…";
+            testMotionStrengthMenuItem.ToolTipText = "Hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta";
             //
             // testStepMenuItem
             //
@@ -464,6 +471,7 @@ namespace VerletEditor
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
         private ToolStripMenuItem testRestPoseMenuItem;
+        private ToolStripMenuItem testMotionStrengthMenuItem;
         private ToolStripMenuItem testStepMenuItem;
         private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
