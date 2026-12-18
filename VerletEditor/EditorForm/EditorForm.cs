@@ -274,12 +274,19 @@ namespace VerletEditor
             {
                 // Ett test av den förra scenen avslutas innan den nya läses in.
                 EndSceneTest();
-                // Scenens egen Verlet tas bort medan scenen redigeras; vyn ritar den och Save lägger tillbaka den.
+                // Scenens egen Verlet tas bort medan scenen redigeras; Save lägger tillbaka den.
                 var scene = Scene.Load(path);
                 var motion = SceneMotion.ReadFrom(path);
                 SceneRoot.Detach(scene);
+                var ring = AddMissingEnclosing(scene, motion);
                 SetScene(scene, path);
                 _motion = motion;
+                if (ring != null)
+                {
+                    sceneView.SetStatusMessage($"{Path.GetFileName(path)} är sparad innan kroppar fick en omslutande Verlet. Kroppens leder ligger nu i en ny, Verlet {ring.Id}; spara för att behålla den.");
+                    _dirty = true;
+                    UpdateTitleAndStatus();
+                }
                 // En äldre fil kan ha sparade testfönster ("tests"); de finns inte längre och läses inte in.
                 return true;
             }
@@ -289,6 +296,23 @@ namespace VerletEditor
                                 "Öppna scen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// En fil som sparades innan File > Import Motion lade kroppen i en omslutande Verlet, före 15 december, har
+        /// kroppens leder lösa på översta nivån; den ring som omslöt dem i filen var scenens egen, som
+        /// <see cref="SceneRoot.Detach"/> just har tagit bort. Då läggs lederna i en ny omslutande Verlet, som vid Import
+        /// Motion: den minsta ringen runt dem, med kroppens massa, som var och en har en constraint inuti mot och som hålls
+        /// så liten som möjligt. Lederna är de Verlets som rörelsens leder pekar på. Det görs bara när alla finns och
+        /// ingen av dem redan ligger i en annan Verlet. Returnerar den nya Verleten, eller null om inget behövdes.
+        /// </summary>
+        private static SceneVerlet? AddMissingEnclosing(Scene scene, SceneMotion? motion)
+        {
+            if (motion?.Joints is not { Count: > 0 } joints) return null;
+            var ids = joints.Select(j => j.Verlet).Distinct().ToList();
+            var verlets = ids.Select(scene.Find).ToList();
+            if (verlets.Any(v => v == null || v.Parent != null || v.Enclosing)) return null;
+            return TestScene.AddEnclosing(scene, ids, MotionTotalMass);
         }
 
         private void OpenWithDialog()
