@@ -176,6 +176,7 @@ namespace VerletEditor
                 if ((e.Button & MouseButtons.Left) == 0) return;
                 float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
                 if (radius == resize.verlet.Radius) return;
+                if (!_resizeChanged) _owner.RaiseDragStarted();
                 resize.verlet.Radius = radius;
                 _resizeChanged = true;
                 _owner.Invalidate();
@@ -194,6 +195,9 @@ namespace VerletEditor
                 };
 
             if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
+            // En MouseMove utan att musen har flyttats, som kan komma direkt efter ett klick, är inget drag.
+            if (!_dragMoved && e.Location == _mouseDownAt) return;
+            if (!_dragMoved) _owner.RaiseDragStarted();
             var plane = _owner.Viewport.ToPlane(e.Location);
             foreach (var (verlet, offset) in _drag)
                 verlet.Position = _owner.Viewport.WithPlane(verlet.Position, plane + offset);

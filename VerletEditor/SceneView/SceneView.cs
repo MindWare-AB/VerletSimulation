@@ -100,6 +100,28 @@ namespace VerletEditor
         public event EventHandler<string>? IterationFailed;
 
         /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
+        /// <summary>
+        /// Användaren börjar ändra scenen med musen: dra Verlets eller ändra en radie med Shift + drag. Skickas vid
+        /// den första flytten, innan något har ändrats, så att ett test i huvudfönstret hinner stanna.
+        /// </summary>
+        public event EventHandler? DragStarted;
+
+        /// <summary>
+        /// Anropas när Verletarnas positioner eller radier har ändrats utifrån, t.ex. av ett simuleringssteg i
+        /// huvudfönstret: de sammansatta Verlets följer sina inre i stället för att flytta dem, vyn zoomar ut om
+        /// något hamnar utanför, och vyn och egenskapsfönstrets koordinater ritas om. Scenen räknas inte som
+        /// ändrad av vyn; det sköter den som anropar.
+        /// </summary>
+        public void PositionsChanged()
+        {
+            Composites.ResetCompositePositions();
+            Viewport.GrowToFit();
+            Invalidate();
+        }
+
+        /// <summary>Väljer bort allt, t.ex. när scenens Verlets har bytts ut och markeringen pekar på de gamla.</summary>
+        public void ClearSelection() => Selection.SetSelection([], [], null);
+
         public void OnEdited()
         {
             Composites.SyncComposites(); // en sammansatt Verlet som fått ny position tar med sig sina inre
@@ -136,6 +158,7 @@ namespace VerletEditor
 
         internal void RaiseSelectionChanged(EventArgs e) => SelectionChanged?.Invoke(this, e);
         internal void RaiseSceneChanged(EventArgs e) => SceneChanged?.Invoke(this, e);
+        internal void RaiseDragStarted() => DragStarted?.Invoke(this, EventArgs.Empty);
         internal void RaiseViewChanged(EventArgs e) => ViewChanged?.Invoke(this, e);
         internal void RaiseIterationFailed(string message) => IterationFailed?.Invoke(this, message);
 

@@ -63,8 +63,6 @@ namespace VerletEditor
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
             testRestPoseMenuItem = new ToolStripMenuItem();
-            testLockRootMenuItem = new ToolStripMenuItem();
-            testMotionStrengthMenuItem = new ToolStripMenuItem();
             testStepMenuItem = new ToolStripMenuItem();
             testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
@@ -282,7 +280,7 @@ namespace VerletEditor
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testLockRootMenuItem, testMotionStrengthMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
             //
@@ -291,27 +289,13 @@ namespace VerletEditor
             testRestPoseMenuItem.Name = "testRestPoseMenuItem";
             testRestPoseMenuItem.Text = "&Rest Pose…";
             //
-            // testLockRootMenuItem
-            //
-            testLockRootMenuItem.CheckOnClick = true;
-            testLockRootMenuItem.Name = "testLockRootMenuItem";
-            testLockRootMenuItem.ShortcutKeys = Keys.F8;
-            testLockRootMenuItem.Text = "&Lock Root";
-            testLockRootMenuItem.ToolTipText = "Nya testfönster låser rot-Verleten på sin startposition, så att den inte faller";
-            //
-            // testMotionStrengthMenuItem
-            //
-            testMotionStrengthMenuItem.Name = "testMotionStrengthMenuItem";
-            testMotionStrengthMenuItem.Text = "Motion &Strength…";
-            testMotionStrengthMenuItem.ToolTipText = "Hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta";
-            //
             // testStepMenuItem
             //
             testStepMenuItem.CheckOnClick = true;
             testStepMenuItem.Name = "testStepMenuItem";
             testStepMenuItem.ShortcutKeys = Keys.F9;
             testStepMenuItem.Text = "S&tep";
-            testStepMenuItem.ToolTipText = "Pausar testfönstren; Next stegar fram en bildruta i rörelsefilen";
+            testStepMenuItem.ToolTipText = "Håller simuleringen i huvudfönstret stilla; Iterate tar då ett steg i taget";
             //
             // testSeparator
             //
@@ -480,8 +464,6 @@ namespace VerletEditor
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
         private ToolStripMenuItem testRestPoseMenuItem;
-        private ToolStripMenuItem testLockRootMenuItem;
-        private ToolStripMenuItem testMotionStrengthMenuItem;
         private ToolStripMenuItem testStepMenuItem;
         private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
