@@ -19,9 +19,15 @@ namespace VerletEditor
         public void DeleteSelected(bool verlets = true, bool constraints = true)
         {
             if (_owner.Scene == null) return;
-            var removeVerlets = verlets ? _owner.Selection._selectedVerlets.ToList() : [];
+            // Scenens yttersta Body tas aldrig bort, bara det andra som är markerat.
+            bool root = verlets && _owner.Selection._selectedVerlets.Any(_owner.IsRootBody);
+            var removeVerlets = verlets ? _owner.Selection._selectedVerlets.Where(v => !_owner.IsRootBody(v)).ToList() : [];
             int removedConstraints = constraints ? _owner.Scene.Constraints.RemoveAll(_owner.Selection.IsSelectedConstraint) : 0;
-            if (removeVerlets.Count == 0 && removedConstraints == 0) return;
+            if (removeVerlets.Count == 0 && removedConstraints == 0)
+            {
+                if (root) _owner.ReportError(SceneView.RootBodyNotAllowed);
+                return;
+            }
 
             // En sammansatt Verlet tas bort tillsammans med allt den innehåller.
             var ids = _owner.Composites.WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
@@ -59,6 +65,11 @@ namespace VerletEditor
             if (_owner.Scene == null || _owner.Selection._selectedVerlets.Count == 0) return;
             _owner.Adding.CancelPending();
             if (!_owner.RequireRootBody("Duplicate")) return;
+            if (_owner.Selection._selectedVerlets.Any(_owner.IsRootBody))
+            {
+                _owner.ReportError(SceneView.RootBodyNotAllowed);
+                return;
+            }
 
             int verletsBefore = _owner.Scene.Verlets.Count, constraintsBefore = _owner.Scene.Constraints.Count;
             float shift = _owner.Selection._selectedVerlets.Max(v => v.Radius);
@@ -194,6 +205,8 @@ namespace VerletEditor
                 idMap[v.Id] = copy.Id;
                 copies.Add(copy);
             }
+            // Constraints mot den importerade scenens yttersta Body gäller den sammansatta Verleten.
+            idMap[root.Id] = composite.Id;
             // De på översta nivån ingår i ringen; sammansatta Verlets i filen behåller sina inre.
             foreach (var (v, copy) in imported.Verlets.Zip(copies))
                 copy.Parent = v.Parent is int parent ? idMap[parent] : composite.Id;

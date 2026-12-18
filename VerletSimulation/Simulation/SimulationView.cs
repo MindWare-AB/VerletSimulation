@@ -72,6 +72,9 @@ namespace VerletSimulation
         /// </summary>
         public event Action<(Vector3 Origin, Vector3 Direction), (Vector3 Origin, Vector3 Direction)>? ShiftDragged;
 
+        /// <summary>När vänster knapp släpps efter ett drag med Shift, se <see cref="ShiftDragged"/>.</summary>
+        public event Action? ShiftDragEnded;
+
         // Om Shift hölls nere när vänster knapp trycktes och någon lyssnar på ShiftDragged.
         private bool _shiftDrag;
 
@@ -423,6 +426,10 @@ namespace VerletSimulation
             {
                 var (origin, direction) = Camera.ScreenRay(e.Location, new SizeF(ClientSize.Width, ClientSize.Height));
                 RayClicked?.Invoke(origin, direction);
+            }
+            else if (_shiftDrag)
+            {
+                ShiftDragEnded?.Invoke();
             }
             _dragging = false;
             _shiftDrag = false;

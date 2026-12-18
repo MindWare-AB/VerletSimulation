@@ -44,10 +44,14 @@ namespace VerletCore
             Converters = { new ColorJsonConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
         };
 
-        /// <summary>Ett Id som ingen Verlet i scenen har ännu.</summary>
-        public int NextId() => Verlets.Count == 0 ? 1 : Verlets.Max(v => v.Id) + 1;
+        /// <summary>Ett Id som ingen Verlet i scenen har ännu, och inte heller scenens yttersta Body, <see cref="RootBody"/>.</summary>
+        public int NextId() => Math.Max(Verlets.Count == 0 ? 0 : Verlets.Max(v => v.Id), RootBody?.Id ?? 0) + 1;
 
-        public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
+        /// <summary>
+        /// Verleten med id <paramref name="id"/>, eller scenens yttersta Body, <see cref="RootBody"/>, som har det. Den
+        /// yttersta Bodyn finns inte bland <see cref="Verlets"/>, men constraints kan peka på den som på en vanlig Verlet.
+        /// </summary>
+        public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id) ?? (RootBody?.Id == id ? RootBody : null);
 
         /// <summary>Tar bort en Verlet och alla constraints den ingår i.</summary>
         public void Remove(SceneVerlet verlet)

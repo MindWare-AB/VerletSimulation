@@ -51,7 +51,13 @@ namespace VerletEditor
                 return;
             }
 
-            var built = SceneBuilder.Build(_owner.Scene);
+            // Scenens yttersta Body finns inte bland scenens Verlets. Pekar någon constraint på den byggs den sist, som en
+            // vanlig Verlet, så att den följer samma regler som en Body bland scenens Verlets: den flyttas av sina
+            // constraints medan varven går, och räknas sedan om ur sina Verlets. Scenens Verlets har samma plats som förut.
+            var source = _owner.Scene.RootBody is { } root && _owner.Scene.Constraints.Any(c => c.Involves(root.Id))
+                ? new Scene { Verlets = [.. _owner.Scene.Verlets, root], Constraints = _owner.Scene.Constraints }
+                : _owner.Scene;
+            var built = SceneBuilder.Build(source);
             int rounds = 0;
             float worst = WorstError(built.Constraints, out _);
             while (worst > IterateTolerance && rounds < MaxIterations)

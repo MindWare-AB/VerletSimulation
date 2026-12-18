@@ -28,6 +28,9 @@ namespace VerletEditor
 
         private Point _mouseDownAt;
 
+        /// <summary>Var i vyns plan musen var senast under Shift + drag i ett test, eller null; se SceneView.ShiftDragged.</summary>
+        private Vector2? _shiftDragFrom;
+
         /// <summary>Hur nära förra klicket, i pixlar, ett klick ska vara för att räknas som samma punkt.</summary>
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
 
@@ -54,6 +57,16 @@ namespace VerletEditor
             return candidates[index];
         }
 
+        /// <summary>
+        /// Det som dras: de markerade Verlets, eller bara scenens yttersta Body om den är markerad, eftersom
+        /// alla andra Verlets ligger i den och följer med den, se <see cref="SceneComposites.SyncComposites"/>.
+        /// </summary>
+        private List<SceneVerlet> DragTargets()
+        {
+            var selected = _owner.Selection._selectedVerlets;
+            return selected.FirstOrDefault(_owner.IsRootBody) is { } root ? [root] : selected.ToList();
+        }
+
         // ---- Mus och tangentbord ----
 
         internal void MouseDown(MouseEventArgs e)
@@ -71,6 +84,14 @@ namespace VerletEditor
             if (_owner.Adding.Picking._pendingConstraint is { } pending)
             {
                 if (_owner.HitTester.VerletAt(e.Location) is { } picked) _owner.Adding.PickForConstraint(picked, pending);
+                return;
+            }
+
+            // Shift + drag under ett test i huvudfönstret flyttar kroppen och ändrar inte markeringen.
+            if (_owner.ShiftDragEnabled && (Control.ModifierKeys & Keys.Shift) != 0)
+            {
+                _drag = null;
+                _shiftDragFrom = _owner.Viewport.ToPlane(e.Location);
                 return;
             }
 
@@ -106,7 +127,7 @@ namespace VerletEditor
                 {
                     _pendingCycle = next;
                     var startPlane = _owner.Viewport.ToPlane(e.Location);
-                    _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
+                    _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
                     return;
                 }
                 _owner.Selection.Selected = next;
@@ -121,7 +142,7 @@ namespace VerletEditor
             if (hit is SceneVerlet)
             {
                 var plane = _owner.Viewport.ToPlane(e.Location);
-                _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
+                _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
             }
         }
 
@@ -137,8 +158,22 @@ namespace VerletEditor
                     _ => Cursors.Default
                 };
 
+            if (_shiftDragFrom is { } from)
+            {
+                if ((e.Button & MouseButtons.Left) == 0) return;
+                var to = _owner.Viewport.ToPlane(e.Location);
+                if (to == from) return;
+                _shiftDragFrom = to;
+                _owner.RaiseShiftDragged(_owner.Viewport.WithPlane(Vector3.Zero, to) - _owner.Viewport.WithPlane(Vector3.Zero, from));
+                return;
+            }
+
             if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
             var plane = _owner.Viewport.ToPlane(e.Location);
+            // Bara en verklig flytt räknas: en musrörelse till samma punkt i scenen ändrar inget och markerar inte
+            // scenen som ändrad.
+            if (_drag.All(d => Vector2.DistanceSquared(_owner.Viewport.PlaneOf(d.verlet.Position), plane + d.offset) < 1e-10f)) return;
+            if (!_dragMoved) _owner.RaiseDragStarted();
             foreach (var (verlet, offset) in _drag)
                 verlet.Position = _owner.Viewport.WithPlane(verlet.Position, plane + offset);
             _owner.Composites.SyncComposites(); // de inre i en sammansatt Verlet följer med
@@ -150,6 +185,12 @@ namespace VerletEditor
         internal void MouseUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+            if (_shiftDragFrom != null)
+            {
+                _shiftDragFrom = null;
+                _owner.RaiseShiftDragEnded();
+                return;
+            }
 
             // Släpptes knappen på samma punkt var det ett klick, och då växlar det till nästa större Verlet.
             bool click = SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels;

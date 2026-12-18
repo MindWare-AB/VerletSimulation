@@ -108,6 +108,25 @@ namespace VerletEditor
             camera.Distance = distance;
         }
 
+        /// <summary>
+        /// Riktar kameran i ett testfönster mot en sfär, i startvyn, så att hela sfären med medelpunkten
+        /// <paramref name="center"/> och radien <paramref name="radius"/> syns, med lite marginal; se
+        /// <see cref="SetStartView"/>. Används av Test > Reset View, så att hela TestBody syns. Följer kameran en punkt
+        /// gör den det från där den är nu. Gör ingenting om fönstret inte har någon kamera eller sfären saknar storlek.
+        /// </summary>
+        public static void FrameSphere(Form window, Vector3 center, float radius)
+        {
+            if (!Installed.TryGetValue(window, out var camera) || !(radius > 0f) || !float.IsFinite(center.X + center.Y + center.Z)) return;
+            var view = camera._view;
+            SetStartView(view.Camera, center, radius);
+            // SetStartView fyller höjden; är vyn smalare än hög får bredden avgöra i stället.
+            if (view.ClientSize.Width > 0 && view.ClientSize.Height > view.ClientSize.Width)
+                view.Camera.Distance *= (float)view.ClientSize.Height / view.ClientSize.Width;
+            camera._followFromHere();
+            view.Invalidate();
+            camera.ShowStatus();
+        }
+
         /// <summary>Hur stor del av bildens höjd kroppen tar upp när kameran riktas mot den med <see cref="FrameBody"/>.</summary>
         public const float BodyShareOfHeight = 0.5f;
 

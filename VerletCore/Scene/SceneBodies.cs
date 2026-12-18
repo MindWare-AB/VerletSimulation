@@ -21,9 +21,10 @@ namespace VerletCore
         /// <summary>Färgen på en OuterBody som scenens yttersta Body. En InnerBody ritas alltid blå.</summary>
         public static readonly Color OuterBodyColor = Color.DarkOrange;
 
-        /// <summary>En ny, tom Body av sorten <paramref name="kind"/>, att använda som scenens yttersta.</summary>
+        /// <summary>En ny, tom Body av sorten <paramref name="kind"/>, att använda som scenens yttersta, med id 1, för en tom scen.</summary>
         public static SceneVerlet NewRoot(SceneBodyKind kind) => new()
         {
+            Id = 1,
             Body = kind,
             Radius = MinimumRadius,
             Mass = 1f,

@@ -40,7 +40,7 @@ namespace VerletMotionCore
         /// <summary>
         /// Tar bort scenens egen Verlet ur en öppnad scen och gör den till scenens yttersta Body,
         /// <see cref="Scene.RootBody"/>, som den också returnerar. Verlets som låg i den hamnar på översta nivån,
-        /// och deras constraints mot den tas bort. En scen utan en sådan Verlet, t.ex. från en äldre version, får
+        /// och deras constraints inuti mot den tas bort; andra constraints mot den behålls, med dess id. En scen utan en sådan Verlet, t.ex. från en äldre version, får
         /// en ny, tom InnerBody som yttersta, så att ingen Verlet står fristående. En sammansatt Verlet, som andra pekar
         /// på men som inte är markerad som Body, förblir en vanlig Verlet.
         /// </summary>
@@ -51,7 +51,10 @@ namespace VerletMotionCore
             if (root != null)
             {
                 scene.Verlets.Remove(root);
-                scene.Constraints.RemoveAll(c => c.Involves(root.Id));
+                // Constraints inuti från Verlets i den mot den lade SaveWithRoot till och tas bort. Andra constraints mot
+                // den, som användaren har lagt till, behålls: den yttersta Bodyn kan ingå i constraints som en vanlig Verlet.
+                var children = scene.Verlets.Where(v => v.Parent == root.Id).Select(v => v.Id).ToHashSet();
+                scene.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Inside && c.B == root.Id && children.Contains(c.A));
                 foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
                 root.Body ??= SceneBodyKind.Inner;
                 root.Parent = null;
@@ -59,6 +62,7 @@ namespace VerletMotionCore
             else
             {
                 root = SceneBodies.NewRoot(SceneBodyKind.Inner);
+                root.Id = scene.NextId();
                 var top = scene.Verlets.Where(v => v.Parent == null).ToList();
                 if (top.Count > 0)
                 {
@@ -92,13 +96,21 @@ namespace VerletMotionCore
             }
 
             var root = scene.RootBody?.CopyProperties() ?? new SceneVerlet { Color = CompositeColor, Body = SceneBodyKind.Inner };
-            root.Id = scene.NextId();
+            // Den yttersta Bodyn behåller sitt id, så att constraints som användaren har lagt till mot den följer med.
+            // Har en Verlet samma id, vilket inte ska hända, får den ett nytt, och constraints mot den pekas om i filen.
+            int? oldId = scene.RootBody?.Id;
+            root.Id = oldId is int id && id > 0 && scene.Verlets.All(v => v.Id != id) ? id : scene.NextId();
+            var renamed = oldId is int old && old != root.Id
+                ? scene.Constraints.Select((c, i) => (i, c)).Where(p => p.c.Involves(old)).ToList()
+                : [];
+            foreach (var (i, c) in renamed) scene.Constraints[i] = c.CopyFor(x => x == oldId ? root.Id : x);
             if (scene.RootBody != null) root.Position = scene.RootBody.Position;
             else (root.Position, root.Radius) = Enclosing(top);
             root.Radius = MathF.Max(SceneBodies.MinimumRadius, root.Radius);
             root.Mass = top.Count > 0 ? top.Sum(v => v.Mass) : MathF.Max(root.Mass, 1f);
             var inside = root.Body == SceneBodyKind.Outer ? [] :
-                top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = root.Id }).ToList();
+                top.Where(v => !scene.Constraints.Any(c => c.Type == SceneConstraintType.Inside && c.A == v.Id && c.B == root.Id))
+                   .Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = root.Id }).ToList();
 
             foreach (var v in top) v.Parent = root.Id;
             scene.Verlets.Insert(0, root);
@@ -112,6 +124,7 @@ namespace VerletMotionCore
                 scene.Verlets.Remove(root);
                 foreach (var c in inside) scene.Constraints.Remove(c);
                 foreach (var v in top) v.Parent = null;
+                foreach (var (i, c) in renamed) scene.Constraints[i] = c;
             }
         }
 

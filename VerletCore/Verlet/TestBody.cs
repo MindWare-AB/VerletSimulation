@@ -9,7 +9,8 @@ namespace VerletCore
     /// radien till <see cref="Scale"/> gånger dess radie. Den har inga inre Verlets: den editerade Bodyns Verlets hålls
     /// inuti den med constraints, inte genom att ligga i den, så att den inte räknas om efter dem och inte bryter mot
     /// reglerna för kroppar i kroppar, även när den editerade Bodyn är en OuterBody. Den är tung, så att varken
-    /// gravitationen eller constraints flyttar den; bara Update gör det. Den sparas aldrig med scenen.
+    /// gravitationen eller constraints flyttar den; bara Update gör det. VerletEditor räknar den bara när den skapas,
+    /// så den ligger still medan kroppen faller ner i den. Den sparas aldrig med scenen.
     /// </summary>
     public sealed class TestBody : InnerBody
     {

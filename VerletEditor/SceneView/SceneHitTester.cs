@@ -17,7 +17,8 @@ namespace VerletEditor
 
         /// <summary>
         /// Verleten under muspekaren för att välja en Verlet till en constraint, eller för att ta den
-        /// dolda koordinaten: en fylld Verlet som pekaren är på, annars den minsta behållaren pekaren är inuti.
+        /// dolda koordinaten: en fylld Verlet som pekaren är på, annars den minsta behållaren pekaren är inuti, och
+        /// sist scenens yttersta Body, om pekaren är inom dess radie.
         /// </summary>
         internal SceneVerlet? VerletAt(Point screen)
         {
@@ -27,7 +28,19 @@ namespace VerletEditor
                 ?? _owner.Scene.Verlets
                     .Where(v => containers.Contains(v.Id) && Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
                     .OrderBy(v => v.Radius)
-                    .FirstOrDefault();
+                    .FirstOrDefault()
+                ?? (_owner.Scene.RootBody is { } root && Distance(_owner.Viewport.ToScreen(root), screen) <= _owner.Viewport.ScreenRadius(root) ? root : null);
+        }
+
+        /// <summary>
+        /// Scenens Verlets efter id, med scenens yttersta Body, som constraints också kan peka på, se
+        /// <see cref="VerletCore.Scene.Find"/>.
+        /// </summary>
+        internal static Dictionary<int, SceneVerlet> ById(VerletCore.Scene scene)
+        {
+            var byId = scene.Verlets.ToDictionary(v => v.Id);
+            if (scene.RootBody is { } root) byId.TryAdd(root.Id, root);
+            return byId;
         }
 
         /// <summary>
@@ -70,7 +83,7 @@ namespace VerletEditor
         {
             if (_owner.Scene == null) return null;
             var inner = _owner.Composites.InnerIds();
-            var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
+            var byId = SceneHitTester.ById(_owner.Scene);
             float tolerance = MathF.Max(HandlePixels * 0.75f, _owner.Renderer.LineWidth * 2f);
             // Constraints inuti en sammansatt Verlet kan inte markeras, bara den sammansatta själv.
             var visible = _owner.Scene.Constraints
@@ -108,16 +121,22 @@ namespace VerletEditor
         /// <summary>
         /// Alla Verlets som innehåller punkten i vyn, den minsta först, och vid samma storlek den närmaste.
         /// De inre i en sammansatt Verlet räknas inte; där är det den sammansatta som innehåller punkten.
+        /// Scenens yttersta Body kommer sist, om punkten är inom dess radie, eftersom alla andra ligger i den:
+        /// ett klick som inte träffar någon Verlet i den markerar den.
         /// </summary>
         internal List<SceneVerlet> VerletsContaining(Point screen)
         {
             if (_owner.Scene == null) return [];
             var inner = _owner.Composites.InnerIds();
-            return _owner.Scene.Verlets
-                .Where(v => !inner.Contains(v.Id) && Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
+            var result = _owner.Scene.Verlets
+                .Where(v => !inner.Contains(v.Id) && Contains(v))
                 .OrderBy(v => v.Radius)
                 .ThenByDescending(v => _owner.Viewport.NearDepth(v.Position))
                 .ToList();
+            if (_owner.Scene.RootBody is { } root && Contains(root)) result.Add(root);
+            return result;
+
+            bool Contains(SceneVerlet v) => Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v);
         }
 
         /// <summary>Området runt en Verlets mitt där ett klick på ett constraint-streck tar Verleten i stället.</summary>

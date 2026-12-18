@@ -66,6 +66,22 @@ namespace VerletEditor
         internal void SyncComposites()
         {
             if (_owner.Scene == null) return;
+
+            // Scenens yttersta Body innehåller alla Verlets i scenen, och när den flyttas, flyttas alla lika mycket.
+            if (_owner.Scene.RootBody is { } root)
+            {
+                if (!_compositePositions.TryGetValue(root, out var rootOld)) _compositePositions[root] = root.Position;
+                else if (root.Position - rootOld is var rootDelta && rootDelta != Vector3.Zero)
+                {
+                    foreach (var v in _owner.Scene.Verlets)
+                    {
+                        v.Position += rootDelta;
+                        if (_compositePositions.TryGetValue(v, out var vOld)) _compositePositions[v] = vOld + rootDelta;
+                    }
+                    _compositePositions[root] = root.Position;
+                }
+            }
+
             var composites = CompositeIds();
             foreach (var composite in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).ToList())
             {

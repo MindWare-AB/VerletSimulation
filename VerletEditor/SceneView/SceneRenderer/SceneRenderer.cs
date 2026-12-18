@@ -22,6 +22,18 @@ namespace VerletEditor
             DrawGrid(g);
             if (_owner.Scene == null) return;
 
+            // TestBody under ett test i huvudfönstret, se SceneView.TestRing: en blå genomskinlig ring bakom allt annat.
+            if (_owner.TestRing is { } test)
+            {
+                var c = _owner.Viewport.ToScreen(_owner.Viewport.PlaneOf(test.Center));
+                float r = MathF.Max(2f, test.Radius * _owner.Viewport.PixelsPerMeter);
+                var blue = InnerBody.InnerBodyColor;
+                using var fill = new SolidBrush(Color.FromArgb(28, blue));
+                using var pen = new Pen(Color.FromArgb(140, blue), LineWidth * 2f);
+                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+            }
+
             var composites = _owner.Composites.CompositeIds();
             var inner = _owner.Composites.InnerIds();
             var containers = _owner.Scene.ContainerIds();
@@ -48,7 +60,7 @@ namespace VerletEditor
             // Inuti går från den inre Verletens mitt till den yttres mitt, utan ring. De constraints som
             // hör till en markerad Verlet framhävs, oavsett typ: för en sammansatt Verlet även de som
             // gäller dess inre Verlets.
-            var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
+            var byId = SceneHitTester.ById(_owner.Scene);
             var related = RelatedIds();
             // De framhävda ritas sist, så att de ligger ovanpå de andra.
             bool Related(SceneConstraint c) => related.Contains(c.A) || related.Contains(c.B) || (c.Joint is int j && related.Contains(j));
