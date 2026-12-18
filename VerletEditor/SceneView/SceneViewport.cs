@@ -120,25 +120,6 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Zoomar och lägger vyns mitt så att en cirkel med mittpunkten <paramref name="center"/> och radien
-        /// <paramref name="radius"/>, i meter, syns helt, med lite marginal.
-        /// </summary>
-        public void FrameCircle(Vector3 center, float radius)
-        {
-            if (radius > 0f) _zoom = Math.Clamp(0.9f * _halfExtent / radius, MinZoom, MaxZoom);
-            CenterOn(center);
-            _owner.Invalidate();
-            _owner.RaiseViewChanged(EventArgs.Empty);
-        }
-
-        /// <summary>Lägger vyns mitt på <paramref name="p"/>, med zoomen oförändrad.</summary>
-        public void CenterOn(Vector3 p)
-        {
-            var plane = PlaneOf(p);
-            ViewCenter = new(plane.X, Sign * plane.Y);
-        }
-
-        /// <summary>
         /// Räknar om hur långt scenen sträcker sig, så att rullningslisterna når allt, även det som flyttats
         /// utanför det som syns. Skalan ändras inte; det gör bara zoomen.
         /// </summary>

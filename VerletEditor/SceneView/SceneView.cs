@@ -96,57 +96,6 @@ namespace VerletEditor
             ErrorReported?.Invoke(this, message);
         }
 
-        /// <summary>
-        /// Man försökte skapa eller lägga en Body där den inte får ligga; texten förklarar varför. En Body får inte
-        /// ligga i en annan Body, utom en InnerBody i en InnerBody, se Body.NestingRule.
-        /// </summary>
-        public event EventHandler<string>? BodyRuleBroken;
-
-        internal void ReportBodyRule(string message)
-        {
-            StatusMessage = "En Body kan inte ligga där. Ändringen gjordes inte.";
-            BodyRuleBroken?.Invoke(this, message);
-        }
-
-        /// <summary>
-        /// Om <paramref name="verlet"/> är scenens yttersta Body, <see cref="VerletCore.Scene.RootBody"/>. Den kan markeras och
-        /// dras och ingå i constraints som en vanlig Verlet, men finns inte bland scenens Verlets, så den kan inte tas bort eller kopieras.
-        /// </summary>
-        internal bool IsRootBody(SceneVerlet verlet) => Scene?.RootBody is { } root && ReferenceEquals(root, verlet);
-
-        /// <summary>Felmeddelandet när scenens yttersta Body är markerad för något den inte kan vara med i.</summary>
-        internal const string RootBodyNotAllowed =
-            "Scenens yttersta Body kan inte tas bort eller kopieras. Alla Verlets i scenen ingår i den. Skapa en ny med File > New Body.";
-
-        /// <summary>
-        /// Kontrollerar att scenen har en yttersta Body, som nya Verlets kan läggas i. Saknas den visas ett
-        /// felmeddelande om att File > New Body > Inner eller Outer behövs först, och false returneras.
-        /// </summary>
-        internal bool RequireRootBody(string what)
-        {
-            if (Scene == null) return false;
-            if (Scene.RootBody != null) return true;
-            ReportBodyRule($"{what} gjordes inte: scenen saknar en Body, och en Verlet får aldrig stå fristående.\n\n" +
-                "Skapa en scen med en Body med File > New Body > Inner eller File > New Body > Outer först.");
-            return false;
-        }
-
-        /// <summary>
-        /// Kontrollerar att scenen följer regeln för kroppar i kroppar efter en ändring som har lagt till Verlets och
-        /// constraints sist i scenen. Bryter den mot regeln tas de bort igen, så att scenen blir som före ändringen,
-        /// ett felmeddelande visas, och false returneras.
-        /// </summary>
-        internal bool KeepIfNestingAllowed(int verletsBefore, int constraintsBefore, string what)
-        {
-            if (Scene == null || SceneBodies.NestingError(Scene) is not { } error) return true;
-            Scene.Verlets.RemoveRange(verletsBefore, Scene.Verlets.Count - verletsBefore);
-            Scene.Constraints.RemoveRange(constraintsBefore, Scene.Constraints.Count - constraintsBefore);
-            Composites.ResetCompositePositions();
-            ReportBodyRule($"{what} gjordes inte.\n\n{error}");
-            Invalidate();
-            return false;
-        }
-
         /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
         public event EventHandler<string>? IterationFailed;
 
@@ -269,63 +218,6 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneViewport.FitToScene"/>
         public void FitToScene(bool resetZoom = true) => Viewport.FitToScene(resetZoom);
 
-        /// <inheritdoc cref="SceneViewport.CenterOn"/>
-        public void CenterOn(Vector3 p) => Viewport.CenterOn(p);
-
-        /// <inheritdoc cref="SceneViewport.FrameCircle"/>
-        public void FrameCircle(Vector3 center, float radius) => Viewport.FrameCircle(center, radius);
-
-        // ---- Test i huvudfönstret ----
-
-        /// <summary>
-        /// TestBody under ett test i huvudfönstret, med mittpunkt och radie i meter, eller null utan test. Den ritas som en
-        /// blå genomskinlig ring bakom allt annat, och finns inte i scenen.
-        /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public (Vector3 Center, float Radius)? TestRing
-        {
-            get => _testRing;
-            set { _testRing = value; Invalidate(); }
-        }
-
-        private (Vector3 Center, float Radius)? _testRing;
-
-        /// <summary>
-        /// Om Shift + drag med vänster knapp flyttar kroppen i ett test, se <see cref="ShiftDragged"/>. Annars gör Shift
-        /// ingenting särskilt, och klicket markerar som vanligt.
-        /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool ShiftDragEnabled { get; set; }
-
-        /// <summary>
-        /// Under Shift + drag, när <see cref="ShiftDragEnabled"/> är satt: hur långt musen har flyttats sedan förra gången,
-        /// i meter i scenen, i vyns plan; den dolda koordinaten är 0. Markeringen ändras inte.
-        /// </summary>
-        public event Action<Vector3>? ShiftDragged;
-
-        /// <summary>När vänster knapp släpps efter ett drag med Shift, se <see cref="ShiftDragged"/>.</summary>
-        public event Action? ShiftDragEnded;
-
-        /// <summary>När ett vanligt drag av markerade Verlets börjar, alltså när användaren börjar flytta något i scenen.</summary>
-        public event Action? DragStarted;
-
-        internal void RaiseShiftDragged(Vector3 move) => ShiftDragged?.Invoke(move);
-        internal void RaiseShiftDragEnded() => ShiftDragEnded?.Invoke();
-        internal void RaiseDragStarted() => DragStarted?.Invoke();
-
-        /// <summary>
-        /// Scenens positioner har ändrats utifrån, t.ex. av ett test: de sammansatta Verlets glömmer var de låg, så att
-        /// deras inre inte flyttas en gång till, och vyn ritas om.
-        /// </summary>
-        public void PositionsChanged()
-        {
-            Composites.ResetCompositePositions();
-            Viewport.GrowToFit();
-            Invalidate();
-        }
-
         /// <inheritdoc cref="SceneSelection.Selected"/>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -422,11 +314,5 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneIterator.IterateConstraints"/>
         public void IterateConstraints() => Iterator.IterateConstraints();
-
-        /// <inheritdoc cref="SceneIterator.UpdateBodies"/>
-        public bool UpdateBodies() => Iterator.UpdateBodies();
-
-        /// <inheritdoc cref="SceneIterator.UpdateBodiesIfValid"/>
-        public string? UpdateBodiesIfValid() => Iterator.UpdateBodiesIfValid();
     }
 }

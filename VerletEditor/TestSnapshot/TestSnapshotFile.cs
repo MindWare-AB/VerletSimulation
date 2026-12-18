@@ -22,12 +22,11 @@ namespace VerletEditor
 
         /// <summary>
         /// Ett testfönsters tillstånd: rörelsen och var i den simuleringen är, kroppens leder, position och
-        /// riktning, alla Verlets i simuleringen utom TestBody, <paramref name="testBody"/>, som aldrig
-        /// sparas, kameran och inställningarna. Sökvägarna, scenen som
+        /// riktning, alla Verlets i simuleringen, skålen, kameran och inställningarna. Sökvägarna, scenen som
         /// testfönstret byggdes av och om det har startats fyller den som anropar i.
         /// </summary>
         public static TestSnapshot Create(VerletSimulation.Simulation simulation, MotionDrive drive, SceneMotion motion,
-                                          VerletSimulation.Camera camera, Verlet? testBody,
+                                          VerletSimulation.Camera camera, Vector3 bowlCenter, float bowlRadius,
                                           float strength, bool lockRoot, bool running, bool stepping)
         {
             var joints = drive.Body.ToList();
@@ -64,13 +63,15 @@ namespace VerletEditor
                     PreviousPosition = A(j.Verlet.PreviousPosition),
                     Heavy = j.Verlet.IsHeavy,
                 })],
-                Verlets = [.. simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => v != testBody).Select(v => new TestSnapshotVerlet
+                Verlets = [.. simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Select(v => new TestSnapshotVerlet
                 {
                     Position = A(v.Position),
                     PreviousPosition = A(v.PreviousPosition),
                     Velocity = A(v.Velocity),
                     Heavy = v.IsHeavy,
                 })],
+                BowlCenter = A(bowlCenter),
+                BowlRadius = bowlRadius,
                 Camera = new TestSnapshotCamera
                 {
                     Target = A(camera.Target),

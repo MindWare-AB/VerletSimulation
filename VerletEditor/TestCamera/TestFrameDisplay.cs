@@ -74,12 +74,6 @@ namespace VerletEditor
         public static TestFrameDisplay? Install(Form window, MotionDrive drive, SceneMotion motion, Action previous, Action next) =>
             TestCamera.FindView(window) is { } view ? new TestFrameDisplay(view, drive, motion, previous, next) : null;
 
-        /// <summary>
-        /// Fler rader att visa under rotens position, till exempel TestBodys radie och mittpunkt, eller null. Anropas varje
-        /// gång texten uppdateras.
-        /// </summary>
-        public Func<string?>? Extra { get; set; }
-
         /// <summary>Om knapparna Previous och Next visas, alltså om Test > Step är aktivt.</summary>
         public bool Stepping
         {
@@ -109,7 +103,6 @@ namespace VerletEditor
             // Rotens position med millimeter, så att det syns att kroppen förflyttas även med ett steg på en bildruta.
             var root = _drive.RootPosition;
             text += $"\nRot: x {root.X:0.000}  y {root.Y:0.000}  z {root.Z:0.000} m";
-            if (Extra?.Invoke() is { Length: > 0 } extra) text += "\n" + extra;
             if (_label.Text != text) _label.Text = text;
         }
 

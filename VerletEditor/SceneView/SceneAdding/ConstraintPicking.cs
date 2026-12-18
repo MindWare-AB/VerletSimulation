@@ -24,8 +24,7 @@ namespace VerletEditor
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
-            // Scenens yttersta Body räknas med, eftersom den kan ingå i constraints som en vanlig Verlet.
-            if (_owner.Scene.Verlets.Count + (_owner.Scene.RootBody != null ? 1 : 0) < (type == SceneConstraintType.Angle ? 3 : 2))
+            if (_owner.Scene.Verlets.Count < (type == SceneConstraintType.Angle ? 3 : 2))
             {
                 _owner.SetStatusMessage(type == SceneConstraintType.Angle
                     ? "Det behövs minst tre Verlets för en vinkel."

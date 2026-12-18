@@ -27,13 +27,6 @@ namespace VerletMotionCore
     /// som ett klot: i steg 2 stöter de två ringarna i varandra i stället för sina leder, och var och en tar med sig
     /// sin kropp lika långt som den knuffas. Mot allt annat kolliderar kroppens leder som vanligt. En omslutande
     /// Verlet får också sin radie efter kroppens ställning, så att hela kroppen alltid ligger inuti den.
-    ///
-    /// Med <c>enclosingAsSphere: false</c>, som VerletMotion använder, är den omslutande Verleten i stället bara en
-    /// snabb förkontroll: överlappar två kroppars omslutande Verlets jämförs varje led i den ena med varje led i den
-    /// andra, och för varje par som överlappar knuffas båda kropparna isär, hela kroppen med roten, så att dragningen
-    /// mot rörelsen inte drar tillbaka lederna in i den andra kroppen. Ringarna stöter då inte
-    /// själva i varandra, och kroppar vars ringar inte överlappar jämförs inte alls. De ringar som överlappade i det
-    /// senaste varvet finns i <see cref="OverlappingEnclosing"/>.
     /// </summary>
     public sealed partial class TestCollisions : Constraint
     {
@@ -44,55 +37,10 @@ namespace VerletMotionCore
         private readonly HashSet<(int, int)> _nested;
         private readonly Dictionary<(int, int), OutsideConstraint> _contacts = new();
         private readonly Dictionary<Verlet, Composite> _enclosing; // de omslutande Verlets, efter sin ring
-        private readonly bool _enclosingAsSphere; // om två omslutande Verlets stöter i varandra som klot
-        private readonly HashSet<Verlet> _overlapping = new(); // omslutande Verlets som överlappar en annan
-
-        /// <summary>
-        /// De omslutande Verlets som överlappade en annan omslutande Verlet i det senaste kollisionsvarvet, så att
-        /// förkontrollen slog till och lederna jämfördes.
-        /// </summary>
-        public IReadOnlySet<Verlet> OverlappingEnclosing => _overlapping;
-
-        // Varje omslutande Verlets rot-Verlet, för knuffriktningen när två leder står nästan på samma plats.
-        private readonly Dictionary<Verlet, Verlet> _roots = new();
-
-        // Ledpar från olika kroppar som har hittats överlappa sedan ResetCounts.
-        private readonly HashSet<(int, int)> _contactPairs = new();
-
-        /// <summary>
-        /// Hur många gånger två leder i olika kroppar har hittats överlappa och knuffats isär sedan
-        /// <see cref="ResetCounts"/>, i alla delsteg och constraint-varv.
-        /// </summary>
-        public int JointContacts { get; private set; }
-
-        /// <summary>Hur många olika ledpar, från olika kroppar, som har överlappat sedan <see cref="ResetCounts"/>.</summary>
-        public int JointContactPairs => _contactPairs.Count;
-
-        /// <summary>Nollställer <see cref="JointContacts"/> och <see cref="JointContactPairs"/>, till exempel före varje steg.</summary>
-        public void ResetCounts()
-        {
-            JointContacts = 0;
-            _contactPairs.Clear();
-        }
-
-        /// <summary>
-        /// Talar om vilken Verlet som är roten i kroppen inuti den omslutande Verleten <paramref name="ring"/>. När två
-        /// leder i olika kroppar står så nära varandra att linjen mellan dem inte ger någon riktning, knuffas
-        /// kropparna isär längs linjen mellan sina rötter.
-        /// </summary>
-        public void SetRoot(Verlet ring, Verlet root) => _roots[ring] = root;
-
-        /// <summary>
-        /// Under det här avståndet, i meter, ger linjen mellan två leders mitt ingen pålitlig knuffriktning, och
-        /// riktningen mellan kropparnas rötter används i stället.
-        /// </summary>
-        public const float NearZeroDistance = 1e-3f;
 
         private TestCollisions(Verlet any, List<Body> bodies, List<Composite> composites, Dictionary<Verlet, int> index,
-                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested, bool enclosingAsSphere)
-            : base(any, any)
+                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested) : base(any, any)
         {
-            _enclosingAsSphere = enclosingAsSphere;
             _index = index;
             _bodies = bodies;
             _composites = composites;
@@ -117,12 +65,7 @@ namespace VerletMotionCore
         /// Lägger till kollisionerna i en simulering som just har byggts ur <paramref name="scene"/> med SceneBuilder,
         /// så att dess Verlets ligger i samma ordning som scenens. Returnerar false om de inte stämmer med scenen.
         /// </summary>
-        /// <param name="enclosingAsSphere">
-        /// True, som i editorns testfönster: två omslutande Verlets som överlappar stöter i varandra som klot och tar
-        /// med sig sina kroppar. False, som i VerletMotion: de omslutande Verlets är bara en förkontroll, och det är
-        /// kropparnas leder som stöter i varandra.
-        /// </param>
-        public static bool Install(VerletSimulation.Simulation simulation, Scene scene, bool enclosingAsSphere = true)
+        public static bool Install(VerletSimulation.Simulation simulation, Scene scene)
         {
             var verlets = simulation.Verlets;
             if (verlets.Count != scene.Verlets.Count || verlets.Count == 0) return false;
@@ -228,7 +171,7 @@ namespace VerletMotionCore
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }
-            simulation.Constraints.Add(new TestCollisions(verlets[0], bodies, composites, index, constrained, nested, enclosingAsSphere));
+            simulation.Constraints.Add(new TestCollisions(verlets[0], bodies, composites, index, constrained, nested));
             return true;
         }
 
@@ -240,16 +183,12 @@ namespace VerletMotionCore
         }
 
         /// <summary>
-        /// Ett kollisionsvarv: först de yttre sfärerna, sedan Verlets i de kroppar som överlappar. Med
-        /// enclosingAsSphere kolliderar två omslutande Verlets i stället med varandra, som klot: de knuffas isär efter
-        /// sina massor, och var och en tar med sig sin kropp lika långt. Utan det är de omslutande Verlets bara en
-        /// förkontroll: överlappar två ringar jämförs varje led i den ena kroppen med varje led i den andra, och för
-        /// varje par som överlappar knuffas båda kropparna isär, hela kroppen med roten, se <see cref="PushApart"/>.
-        /// Körs i varje constraint-varv i varje delsteg, efter dragningen mot rörelsen, som ligger först.
+        /// Ett kollisionsvarv: först de yttre sfärerna, sedan Verlets i de kroppar som överlappar. Två omslutande
+        /// Verlets kolliderar i stället med varandra, som klot: de knuffas isär efter sina massor, och var och en tar
+        /// med sig sin kropp lika långt.
         /// </summary>
         public override void Solve()
         {
-            _overlapping.Clear();
             for (int i = 0; i < _bodies.Count; i++)
             {
                 var a = _bodies[i];
@@ -263,11 +202,7 @@ namespace VerletMotionCore
 
                     if (_enclosing.TryGetValue(a.Outer, out var ea) && _enclosing.TryGetValue(b.Outer, out var eb))
                     {
-                        if (_constrained.Contains(pair)) continue;
-                        _overlapping.Add(a.Outer);
-                        _overlapping.Add(b.Outer);
-                        if (_enclosingAsSphere) CollideEnclosing(ea, eb);
-                        else CollideJoints(ea, eb, a.Leaves, b.Leaves);
+                        if (!_constrained.Contains(pair)) CollideEnclosing(ea, eb);
                         continue;
                     }
 
@@ -286,45 +221,11 @@ namespace VerletMotionCore
         }
 
         /// <summary>
-        /// Två kroppar vars omslutande Verlets överlappar: varje led i den ena jämförs med varje led i den andra, och
-        /// för varje par som överlappar knuffas båda kropparna isär så långt som leden överlappar, längs linjen mellan
-        /// ledernas mitt, med <see cref="PushApart"/>. Hela kroppen flyttas, med roten, så att dragningen mot rörelsen,
-        /// som räknar varje led från roten, inte drar tillbaka lederna in i den andra kroppen.
-        /// </summary>
-        private void CollideJoints(Composite a, Composite b, List<Verlet> jointsA, List<Verlet> jointsB)
-        {
-            foreach (var va in jointsA)
-                foreach (var vb in jointsB)
-                {
-                    if (_constrained.Contains(PairOf(_index, va, vb))) continue;
-                    Vector3 delta = vb.Position - va.Position;
-                    float reach = va.Radius + vb.Radius;
-                    float distanceSquared = delta.LengthSquared();
-                    if (distanceSquared >= reach * reach) continue;
-                    float distance = MathF.Sqrt(distanceSquared);
-                    Vector3 normal = distance > NearZeroDistance ? delta / distance : FallbackNormal(a, b);
-                    JointContacts++;
-                    _contactPairs.Add(PairOf(_index, va, vb));
-                    PushApart(a, b, normal, reach - distance);
-                }
-        }
-
-        /// <summary>
-        /// Knuffriktningen, från a mot b, när två leder står nästan på samma plats: längs linjen mellan kropparnas
-        /// rötter, eller mellan ringarnas mitt om rötterna inte är kända, eller, om även den är nära noll, en fast
-        /// riktning: z, åt höger i sidvyn.
-        /// </summary>
-        private Vector3 FallbackNormal(Composite a, Composite b)
-        {
-            Vector3 from = _roots.TryGetValue(a.Ring, out var ra) ? ra.Position : a.Ring.Position;
-            Vector3 to = _roots.TryGetValue(b.Ring, out var rb) ? rb.Position : b.Ring.Position;
-            Vector3 delta = to - from;
-            float length = delta.Length();
-            return length > NearZeroDistance ? delta / length : Vector3.UnitZ;
-        }
-
-        /// <summary>
-        /// Två omslutande Verlets som överlappar knuffas isär, som klot, med <see cref="PushApart"/>.
+        /// Två omslutande Verlets som överlappar knuffas isär, som klot, efter sina massor, och var och en tar med sig
+        /// hela sin kropp. Knuffen flyttar både position och förra position, så att den inte i sig blir en hastighet:
+        /// ringarna ändrar radie med kroppens ställning, och en överlapp på några centimeter skulle annars skjuta iväg
+        /// kropparna. I stället tas den del av hastigheten bort som för kropparna mot varandra, fördelad efter massorna,
+        /// som en stöt utan studs. En tung ring, eller en tung led, flyttas inte.
         /// </summary>
         private static void CollideEnclosing(Composite a, Composite b)
         {
@@ -332,23 +233,11 @@ namespace VerletMotionCore
             float distance = delta.Length();
             float overlap = a.Ring.Radius + b.Ring.Radius - distance;
             if (overlap <= 0f) return;
-            PushApart(a, b, distance > 1e-6f ? delta / distance : Vector3.UnitZ, overlap);
-        }
-
-        /// <summary>
-        /// Knuffar två kroppar isär, <paramref name="overlap"/> meter tillsammans längs <paramref name="normal"/>, från
-        /// a mot b, efter sina massor, och var och en tar med sig hela sin kropp, med roten. Knuffen flyttar både
-        /// position och förra position, så att den inte i sig blir en hastighet: ringarna ändrar radie med kroppens
-        /// ställning, och en överlapp på några centimeter skulle annars skjuta iväg kropparna. I stället tas den del
-        /// av hastigheten bort som för kropparna mot varandra, fördelad efter massorna, som en stöt utan studs. En tung
-        /// ring, eller en tung led, flyttas inte.
-        /// </summary>
-        private static void PushApart(Composite a, Composite b, Vector3 normal, float overlap)
-        {
             float wa = a.HeavyInScene || a.Ring.Mass <= 0f ? 0f : 1f / a.Ring.Mass;
             float wb = b.HeavyInScene || b.Ring.Mass <= 0f ? 0f : 1f / b.Ring.Mass;
             float sum = wa + wb;
             if (sum <= 0f) return;
+            Vector3 normal = distance > 1e-6f ? delta / distance : Vector3.UnitZ;
 
             // Hastigheten som förskjutning per delsteg: medelvärdet för kroppens rörliga leder.
             static Vector3 Velocity(Composite c)

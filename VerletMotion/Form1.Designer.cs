@@ -36,19 +36,15 @@ partial class Form1
         saveMenuItem = new ToolStripMenuItem();
         fileSeparator = new ToolStripSeparator();
         exitMenuItem = new ToolStripMenuItem();
-        ballMenu = new ToolStripMenuItem();
-        addBallMenuItem = new ToolStripMenuItem();
-        iterateBallMenuItem = new ToolStripMenuItem();
-        stopBallMenuItem = new ToolStripMenuItem();
-        statusStrip = new StatusStrip();
-        collisionStatusLabel = new ToolStripStatusLabel();
+        bodyMenu = new ToolStripMenuItem();
+        addBodyMenuItem = new ToolStripMenuItem();
+        iterateBodyMenuItem = new ToolStripMenuItem();
         menuStrip.SuspendLayout();
-        statusStrip.SuspendLayout();
         SuspendLayout();
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, ballMenu });
+        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, bodyMenu });
         menuStrip.Name = "menuStrip";
         //
         // fileMenu
@@ -88,41 +84,24 @@ partial class Form1
         exitMenuItem.Text = "E&xit";
         exitMenuItem.Click += ExitMenuItem_Click;
         //
-        // ballMenu
+        // bodyMenu
         //
-        ballMenu.DropDownItems.AddRange(new ToolStripItem[] { addBallMenuItem, iterateBallMenuItem, stopBallMenuItem });
-        ballMenu.Name = "ballMenu";
-        ballMenu.Text = "&Ball";
+        bodyMenu.DropDownItems.AddRange(new ToolStripItem[] { addBodyMenuItem, iterateBodyMenuItem });
+        bodyMenu.Name = "bodyMenu";
+        bodyMenu.Text = "&Body";
         //
-        // addBallMenuItem
+        // addBodyMenuItem
         //
-        addBallMenuItem.Name = "addBallMenuItem";
-        addBallMenuItem.Text = "&Add";
-        addBallMenuItem.Click += AddBallMenuItem_Click;
+        addBodyMenuItem.Name = "addBodyMenuItem";
+        addBodyMenuItem.Text = "&Add";
+        addBodyMenuItem.Click += AddBodyMenuItem_Click;
         //
-        // iterateBallMenuItem
+        // iterateBodyMenuItem
         //
-        iterateBallMenuItem.Name = "iterateBallMenuItem";
-        iterateBallMenuItem.ShortcutKeys = Keys.F6;
-        iterateBallMenuItem.Text = "&Iterate";
-        iterateBallMenuItem.Click += IterateBallMenuItem_Click;
-        //
-        // stopBallMenuItem
-        //
-        stopBallMenuItem.Name = "stopBallMenuItem";
-        stopBallMenuItem.ShortcutKeys = Keys.F7;
-        stopBallMenuItem.Text = "&Stop";
-        stopBallMenuItem.Click += StopBallMenuItem_Click;
-        //
-        // statusStrip
-        //
-        statusStrip.Items.AddRange(new ToolStripItem[] { collisionStatusLabel });
-        statusStrip.Name = "statusStrip";
-        //
-        // collisionStatusLabel
-        //
-        collisionStatusLabel.Name = "collisionStatusLabel";
-        collisionStatusLabel.Text = "Inre kollisioner: -";
+        iterateBodyMenuItem.Name = "iterateBodyMenuItem";
+        iterateBodyMenuItem.ShortcutKeys = Keys.F6;
+        iterateBodyMenuItem.Text = "&Iterate";
+        iterateBodyMenuItem.Click += IterateBodyMenuItem_Click;
         //
         // simulationView
         //
@@ -136,13 +115,10 @@ partial class Form1
         ClientSize = new Size(1600, 900);
         Controls.Add(simulationView);
         Controls.Add(menuStrip);
-        Controls.Add(statusStrip);
         MainMenuStrip = menuStrip;
         Text = "VerletMotion";
         menuStrip.ResumeLayout(false);
         menuStrip.PerformLayout();
-        statusStrip.ResumeLayout(false);
-        statusStrip.PerformLayout();
         ResumeLayout(false);
         PerformLayout();
     }
@@ -157,10 +133,7 @@ partial class Form1
     private ToolStripMenuItem saveMenuItem;
     private ToolStripSeparator fileSeparator;
     private ToolStripMenuItem exitMenuItem;
-    private ToolStripMenuItem ballMenu;
-    private ToolStripMenuItem addBallMenuItem;
-    private ToolStripMenuItem iterateBallMenuItem;
-    private ToolStripMenuItem stopBallMenuItem;
-    private StatusStrip statusStrip;
-    private ToolStripStatusLabel collisionStatusLabel;
+    private ToolStripMenuItem bodyMenu;
+    private ToolStripMenuItem addBodyMenuItem;
+    private ToolStripMenuItem iterateBodyMenuItem;
 }

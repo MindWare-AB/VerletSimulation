@@ -60,12 +60,6 @@ namespace VerletMotionCore
         /// <summary>Hur stor del av avståndet till målet som tas bort i varje delsteg, från 0 (av) till 1.</summary>
         public float Strength { get; set; } = DefaultStrength;
 
-        /// <summary>
-        /// Om kroppen dras i planet x = 0, se <see cref="DepthLock"/>: rörelsefilens mål och vägen roten går får x = 0,
-        /// så att dragningen bara verkar i sidvyns plan, med z åt höger och y uppåt.
-        /// </summary>
-        public bool LockDepth { get; set; }
-
         /// <summary>Antalet bildrutor i filen, alltså i varje varv.</summary>
         public int FrameCount => _frameCount;
 
@@ -157,8 +151,6 @@ namespace VerletMotionCore
             Walk();
 
             Targets();
-            if (LockDepth)
-                for (int i = 0; i < _targets.Length; i++) _targets[i].X = 0f;
             float wRoot = _root.InverseMass;
             for (int i = 0; i < _joints.Length; i++)
             {
@@ -191,7 +183,6 @@ namespace VerletMotionCore
         /// <summary>Flyttar roten och alla rörliga leder, både position och förra position.</summary>
         private void Move(Vector3 move)
         {
-            if (LockDepth) move.X = 0f;
             if (move == Vector3.Zero) return;
             _root.Position += move;
             _root.PreviousPosition += move;
@@ -240,7 +231,6 @@ namespace VerletMotionCore
             {
                 if (_joints[i].InverseMass <= 0f) continue;
                 Vector3 jump = to[i] - from[i];
-                if (LockDepth) jump.X = 0f;
                 _joints[i].Position += jump;
                 _joints[i].PreviousPosition += jump;
             }

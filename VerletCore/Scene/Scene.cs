@@ -12,30 +12,18 @@ namespace VerletCore
     public partial class Scene
     {
         /// <summary>
-        /// Den högsta versionen av filformatet som kan läsas. Höjs om formatet ändras så att äldre program inte kan läsa det.
-        /// Version 4 är scenen som en hierarki, se <see cref="ToTreeJson"/>; File > Save Body i VerletEditor sparar den.
-        /// Version 3, som <see cref="ToJson"/> skriver, har Verlets i en platt lista, med parent, och constraints. Version 1 och 2, med skål och bollar,
+        /// Filformatets version. Höjs om formatet ändras så att äldre program inte kan läsa det.
+        /// Version 3 har bara Verlets och constraints. Version 1 och 2, med skål och bollar,
         /// kan fortfarande läsas och görs då om till Verlets och constraints.
         /// </summary>
-        public const int CurrentVersion = TreeVersion;
-
-        /// <summary>Versionen för den platta scenfilen, som <see cref="ToJson"/> skriver.</summary>
-        public const int FlatVersion = 3;
+        public const int CurrentVersion = 3;
 
         public static readonly Color DefaultVerletColor = Color.FromArgb(70, 150, 230);
         public static readonly Color DefaultContainerColor = Color.FromArgb(45, 55, 80);
 
-        public int Version { get; set; } = FlatVersion;
+        public int Version { get; set; } = CurrentVersion;
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
-
-        /// <summary>
-        /// Scenens yttersta Body, som Verlets på översta nivån, utan Parent, ingår i. Den finns inte bland
-        /// <see cref="Verlets"/> medan scenen redigeras, utan läggs till i filen när scenen sparas, se VerletMotionCores
-        /// SceneRoot. Null i en scen som inte har någon, t.ex. en som byggs av simuleringen.
-        /// </summary>
-        [JsonIgnore]
-        public SceneVerlet? RootBody { get; set; }
 
         public static JsonSerializerOptions JsonOptions { get; } = new()
         {
@@ -44,14 +32,10 @@ namespace VerletCore
             Converters = { new ColorJsonConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
         };
 
-        /// <summary>Ett Id som ingen Verlet i scenen har ännu, och inte heller scenens yttersta Body, <see cref="RootBody"/>.</summary>
-        public int NextId() => Math.Max(Verlets.Count == 0 ? 0 : Verlets.Max(v => v.Id), RootBody?.Id ?? 0) + 1;
+        /// <summary>Ett Id som ingen Verlet i scenen har ännu.</summary>
+        public int NextId() => Verlets.Count == 0 ? 1 : Verlets.Max(v => v.Id) + 1;
 
-        /// <summary>
-        /// Verleten med id <paramref name="id"/>, eller scenens yttersta Body, <see cref="RootBody"/>, som har det. Den
-        /// yttersta Bodyn finns inte bland <see cref="Verlets"/>, men constraints kan peka på den som på en vanlig Verlet.
-        /// </summary>
-        public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id) ?? (RootBody?.Id == id ? RootBody : null);
+        public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
 
         /// <summary>Tar bort en Verlet och alla constraints den ingår i.</summary>
         public void Remove(SceneVerlet verlet)
@@ -73,15 +57,7 @@ namespace VerletCore
         public HashSet<int> ContainerIds() =>
             Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => c.B).ToHashSet();
 
-        /// <summary>
-        /// Scenen som JSON i version 3: Verlets i en platt lista, där en inre Verlet pekar på sin yttre med parent. Används
-        /// där ordningen på Verletarna måste behållas exakt, t.ex. i testfönstrens tillstånd. Se även <see cref="ToTreeJson"/>.
-        /// </summary>
-        public string ToJson()
-        {
-            Version = FlatVersion;
-            return JsonSerializer.Serialize(this, JsonOptions);
-        }
+        public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
         /// <summary>Läser en scen från JSON. Kastar InvalidDataException om innehållet inte är en giltig scen.</summary>
         public static Scene FromJson(string json)
@@ -94,8 +70,7 @@ namespace VerletCore
                 if (version > CurrentVersion)
                     throw new InvalidDataException($"Scenen har version {version}, men det här programmet kan bara läsa upp till version {CurrentVersion}.");
 
-                scene = version >= TreeVersion ? FromTreeJson(json)
-                    : version < 3
+                scene = version < 3
                     ? (JsonSerializer.Deserialize<LegacyScene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.")).ToScene()
                     : JsonSerializer.Deserialize<Scene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.");
             }
@@ -106,8 +81,8 @@ namespace VerletCore
 
             scene.Verlets ??= new();
             scene.Constraints ??= new();
-            if (version == FlatVersion) ReadOldFixed(json, scene);
-            scene.Version = FlatVersion;
+            if (version >= 3) ReadOldFixed(json, scene);
+            scene.Version = CurrentVersion;
             scene.Validate();
             return scene;
         }
@@ -160,12 +135,6 @@ namespace VerletCore
                     if (!parentOf.TryGetValue(p, out p)) break;
                 }
             }
-            // En Body får inte ligga i en annan Body, på någon nivå, utom en InnerBody i en InnerBody; se Body.NestingRule.
-            var bodies = Verlets.Where(v => v.Body != null).ToDictionary(v => v.Id, v => v.Body!.Value);
-            foreach (var (id, kind) in bodies)
-                for (int p = id; parentOf.TryGetValue(p, out p);)
-                    if (bodies.TryGetValue(p, out var outer) && (kind == SceneBodyKind.Outer || outer == SceneBodyKind.Outer))
-                        throw new InvalidDataException($"{kind}Body {id} ligger i {outer}Body {p}. {Body.NestingRule}");
             foreach (var c in Constraints)
             {
                 if (!ids.Contains(c.A) || !ids.Contains(c.B))

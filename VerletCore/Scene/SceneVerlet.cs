@@ -57,15 +57,6 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Enclosing { get; set; }
 
-        /// <summary>
-        /// Om Verleten är en Body, och i så fall vilken sort: en InnerBody eller en OuterBody, se <see cref="SceneBodies"/>.
-        /// De Verlets som ingår i den pekar på den med Parent. Dess radie och position räknas ut ur dem vid Iterate.
-        /// En Body får aldrig ligga i en annan Body, på någon nivå; en Verlet som andra pekar på men saknar fältet är en
-        /// vanlig sammansatt Verlet, inte en Body, och får ligga i en Body. Skrivs bara när det finns.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public SceneBodyKind? Body { get; set; }
-
         [JsonIgnore]
         public Vector3 Position
         {
@@ -74,6 +65,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing, Body = Body };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing };
     }
 }
