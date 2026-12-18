@@ -51,6 +51,17 @@ namespace VerletEditor
 
         private Point _mouseDownAt;
 
+        /// <summary>
+        /// De markerade Verlets som ett drag flyttar: alla utom de som ligger i en annan markerad Verlet, eftersom de
+        /// följer med den, t.ex. en led när även kroppens omslutande Verlet är markerad. Annars flyttades de två gånger.
+        /// </summary>
+        private List<SceneVerlet> DragTargets()
+        {
+            var selected = _owner.Selection._selectedVerlets;
+            var carried = _owner.Composites.DescendantsOf(selected).Select(v => v.Id).ToHashSet();
+            return selected.Where(v => !carried.Contains(v.Id)).ToList();
+        }
+
         /// <summary>Hur nära förra klicket, i pixlar, ett klick ska vara för att räknas som samma punkt.</summary>
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
 
@@ -149,7 +160,7 @@ namespace VerletEditor
                 {
                     _pendingCycle = next;
                     var startPlane = _owner.Viewport.ToPlane(e.Location);
-                    _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
+                    _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
                     return;
                 }
                 _owner.Selection.Selected = next;
@@ -164,7 +175,7 @@ namespace VerletEditor
             if (hit is SceneVerlet)
             {
                 var plane = _owner.Viewport.ToPlane(e.Location);
-                _drag = _owner.Selection._selectedVerlets.Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
+                _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
             }
         }
 

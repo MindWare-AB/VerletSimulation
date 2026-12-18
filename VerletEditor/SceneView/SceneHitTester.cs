@@ -63,8 +63,9 @@ namespace VerletEditor
         /// Det som ett klick markerar. Först synliga constraint-streck, även där de går över Verlets, så att
         /// en constraint mellan två Verlets som nuddar varandra går att markera. Nära ändarna, alltså nära
         /// Verletens mitt, går Verleten före, så att den fortfarande går att markera och dra. Sedan den
-        /// minsta Verlet som innehåller punkten, så att ett klick på en behållares yta utanför de inre
-        /// markerar behållaren; ett nytt klick på samma punkt går vidare till nästa större, se CycleClick.
+        /// innersta och minsta Verlet som innehåller punkten, även en inre Verlet i en sammansatt Verlet, så att ett
+        /// klick på en behållares yta utanför de inre markerar behållaren; ett nytt klick på samma punkt går vidare
+        /// till nästa nivå utåt, se CycleClick.
         /// </summary>
         internal object? HitTest(Point screen)
         {
@@ -101,20 +102,21 @@ namespace VerletEditor
                 return c;
             }
 
-            // Sedan den minsta Verlet som innehåller punkten, även en behållare eller en sammansatt Verlet.
+            // Sedan den innersta och minsta Verlet som innehåller punkten, även en inre Verlet, en behållare eller en sammansatt.
             return VerletsContaining(screen).FirstOrDefault();
         }
 
         /// <summary>
-        /// Alla Verlets som innehåller punkten i vyn, den minsta först, och vid samma storlek den närmaste.
-        /// De inre i en sammansatt Verlet räknas inte; där är det den sammansatta som innehåller punkten.
+        /// Alla Verlets som innehåller punkten i vyn, den innersta och minsta först, och vid samma storlek den
+        /// närmaste, så att ett klick markerar den innersta och nya klick på samma punkt går utåt, en nivå i taget,
+        /// tills även den omslutande Verleten och de Verlets den ligger i nås. De inre i en sammansatt Verlet, till
+        /// exempel lederna i en importerad kropp, räknas också.
         /// </summary>
         internal List<SceneVerlet> VerletsContaining(Point screen)
         {
             if (_owner.Scene == null) return [];
-            var inner = _owner.Composites.InnerIds();
             return _owner.Scene.Verlets
-                .Where(v => !inner.Contains(v.Id) && Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
+                .Where(v => Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
                 .OrderBy(v => v.Radius)
                 .ThenByDescending(v => _owner.Viewport.NearDepth(v.Position))
                 .ToList();
