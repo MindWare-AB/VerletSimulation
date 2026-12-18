@@ -47,6 +47,7 @@ namespace VerletEditor
             sceneView.SelectionChanged += (_, _) => UpdatePanel();
             sceneView.SceneChanged += OnSceneChanged;
             sceneView.StatusMessageChanged += (_, _) => UpdateTitleAndStatus();
+            statusStrip.ShowItemToolTips = true; // hela statustexten som tooltip, se UpdateTitleAndStatus
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ViewChanged += (_, _) => UpdateViewControls();
@@ -305,13 +306,20 @@ namespace VerletEditor
                 var scene = Scene.Load(path);
                 var motion = SceneMotion.ReadFrom(path);
                 SceneRoot.Detach(scene);
+                var turned = AlignOpenedBody(scene, motion);
                 var ring = AddMissingEnclosing(scene, motion);
-                SetScene(scene, path);
+                SetScene(scene, path); // de omslutande Verlets får här sin plats och radie efter de vridna lederna
                 _motion = motion;
                 if (motion != null) _bodyMotions.Add(motion);
+                var notes = new List<string>();
+                if (turned != null) System.Diagnostics.Debug.WriteLine($"Open, {Path.GetFileName(path)}: {motion!.AlignReport}");
+                if (turned is { } degrees)
+                    notes.Add($"rörelsen är vriden {degrees:0.#}° runt Y-axeln, så att kroppen går i x-led, och lagd i z = 0 ({motion!.AlignReport})");
                 if (ring != null)
+                    notes.Add($"kroppens leder ligger nu i en ny omslutande Verlet, Verlet {ring.Id}");
+                if (notes.Count > 0)
                 {
-                    sceneView.SetStatusMessage($"{Path.GetFileName(path)} är sparad innan kroppar fick en omslutande Verlet. Kroppens leder ligger nu i en ny, Verlet {ring.Id}; spara för att behålla den.");
+                    sceneView.SetStatusMessage($"{Path.GetFileName(path)} är sparad med en äldre version: {string.Join("; ", notes)}. Spara för att behålla det.");
                     _dirty = true;
                     UpdateTitleAndStatus();
                 }
@@ -324,6 +332,43 @@ namespace VerletEditor
                                 "Öppna scen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// En fil som sparades innan Import Motion vred rörelsen till x-led, före 19 december, har kroppen i rörelsefilens
+        /// egen riktning, ofta längs z, så att den går rakt mot betraktaren i editorns 2D-vy. Då vrids rörelsen som vid
+        /// Import Motion, med <see cref="SceneMotion.AlignWalkWithX"/>, och kroppens leder lika mycket kring rot-Verleten,
+        /// och alla läggs i z = 0. Returnerar vridningen i grader, eller null om rörelsen redan ligger i planet eller
+        /// inte alla leder finns.
+        /// </summary>
+        private static float? AlignOpenedBody(Scene scene, SceneMotion? motion)
+        {
+            if (motion is not { Planar: false, Joints.Count: > 0 }) return null;
+            var root = motion.Joints.FirstOrDefault(j => j.Name == SceneMotion.RootName) is { } r ? scene.Find(r.Verlet) : null;
+            var verlets = motion.Joints.Select(j => scene.Find(j.Verlet)).ToList();
+            if (root == null || verlets.Any(v => v == null)) return null;
+
+            // Kroppen byggs om som vid Import Motion, ur första bildrutan i den vridna, platta rörelsen: varje led på
+            // sin plats räknat från roten, som står kvar där den stod men i z = 0. Fasta avstånd mellan lederna får
+            // de nya längderna och vinklarna nya gränser, ur rörelsens alla bildrutor i planet; de gamla kom från
+            // ställningen i 3D och skulle annars dra kroppen ur form.
+            motion.AlignWalkWithX();
+            var ids = motion.Joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet);
+            var pose = motion.JointPositions(0);
+            if (!pose.TryGetValue(SceneMotion.RootName, out var poseRoot)) return null;
+            float scale = (float)motion.Scale;
+            var rootAt = new System.Numerics.Vector3(root.X, root.Y, 0f);
+            foreach (var (name, id) in ids)
+                if (pose.TryGetValue(name, out var p) && scene.Find(id) is { } v)
+                    v.Position = rootAt + (p - poseRoot) * scale;
+
+            var body = ids.Values.ToHashSet();
+            foreach (var c in scene.Constraints.Where(c => c.Type == SceneConstraintType.Distance && body.Contains(c.A) && body.Contains(c.B)))
+                c.Distance = MathF.Max(0.001f, System.Numerics.Vector3.Distance(scene.Find(c.A)!.Position, scene.Find(c.B)!.Position));
+            scene.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Angle && c.Joint is int j && body.Contains(j));
+            TestScene.AddAnglesTo(scene, motion.JointAngles().Where(a => ids.ContainsKey(a.A) && ids.ContainsKey(a.Joint) && ids.ContainsKey(a.B)
+                                                                       && (a.Twist is not { } t || (ids.ContainsKey(t.Origin) && ids.ContainsKey(t.Left) && ids.ContainsKey(t.Right)))).ToList(), ids);
+            return (float)(motion.Heading * 180.0 / Math.PI);
         }
 
         /// <summary>
@@ -389,6 +434,9 @@ namespace VerletEditor
             _motion = motion;
             _bodyMotions.Add(motion);
             MarkDirty();
+            // Rotens x och z i första och sista bildrutan, före och efter vridningen till x-led; se SceneMotion.AlignReport.
+            sceneView.SetStatusMessage($"{sceneView.StatusMessage} {motion.AlignReport}");
+            System.Diagnostics.Debug.WriteLine($"Import Motion, {Path.GetFileName(amc)}: {motion.AlignReport}");
         }
 
         /// <summary>
@@ -532,6 +580,8 @@ namespace VerletEditor
             int heavyCount = _scene.Verlets.Count(v => v.Heavy);
             string counts = $"{_scene.Verlets.Count} Verlets ({heavyCount} tunga)   ·   {_scene.Constraints.Count} constraints";
             statusLabel.Text = sceneView.StatusMessage.Length > 0 ? $"{counts}   ·   {sceneView.StatusMessage}" : counts;
+            // Ett långt meddelande får inte plats i statusraden; hela texten syns när muspekaren hålls över den.
+            statusLabel.ToolTipText = statusLabel.Text.Replace("   ·   ", "\n").Replace(". ", ".\n");
         }
 
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>

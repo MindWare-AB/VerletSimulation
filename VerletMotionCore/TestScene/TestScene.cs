@@ -185,7 +185,16 @@ namespace VerletMotionCore
                     Distance = MathF.Max(0.001f, Vector3.Distance(va.Position, vb.Position))
                 });
             }
-            // En vinkel vid varje led som har två ben, med ledpunkten i mitten.
+            AddAnglesTo(scene, angles, ids);
+            return ids;
+        }
+
+        /// <summary>
+        /// En vinkel vid varje led som har två ben, med ledpunkten i mitten, som constraints i scenen. <paramref name="ids"/>
+        /// säger vilken Verlet varje led i rörelsen är.
+        /// </summary>
+        public static void AddAnglesTo(Scene scene, IReadOnlyList<MotionAngle> angles, IReadOnlyDictionary<string, int> ids)
+        {
             foreach (var angle in angles)
                 scene.Constraints.Add(new SceneConstraint
                 {
@@ -199,7 +208,6 @@ namespace VerletMotionCore
                         ? new SceneTwist { Min = (float)t.Min, Max = (float)t.Max, Axis = t.Axis, Origin = ids[t.Origin], Left = ids[t.Left], Right = ids[t.Right] }
                         : null
                 });
-            return ids;
         }
 
         /// <summary>

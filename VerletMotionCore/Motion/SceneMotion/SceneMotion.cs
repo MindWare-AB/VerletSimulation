@@ -91,14 +91,39 @@ namespace VerletMotionCore
         {
             Heading = 0;
             Planar = false;
-            if (Frames.Count >= 2)
+            _align = null;
+            int last = Frames.Count - 1;
+            if (last >= 1)
             {
-                var first = JointPositions(0)[RootName];
-                var last = JointPositions(Frames.Count - 1)[RootName];
-                double dx = last.X - first.X, dz = last.Z - first.Z;
+                var a = JointPositions(0)[RootName];
+                var b = JointPositions(last)[RootName];
+                double dx = b.X - a.X, dz = b.Z - a.Z;
                 if (Math.Sqrt(dx * dx + dz * dz) > 1e-6) Heading = Math.Atan2(dz, dx);
+                _align = (last, a, b, JointPositions(0)[RootName], JointPositions(last)[RootName]);
             }
             Planar = true;
+        }
+
+        // Rotens plats i första och sista bildrutan före och efter vridningen, i filens enheter; se AlignReport.
+        private (int Last, Vector3 FirstBefore, Vector3 LastBefore, Vector3 FirstAfter, Vector3 LastAfter)? _align;
+
+        /// <summary>
+        /// Vad <see cref="AlignWalkWithX"/> gjorde: rotens x och z i första och sista bildrutan före och efter
+        /// vridningen, innan z sätts till 0, och vridningen i grader. I meter när <see cref="Scale"/> är känd, annars i
+        /// filens enheter. Tom innan den har körts. Sparas inte i scenfilen.
+        /// </summary>
+        [JsonIgnore]
+        public string AlignReport
+        {
+            get
+            {
+                if (_align is not { } r) return Planar ? "Rörelsen har bara en bildruta och vreds inte." : "";
+                double unit = Scale > 0 ? Scale : 1;
+                string Root(Vector3 a, Vector3 b) => string.Create(CultureInfo.InvariantCulture,
+                    $"bildruta 0 x {a.X * unit:0.000} z {a.Z * unit:0.000}, bildruta {r.Last} x {b.X * unit:0.000} z {b.Z * unit:0.000}, förflyttning x {(b.X - a.X) * unit:0.000} z {(b.Z - a.Z) * unit:0.000}");
+                return string.Create(CultureInfo.InvariantCulture,
+                    $"Roten före vridningen: {Root(r.FirstBefore, r.LastBefore)}. Vriden {Heading * 180 / Math.PI:0.0}° runt Y-axeln. Roten efter vridningen: {Root(r.FirstAfter, r.LastAfter)}{(Scale > 0 ? " (meter)" : " (filens enheter)")}.");
+            }
         }
 
         public MotionSkeleton Skeleton { get; set; } = new();
