@@ -83,6 +83,36 @@ namespace VerletEditor
                 }
                 _compositePositions[composite] = composite.Position;
             }
+            FitEnclosing();
+        }
+
+        /// <summary>
+        /// Håller varje omslutande Verlet (<see cref="SceneVerlet.Enclosing"/>) så liten som möjligt: den minsta
+        /// ringen som helt omsluter dess inre Verlets, med radierna medräknade, som har en constraint inuti mot den.
+        /// De innersta räknas först, så att en omslutande Verlet inuti en annan har sin nya storlek när den yttre
+        /// räknas. Dess inre flyttas inte: positionen sparas som den senaste, så att <see cref="SyncComposites"/>
+        /// inte tar den nya mittpunkten för ett drag. Anropas efter varje flytt, så att ringen följer kroppen när den
+        /// ändras, t.ex. av Iterate.
+        /// </summary>
+        internal void FitEnclosing()
+        {
+            if (_owner.Scene == null) return;
+            var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
+            var children = _owner.Scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value);
+            int Depth(SceneVerlet v)
+            {
+                int depth = 0;
+                for (var p = v.Parent; p != null && byId.TryGetValue(p.Value, out var parent) && depth < byId.Count; p = parent.Parent) depth++;
+                return depth;
+            }
+            foreach (var enclosing in _owner.Scene.Verlets.Where(v => v.Enclosing && children[v.Id].Any()).OrderByDescending(Depth).ToList())
+            {
+                var (center, radius) = SceneRoot.Enclosing(children[enclosing.Id]);
+                if (radius <= 0f) continue;
+                enclosing.Position = center;
+                enclosing.Radius = radius;
+                _compositePositions[enclosing] = center;
+            }
         }
 
         /// <summary>Glömmer var de sammansatta Verlets låg, när alla positioner ändrats på en gång, t.ex. av Iterate.</summary>

@@ -106,6 +106,12 @@ namespace VerletEditor
             _resizeChanged = false;
             if (!ctrl && (Control.ModifierKeys & Keys.Shift) != 0 && ResizeTarget() is { } target)
             {
+                if (target.Enclosing)
+                {
+                    // En omslutande Verlets radie räknas ut av dess inre, så att den alltid är så liten som möjligt.
+                    _owner.SetStatusMessage($"Verlet {target.Id} omsluter en kropp, och dess radie följer kroppen. Den kan inte ändras med Shift + drag.");
+                    return;
+                }
                 _drag = null;
                 _resize = (target, target.Radius, PlaneDistance(target, e.Location));
                 _owner.Cursor = Cursors.SizeNWSE;

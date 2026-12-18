@@ -282,8 +282,16 @@ namespace VerletEditor
                                                    IReadOnlyList<(string a, string b)> bones,
                                                    IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
-                                                   float radius, float mass, float totalMass, string sourceName) =>
-            Editing.AddSkeleton(joints, bones, braces, angles, radius, mass, totalMass, sourceName);
+                                                   float radius, float mass, float totalMass, string sourceName,
+                                                   SceneVerlet? container = null) =>
+            Editing.AddSkeleton(joints, bones, braces, angles, radius, mass, totalMass, sourceName, container);
+
+        /// <summary>
+        /// Den markerade Verlet som något nytt ska läggas inuti: den som klickades senast, eller, om ingen sådan
+        /// finns, den enda markerade Verleten. Null om ingen Verlet är markerad.
+        /// </summary>
+        public SceneVerlet? SelectedVerlet =>
+            Selection._selected as SceneVerlet ?? (Selection._selectedVerlets.Count == 1 ? Selection._selectedVerlets[0] : null);
 
         /// <inheritdoc cref="SceneEditing.ImportScene"/>
         public void ImportScene(Scene imported, string sourceName) => Editing.ImportScene(imported, sourceName);

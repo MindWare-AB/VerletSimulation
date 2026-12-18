@@ -1024,12 +1024,10 @@ namespace VerletEditor
         /// ben en constraint för fast avstånd med benets längd. Det skalas till meter med skelettfilens
         /// längdenhet och ställs på y = 0 vid origo. Rörelsedatan sparas sedan med scenen, så att gången kan spelas upp senare.
         ///
-        /// Sedan öppnas ett testfönster, som Test > Rest Pose men med rörelsen: scenen som den var före importen
-        /// visas i VerletSimulations simuleringsfönster tillsammans med kroppen, med gravitation, kollisioner,
-        /// constraints och tunga Verlets. Kroppen ställs i scenens skål; har scenen ingen läggs en till. Det görs i
-        /// en kopia av scenen, som skrivs till en tillfällig fil, så scenen i editorn ändras inte av testet. Den
-        /// importerade kroppen är inte med i kopian, så kroppen finns bara en gång i testfönstret. Kameran riktas
-        /// mot kroppen, och scenen står still tills Test > Iterate startar simuleringen.
+        /// Kroppen läses in i huvudfönstret, utan något testfönster, och läggs i en ny omslutande Verlet, den minsta
+        /// ringen runt alla dess leder, som var och en har en constraint inuti mot den; ringen hålls sedan så liten som
+        /// möjligt. Är en Verlet markerad läggs ringen inuti den, mitt i den, annars ligger kroppen fristående. Se
+        /// <see cref="SceneView.AddSkeleton"/>. Ett testfönster med kroppen öppnas med Test > Rest Pose.
         /// </summary>
         private void ImportMotionWithDialog()
         {
@@ -1042,12 +1040,9 @@ namespace VerletEditor
             if (asf == null) return;
 
             if (LoadMotionBody(asf, amc, "Import Motion") is not { } body) return;
-            // Testfönstret får scenen utan den importerade kroppen och en egen kropp, så att de inte delar något.
-            string sceneBefore = _scene.ToJson();
-            var testBody = LoadMotionBody(asf, amc, "Import Motion");
             var motion = body.Motion;
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
-                                            MotionTotalMass, Path.GetFileName(amc));
+                                            MotionTotalMass, Path.GetFileName(amc), sceneView.SelectedVerlet);
 
             motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
             if (_motion != null)
@@ -1055,10 +1050,6 @@ namespace VerletEditor
                                 "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
             _motion = motion;
             MarkDirty();
-
-            if (testBody != null)
-                ShowTest(testBody, Path.GetFileNameWithoutExtension(amc),
-                         $"{Path.GetFileName(amc)}, bildruta {testBody.Motion.FirstFrameNumber}", sceneBefore);
         }
 
         /// <summary>

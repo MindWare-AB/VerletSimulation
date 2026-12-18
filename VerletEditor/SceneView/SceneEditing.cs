@@ -114,22 +114,46 @@ namespace VerletEditor
         /// File > Import Motion: lägger till ett skelett som Verlets och constraints. Varje led blir en
         /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. Varje stag
         /// blir också en constraint för fast avstånd, med avståndet mellan lederna som det är nu. Hela kroppen
-        /// läggs i en omslutande Verlet med massan <paramref name="totalMass"/>, se <see cref="TestScene.AddEnclosing"/>,
-        /// som markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// läggs i en ny omslutande Verlet med massan <paramref name="totalMass"/>, se <see cref="TestScene.AddEnclosing"/>:
+        /// den minsta ringen runt lederna, som var och en har en constraint inuti mot den. Den hålls sedan så liten
+        /// som möjligt, se <see cref="SceneComposites.FitEnclosing"/>.
+        ///
+        /// Är en Verlet markerad, <paramref name="container"/>, läggs den omslutande Verleten inuti den: hela kroppen
+        /// flyttas så att ringens mitt hamnar i den markerades mitt, ringen får en constraint inuti mot den, och den
+        /// markerade blir en sammansatt Verlet som ringen ingår i. Annars ligger kroppen fristående där den lästes in.
+        /// Den omslutande Verleten markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
         /// </summary>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
                                                    IReadOnlyList<(string a, string b)> braces,
                                                    IReadOnlyList<MotionAngle> angles,
-                                                   float radius, float mass, float totalMass, string sourceName)
+                                                   float radius, float mass, float totalMass, string sourceName,
+                                                   SceneVerlet? container = null)
         {
             if (_owner.Scene == null) return [];
             _owner.Adding.CancelPending();
+            if (container != null && !_owner.Scene.Verlets.Contains(container)) container = null;
+            if (container != null)
+            {
+                // Kroppen flyttas så att ringen runt den hamnar mitt i den markerade Verleten.
+                var (center, _) = SceneRoot.Enclosing(joints.Select(j => (j.position, radius)));
+                var shift = container.Position - center;
+                joints = joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
+            }
             var ids = TestScene.AddSkeletonTo(_owner.Scene, joints, bones, braces, angles, radius, mass);
             var enclosing = TestScene.AddEnclosing(_owner.Scene, ids.Values, totalMass);
+            string where = "fristående";
+            if (container != null)
+            {
+                enclosing.Parent = container.Id;
+                _owner.Scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = enclosing.Id, B = container.Id });
+                where = enclosing.Radius <= container.Radius
+                    ? $"inuti Verlet {container.Id}"
+                    : $"inuti Verlet {container.Id}, men den är för liten för kroppen ({container.Radius:0.###} m mot {enclosing.Radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större";
+            }
             _owner.Composites.ResetCompositePositions();
             _owner.Selection.SetSelection([enclosing], [], enclosing);
-            _owner.SetStatusMessage($"Skelettet från {sourceName}: {ids.Count} leder blev Verlets i den omslutande Verlet {enclosing.Id}, {bones.Count} ben och {braces.Count} stag constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
+            _owner.SetStatusMessage($"Skelettet från {sourceName}: {ids.Count} leder blev Verlets i den omslutande Verlet {enclosing.Id}, {where}, med {bones.Count} ben och {braces.Count} stag som constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
             _owner.Viewport.GrowToFit();
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
