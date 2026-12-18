@@ -118,10 +118,16 @@ namespace VerletEditor
         /// den minsta ringen runt lederna, som var och en har en constraint inuti mot den. Den hålls sedan så liten
         /// som möjligt, se <see cref="SceneComposites.FitEnclosing"/>.
         ///
-        /// Är en Verlet markerad, <paramref name="container"/>, läggs den omslutande Verleten inuti den: hela kroppen
-        /// flyttas så att ringens mitt hamnar i den markerades mitt, ringen får en constraint inuti mot den, och den
-        /// markerade blir en sammansatt Verlet som ringen ingår i. Annars ligger kroppen fristående där den lästes in.
-        /// Den omslutande Verleten markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
+        /// Den nya omslutande Verleten innehåller bara kroppens leder, och inga Verlets som redan finns i scenen
+        /// flyttas eller ändras. Kroppen läggs därför där dess ring inte överlappar någon av dem, se
+        /// <see cref="FreeSpotForBody"/>, så att ringen inte heller ser ut att omsluta dem eller knuffar dem i ett test.
+        ///
+        /// Är en Verlet markerad, <paramref name="container"/>, läggs den omslutande Verleten inuti den: kroppen
+        /// flyttas till en ledig plats inuti den, så nära dess mitt som möjligt, ringen får en constraint inuti mot
+        /// den, och den markerade blir en sammansatt Verlet som ringen ingår i. En omslutande Verlet runt en annan
+        /// kropp tar inte emot en ny kropp, eftersom den då skulle växa runt båda; då läggs kroppen fristående.
+        /// Annars ligger kroppen fristående, där den lästes in eller, om platsen är upptagen, åt höger om det som
+        /// finns där. Den omslutande Verleten markeras. Returnerar vilken Verlet varje led blev, med ledens namn.
         /// </summary>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,
                                                    IReadOnlyList<(string a, string b)> bones,
@@ -133,13 +139,19 @@ namespace VerletEditor
             if (_owner.Scene == null) return [];
             _owner.Adding.CancelPending();
             if (container != null && !_owner.Scene.Verlets.Contains(container)) container = null;
-            if (container != null)
+            string note = "";
+            if (container is { Enclosing: true })
             {
-                // Kroppen flyttas så att ringen runt den hamnar mitt i den markerade Verleten.
-                var (center, _) = SceneRoot.Enclosing(joints.Select(j => (j.position, radius)));
-                var shift = container.Position - center;
-                joints = joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
+                note = $" Verlet {container.Id} omsluter redan en annan kropp och tar inte emot en till, så den nya ligger fristående.";
+                container = null;
             }
+
+            // Kroppen flyttas, utan att vridas, till en plats där ringen runt den inte överlappar något som redan finns.
+            var (bodyCenter, bodyRadius) = SceneRoot.Enclosing(joints.Select(j => (j.position, radius)));
+            var (spot, free) = FreeSpotForBody(bodyCenter, bodyRadius, container);
+            var shift = spot - bodyCenter;
+            joints = joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
+
             var ids = TestScene.AddSkeletonTo(_owner.Scene, joints, bones, braces, angles, radius, mass);
             var enclosing = TestScene.AddEnclosing(_owner.Scene, ids.Values, totalMass);
             string where = "fristående";
@@ -150,14 +162,66 @@ namespace VerletEditor
                 where = enclosing.Radius <= container.Radius
                     ? $"inuti Verlet {container.Id}"
                     : $"inuti Verlet {container.Id}, men den är för liten för kroppen ({container.Radius:0.###} m mot {enclosing.Radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större";
+                if (!free && enclosing.Radius <= container.Radius)
+                    note += $" Det fanns ingen ledig plats i Verlet {container.Id}, så kroppen ligger i dess mitt och överlappar det som redan finns där.";
             }
+            else if (shift.X != 0f) where += $", {shift.X:0.##} m åt sidan så att den inte överlappar något som redan finns";
             _owner.Composites.ResetCompositePositions();
             _owner.Selection.SetSelection([enclosing], [], enclosing);
-            _owner.SetStatusMessage($"Skelettet från {sourceName}: {ids.Count} leder blev Verlets i den omslutande Verlet {enclosing.Id}, {where}, med {bones.Count} ben och {braces.Count} stag som constraints för fast avstånd och {angles.Count} vinklar vid lederna.");
+            _owner.SetStatusMessage($"Skelettet från {sourceName}: {ids.Count} leder blev Verlets i den omslutande Verlet {enclosing.Id}, {where}, med {bones.Count} ben och {braces.Count} stag som constraints för fast avstånd och {angles.Count} vinklar vid lederna.{note}");
             _owner.Viewport.GrowToFit();
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
             return ids;
+        }
+
+        /// <summary>
+        /// Var en ny kropp med en omslutande ring med mitten <paramref name="center"/> och radien <paramref name="radius"/>
+        /// kan läggas utan att ringen överlappar något som redan finns, med <see cref="TestScene.BodyGap"/> emellan.
+        /// Ringen flyttas bara åt sidan, längs x, som syns i både sidvyn och vyn uppifrån.
+        ///
+        /// Fristående: det som ligger på översta nivån, alla Verlets utan Parent, är i vägen, och ringen flyttas från
+        /// där kroppen lästes in åt höger förbi det, så att den aldrig hamnar inuti något. Inuti
+        /// <paramref name="container"/>: det som redan ligger i den, med Parent eller en constraint inuti mot den, är i
+        /// vägen, och ringen ska rymmas helt i den. Platser i höjd med dess mitt prövas, från mitten och utåt åt båda
+        /// håll; finns ingen ledig blir det mitten, och free är false.
+        /// </summary>
+        private (Vector3 spot, bool free) FreeSpotForBody(Vector3 center, float radius, SceneVerlet? container)
+        {
+            var scene = _owner.Scene!;
+            float gap = TestScene.BodyGap;
+            bool Blocked(Vector3 at, IEnumerable<SceneVerlet> others) =>
+                others.Any(o => Vector3.Distance(o.Position, at) < o.Radius + radius + gap);
+
+            if (container == null)
+            {
+                var top = scene.Verlets.Where(v => v.Parent == null).ToList();
+                var at = center;
+                // Varje varv flyttar ringen förbi en Verlet i vägen, åt höger, så det tar som mest ett varv per Verlet.
+                for (int attempt = 0; attempt <= top.Count; attempt++)
+                {
+                    var blocking = top.Where(o => Vector3.Distance(o.Position, at) < o.Radius + radius + gap).ToList();
+                    if (blocking.Count == 0) return (at, true);
+                    at.X = blocking.Max(o => o.X + o.Radius) + radius + gap;
+                }
+                return (at, false);
+            }
+
+            var insideIds = scene.Constraints.Where(c => c.Type == SceneConstraintType.Inside && c.B == container.Id).Select(c => c.A).ToHashSet();
+            var contents = scene.Verlets.Where(v => v.Parent == container.Id || insideIds.Contains(v.Id)).ToList();
+            var middle = container.Position;
+            float room = container.Radius - radius;
+            if (room >= 0f)
+            {
+                float step = MathF.Max(0.01f, MathF.Min(radius, room) / 8f);
+                for (float offset = 0f; offset <= room; offset += step)
+                    foreach (float sign in offset == 0f ? new[] { 1f } : new[] { 1f, -1f })
+                    {
+                        var at = middle + new Vector3(sign * offset, 0f, 0f);
+                        if (!Blocked(at, contents)) return (at, true);
+                    }
+            }
+            return (middle, contents.Count == 0 || !Blocked(middle, contents));
         }
 
         public void ImportScene(Scene imported, string sourceName)
