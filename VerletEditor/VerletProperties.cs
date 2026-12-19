@@ -17,7 +17,12 @@ namespace VerletEditor
         public float Radius
         {
             get => _verlet.Radius;
-            set => _verlet.Radius = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
+            set
+            {
+                _verlet.Radius = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
+                // En omslutande Verlet behåller den valda radien, eller den som rymmer kroppen om den är större.
+                if (_verlet.Enclosing) _verlet.ChosenRadius = value;
+            }
         }
 
         [Category("Egenskaper"), DisplayName("Massa (kg)")]

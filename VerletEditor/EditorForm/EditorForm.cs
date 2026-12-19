@@ -72,6 +72,7 @@ namespace VerletEditor
                 if (!_updatingControls) sceneView.Zoom = MathF.Pow(2f, zoomTrackBar.Value / (float)ZoomTicksPerDoubling);
             };
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
+            InitVerletTree(); // trädet med Verlet-hierarkin under egenskapsfönstret; se EditorForm.VerletTree.cs
 
             // En tom scen avslutar ett test i huvudfönstret och glömmer dess sparade läge, som vid Open.
             newMenuItem.Click += (_, _) => { if (ConfirmDiscard()) { EndSceneTest(); SetScene(new Scene(), null); } };
@@ -311,6 +312,7 @@ namespace VerletEditor
                 SetScene(scene, path); // de omslutande Verlets får här sin plats och radie efter de vridna lederna
                 _motion = motion;
                 if (motion != null) _bodyMotions.Add(motion);
+                UpdateVerletTree(); // ledernas namn finns först nu
                 var notes = new List<string>();
                 if (turned != null) System.Diagnostics.Debug.WriteLine($"Open, {Path.GetFileName(path)}: {motion!.AlignReport}");
                 if (turned is { } degrees)
@@ -607,6 +609,7 @@ namespace VerletEditor
         private void UpdatePanel()
         {
             UpdatePropertyGrid();
+            UpdateVerletTree();
             UpdateMenus();
             UpdateTitleAndStatus();
         }
@@ -696,6 +699,7 @@ namespace VerletEditor
             _dirty = true;
             UpdateTitleAndStatus();
             propertyGrid.Refresh();
+            UpdateVerletTree(); // t.ex. ledernas namn efter Import Motion
         }
     }
 }

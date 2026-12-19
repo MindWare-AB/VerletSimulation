@@ -110,7 +110,8 @@ namespace VerletEditor
                 var (center, radius) = SceneRoot.Enclosing(children[enclosing.Id]);
                 if (radius <= 0f) continue;
                 enclosing.Position = center;
-                enclosing.Radius = radius;
+                // Aldrig mindre än den radie som valts med Shift + drag eller i egenskapsfönstret, se ChosenRadius.
+                enclosing.Radius = MathF.Max(radius, enclosing.ChosenRadius ?? 0f);
                 _compositePositions[enclosing] = center;
             }
         }

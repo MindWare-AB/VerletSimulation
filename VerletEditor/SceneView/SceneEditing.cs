@@ -20,6 +20,12 @@ namespace VerletEditor
         {
             if (_owner.Scene == null) return;
             var removeVerlets = verlets ? _owner.Selection._selectedVerlets.ToList() : [];
+            // En låst Verlet, eller en som innehåller en låst, tas inte bort, och då inte heller något annat.
+            if (removeVerlets.Count > 0 && _owner.Locks.RemoveBlocked(removeVerlets) is { } blocked)
+            {
+                _owner.SetStatusMessage(blocked);
+                return;
+            }
             int removedConstraints = constraints ? _owner.Scene.Constraints.RemoveAll(_owner.Selection.IsSelectedConstraint) : 0;
             if (removeVerlets.Count == 0 && removedConstraints == 0) return;
 
@@ -41,6 +47,151 @@ namespace VerletEditor
             var remaining = new HashSet<SceneConstraint>(_owner.Scene.Constraints, ReferenceEqualityComparer.Instance);
             var keepConstraints = _owner.Selection._selectedConstraints.Where(remaining.Contains).ToList();
             _owner.Selection.SetSelection(keepVerlets, keepConstraints, (object?)keepConstraints.LastOrDefault() ?? keepVerlets.LastOrDefault());
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
+        // ---- Cut och Paste ----
+
+        /// <summary>
+        /// Urklippet för Verlet > Cut och Paste: de urklippta Verlets, med allt de innehåller, och constraints mellan dem,
+        /// med sina id och positioner. De yttersta har ingen förälder. Det finns kvar när en annan scen öppnas, och kan
+        /// klistras in flera gånger.
+        /// </summary>
+        private Scene? _clipboard;
+
+        /// <summary>Sant om det finns något att klistra in med Verlet > Paste.</summary>
+        public bool CanPaste => _clipboard is { Verlets.Count: > 0 };
+
+        /// <summary>
+        /// Verlet > Cut (Ctrl+X): tar bort de markerade Verlets, med allt de innehåller och alla constraints de ingår i,
+        /// och lägger dem i urklippet, se <see cref="_clipboard"/>. Constraints mellan de urklippta följer med i
+        /// urklippet; constraints mot andra Verlets, t.ex. inuti mot föräldern, tas bara bort. En låst Verlet, eller en
+        /// som innehåller en låst, klipps inte ut. Markerade constraints förblir markerade om de finns kvar.
+        /// </summary>
+        public void CutSelected()
+        {
+            if (_owner.Scene == null || _owner.Selection._selectedVerlets.Count == 0) return;
+            _owner.Adding.CancelPending();
+            var selected = _owner.Selection._selectedVerlets.ToList();
+            if (_owner.Locks.RemoveBlocked(selected) is { } blocked)
+            {
+                _owner.SetStatusMessage(blocked);
+                return;
+            }
+
+            // En markerad Verlet som ligger i en annan markerad följer med den och är inte ytterst i urklippet.
+            var cut = _owner.Composites.WithDescendants(selected).DistinctBy(v => v.Id).ToList();
+            var ids = cut.Select(v => v.Id).ToHashSet();
+            bool Inside(SceneConstraint c) => ids.Contains(c.A) && ids.Contains(c.B) && (c.Joint is not int j || ids.Contains(j));
+            var involved = _owner.Scene.Constraints.Where(c => ids.Contains(c.A) || ids.Contains(c.B) || (c.Joint is int j && ids.Contains(j))).ToList();
+
+            var clipboard = new Scene();
+            foreach (var v in cut)
+            {
+                var copy = v.CopyProperties();
+                copy.Id = v.Id;
+                copy.Position = v.Position;
+                copy.Parent = v.Parent is int p && ids.Contains(p) ? p : null;
+                clipboard.Verlets.Add(copy);
+            }
+            clipboard.Constraints.AddRange(involved.Where(Inside).Select(c => c.CopyFor(id => id)));
+            clipboard.DropBrokenTwists();
+            _clipboard = clipboard;
+
+            var removed = new HashSet<SceneConstraint>(involved, ReferenceEqualityComparer.Instance);
+            _owner.Scene.Constraints.RemoveAll(removed.Contains);
+            _owner.Scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
+            _owner.Scene.DropBrokenTwists();
+
+            int top = clipboard.Verlets.Count(v => v.Parent == null);
+            int dropped = involved.Count - clipboard.Constraints.Count;
+            _owner.SetStatusMessage((top == 1 ? $"Verlet {clipboard.Verlets.First(v => v.Parent == null).Id}" : $"{top} Verlets") +
+                $" klipptes ut, med {cut.Count - top} inre Verlets och {clipboard.Constraints.Count} constraints." +
+                (dropped > 0 ? $" {dropped} constraints mot andra Verlets togs bort." : "") + " Klistra in med Verlet > Paste (Ctrl+V).");
+
+            var keepConstraints = _owner.Selection._selectedConstraints.Where(c => !removed.Contains(c)).ToList();
+            _owner.Composites.ResetCompositePositions();
+            _owner.Selection.SetSelection([], keepConstraints, keepConstraints.LastOrDefault());
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
+        /// <summary>
+        /// Verlet > Paste (Ctrl+V): lägger in urklippet i scenen. Är en Verlet markerad blir de yttersta i urklippet inre
+        /// Verlets i den: de får den som förälder och en constraint inuti mot den, och läggs på en ledig plats i den, som
+        /// en kropp vid Import Motion. Annars läggs de fristående, där de låg, eller åt höger om platsen är upptagen. En
+        /// låst Verlet, eller en omslutande Verlet runt en kropp, tar inte emot något; då läggs urklippet fristående.
+        /// Verlets behåller sina id om alla är lediga, så att en kropps rörelse fortsätter peka på lederna, annars får de
+        /// nya. Det inklistrade markeras, och urklippet finns kvar.
+        /// </summary>
+        public void Paste()
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            if (_clipboard is not { Verlets.Count: > 0 } clipboard)
+            {
+                _owner.SetStatusMessage("Urklippet är tomt. Klipp ut en Verlet med Verlet > Cut (Ctrl+X) först.");
+                return;
+            }
+
+            var scene = _owner.Scene;
+            var container = _owner.SelectedVerlet;
+            string note = "";
+            if (container != null && _owner.Locks.IsLocked(container))
+            {
+                note = $" Verlet {container.Id} är låst och tar inte emot något, så det inklistrade ligger fristående.";
+                container = null;
+            }
+            else if (container is { Enclosing: true })
+            {
+                note = $" Verlet {container.Id} omsluter en kropp och tar inte emot något mer, så det inklistrade ligger fristående.";
+                container = null;
+            }
+
+            // Samma id om alla är lediga, annars nya efter scenens största.
+            var taken = scene.Verlets.Select(v => v.Id).ToHashSet();
+            bool keepIds = clipboard.Verlets.All(v => !taken.Contains(v.Id));
+            int nextId = scene.NextId();
+            var idMap = clipboard.Verlets.ToDictionary(v => v.Id, v => keepIds ? v.Id : nextId++);
+
+            var copies = new List<SceneVerlet>();
+            foreach (var v in clipboard.Verlets)
+            {
+                var copy = v.CopyProperties();
+                copy.Id = idMap[v.Id];
+                copy.Position = v.Position;
+                copy.Parent = v.Parent is int p ? idMap[p] : container?.Id;
+                copies.Add(copy);
+            }
+            var top = clipboard.Verlets.Zip(copies).Where(pair => pair.First.Parent == null).Select(pair => pair.Second).ToList();
+
+            // Det inklistrade flyttas, utan att vridas, till en ledig plats, som en kropp vid Import Motion.
+            var (center, radius) = SceneRoot.Enclosing(top);
+            var (spot, free) = FreeSpotForBody(center, radius, container);
+            var shift = spot - center;
+            foreach (var copy in copies) copy.Position += shift;
+
+            var constraints = clipboard.Constraints.Select(c => c.CopyFor(id => idMap.TryGetValue(id, out var mapped) ? mapped : id)).ToList();
+            if (container != null)
+                constraints.AddRange(top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = container.Id }));
+
+            scene.Verlets.AddRange(copies);
+            scene.Constraints.AddRange(constraints);
+            scene.DropBrokenTwists();
+
+            string what = top.Count == 1 ? $"Verlet {top[0].Id}" : $"{top.Count} Verlets";
+            string where = container == null ? "fristående" : $"inuti Verlet {container.Id}";
+            if (container != null && radius > container.Radius)
+                note += $" Verlet {container.Id} är för liten ({container.Radius:0.###} m mot {radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större.";
+            else if (container != null && !free)
+                note += $" Det fanns ingen ledig plats i Verlet {container.Id}, så det inklistrade ligger i dess mitt.";
+            if (!keepIds) note += " Id:na var upptagna, så Verletarna fick nya.";
+            _owner.SetStatusMessage($"{what} klistrades in {where}, med {copies.Count - top.Count} inre Verlets och {constraints.Count} constraints.{note}");
+
+            _owner.Composites.ResetCompositePositions();
+            _owner.Selection.SetSelection(top, [], top[^1]);
+            _owner.Viewport.GrowToFit();
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
         }

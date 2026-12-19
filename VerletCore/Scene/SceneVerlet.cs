@@ -57,6 +57,22 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Enclosing { get; set; }
 
+        /// <summary>
+        /// En låst Verlet, och alla Verlets inuti den, kan inte flyttas, ändras i storlek eller tas bort i VerletEditor;
+        /// den yttersta låsta kan bara flyttas som helhet. Simuleringen bryr sig inte om fältet. Skrivs bara när det är
+        /// true; saknas det är det false.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Locked { get; set; }
+
+        /// <summary>
+        /// Radien som användaren har valt för en omslutande Verlet (<see cref="Enclosing"/>), med Shift + drag eller i
+        /// egenskapsfönstret. En omslutande Verlet följer sin kropp och får den minsta radie som rymmer den, men aldrig
+        /// mindre än den här, så att den går att förstora. Null, och då inte skrivet i scenfilen, om ingen är vald.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? ChosenRadius { get; set; }
+
         [JsonIgnore]
         public Vector3 Position
         {
@@ -65,6 +81,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked, ChosenRadius = ChosenRadius };
     }
 }

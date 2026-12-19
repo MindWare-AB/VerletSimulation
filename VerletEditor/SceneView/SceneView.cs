@@ -155,6 +155,8 @@ namespace VerletEditor
         private SceneEditing? _editing;
         internal SceneIterator Iterator => _iterator ??= new(this);
         private SceneIterator? _iterator;
+        internal SceneLocks Locks => _locks ??= new(this);
+        private SceneLocks? _locks;
 
         internal void RaiseSelectionChanged(EventArgs e) => SelectionChanged?.Invoke(this, e);
         internal void RaiseSceneChanged(EventArgs e) => SceneChanged?.Invoke(this, e);
@@ -299,6 +301,31 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneEditing.DuplicateSelected"/>
         public void DuplicateSelected() => Editing.DuplicateSelected();
+
+        /// <inheritdoc cref="SceneEditing.CutSelected"/>
+        public void CutSelected() => Editing.CutSelected();
+
+        /// <inheritdoc cref="SceneEditing.Paste"/>
+        public void Paste() => Editing.Paste();
+
+        /// <inheritdoc cref="SceneEditing.CanPaste"/>
+        [Browsable(false)]
+        public bool CanPaste => Editing.CanPaste;
+
+        /// <inheritdoc cref="SceneLocks.LockSelected"/>
+        public void LockSelected() => Locks.LockSelected();
+
+        /// <inheritdoc cref="SceneLocks.UnlockSelected"/>
+        public void UnlockSelected() => Locks.UnlockSelected();
+
+        /// <inheritdoc cref="SceneLocks.IsLocked"/>
+        public bool IsLocked(SceneVerlet verlet) => Locks.IsLocked(verlet);
+
+        /// <inheritdoc cref="SceneLocks.MoveBlocked"/>
+        public string? MoveBlocked(SceneVerlet verlet) => Locks.MoveBlocked(verlet);
+
+        /// <inheritdoc cref="SceneLocks.ResizeBlocked"/>
+        public string? ResizeBlocked(SceneVerlet verlet) => Locks.ResizeBlocked(verlet);
 
         /// <inheritdoc cref="SceneEditing.AddSkeleton"/>
         public Dictionary<string, int> AddSkeleton(IReadOnlyList<(string name, Vector3 position, Color color)> joints,

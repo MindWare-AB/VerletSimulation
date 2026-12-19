@@ -55,12 +55,27 @@ namespace VerletEditor
         /// De markerade Verlets som ett drag flyttar: alla utom de som ligger i en annan markerad Verlet, eftersom de
         /// följer med den, t.ex. en led när även kroppens omslutande Verlet är markerad. Annars flyttades de två gånger.
         /// </summary>
+        /// <remarks>
+        /// En låst Verlet som ligger i en annan låst flyttas inte, se <see cref="SceneLocks"/>; varför sparas i
+        /// <see cref="_dragBlocked"/> och visas när draget börjar. Den yttersta låsta flyttas som helhet.
+        /// </remarks>
         private List<SceneVerlet> DragTargets()
         {
             var selected = _owner.Selection._selectedVerlets;
             var carried = _owner.Composites.DescendantsOf(selected).Select(v => v.Id).ToHashSet();
-            return selected.Where(v => !carried.Contains(v.Id)).ToList();
+            var locked = _owner.Locks.LockedIds();
+            _dragBlocked = null;
+            var targets = new List<SceneVerlet>();
+            foreach (var v in selected.Where(v => !carried.Contains(v.Id)))
+            {
+                if (locked.Count > 0 && _owner.Locks.MoveBlocked(v, locked) is { } reason) _dragBlocked ??= reason;
+                else targets.Add(v);
+            }
+            return targets;
         }
+
+        /// <summary>Varför en markerad Verlet inte följer med i draget, eftersom den är låst, eller null.</summary>
+        private string? _dragBlocked;
 
         /// <summary>Hur nära förra klicket, i pixlar, ett klick ska vara för att räknas som samma punkt.</summary>
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
@@ -117,10 +132,9 @@ namespace VerletEditor
             _resizeChanged = false;
             if (!ctrl && (Control.ModifierKeys & Keys.Shift) != 0 && ResizeTarget() is { } target)
             {
-                if (target.Enclosing)
+                if (_owner.Locks.ResizeBlocked(target) is { } locked)
                 {
-                    // En omslutande Verlets radie räknas ut av dess inre, så att den alltid är så liten som möjligt.
-                    _owner.SetStatusMessage($"Verlet {target.Id} omsluter en kropp, och dess radie följer kroppen. Den kan inte ändras med Shift + drag.");
+                    _owner.SetStatusMessage(locked);
                     return;
                 }
                 _drag = null;
@@ -189,6 +203,13 @@ namespace VerletEditor
                 if (radius == resize.verlet.Radius) return;
                 if (!_resizeChanged) _owner.RaiseDragStarted();
                 resize.verlet.Radius = radius;
+                // En omslutande Verlet följer sin kropp men blir aldrig mindre än den valda radien, och aldrig mindre
+                // än kroppen: FitEnclosing ger den den största av dem.
+                if (resize.verlet.Enclosing)
+                {
+                    resize.verlet.ChosenRadius = radius;
+                    _owner.Composites.FitEnclosing();
+                }
                 _resizeChanged = true;
                 _owner.Invalidate();
                 _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
@@ -208,7 +229,12 @@ namespace VerletEditor
             if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
             // En MouseMove utan att musen har flyttats, som kan komma direkt efter ett klick, är inget drag.
             if (!_dragMoved && e.Location == _mouseDownAt) return;
-            if (!_dragMoved) _owner.RaiseDragStarted();
+            if (!_dragMoved)
+            {
+                if (_dragBlocked != null) { _owner.SetStatusMessage(_dragBlocked); _dragBlocked = null; }
+                if (_drag.Count == 0) return; // allt markerat är låst
+                _owner.RaiseDragStarted();
+            }
             var plane = _owner.Viewport.ToPlane(e.Location);
             foreach (var (verlet, offset) in _drag)
                 verlet.Position = _owner.Viewport.WithPlane(verlet.Position, plane + offset);
@@ -285,6 +311,17 @@ namespace VerletEditor
             {
                 if (e.Shift) _owner.Selection.SelectAllConstraints();
                 else _owner.Selection.SelectAllVerlets();
+                e.Handled = true;
+            }
+            // Ctrl+X och Ctrl+V likaså, så att de fortsätter klippa ut och klistra in text i egenskapsfönstret.
+            else if (e.KeyCode == Keys.X && e.Control && !e.Shift && !e.Alt)
+            {
+                _owner.Editing.CutSelected();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.V && e.Control && !e.Shift && !e.Alt)
+            {
+                _owner.Editing.Paste();
                 e.Handled = true;
             }
         }
