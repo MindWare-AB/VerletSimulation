@@ -261,6 +261,8 @@ namespace VerletMotionCore
             simulation.Constraints.Insert(0, drive);
             // En rörelse i planet z = 0 hålls där, med en constraint sist i varje varv; se KeepInPlane.
             if (motion.Planar) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)]));
+            // Sist: tar bort hastigheten som ett hopp till ett nytt varv annars ger lederna; se MotionConstraint.SettleAfterJump.
+            simulation.Constraints.Add(drive.CreateSettle());
             return drive;
         }
 

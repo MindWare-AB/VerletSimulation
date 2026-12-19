@@ -28,10 +28,16 @@ namespace VerletMotionCore
     /// styrkan, men görs inte när styrkan är 0. En låst (tung) rot flyttas inte; då tas hela korrektionen av
     /// lederna och kroppen står kvar.
     ///
-    /// <b>Dämpningen.</b> <see cref="Damping"/> bromsar bara kroppens egna Verlets, roten och lederna, en gång per
-    /// delsteg: hur långt var och en har rört sig under delsteget krymps med exp(−Damping · delstegets längd), så att
-    /// de tappar den andelen av sin hastighet per sekund. Förflyttningen längs filens väg dämpas inte, och inte heller
-    /// något utanför kroppen. 0 dämpar inte.
+    /// <b>Dämpningen.</b> <see cref="Damping"/> bromsar bara skakningar inne i kroppen, en gång per delsteg: varje
+    /// egen Verlets, rotens och ledernas, hastighet räknat från kroppens gemensamma, massviktade hastighet krymps med
+    /// exp(−Damping · delstegets längd). Den gemensamma hastigheten, alltså hur kroppen går, faller och studsar som
+    /// helhet, dämpas inte, och inte heller något utanför kroppen. 0 dämpar inte.
+    ///
+    /// <b>Hoppet till ett nytt varv.</b> Lederna flyttas direkt till det nya varvets ställning, men de släpar efter
+    /// sina mål och hamnar därför inte helt där benen och vinklarna tillåter. De andra constraints drar dem tillbaka,
+    /// vilket utan vidare blev en hastighet i ett delsteg på upp till 90 m/s och en knuff, mest uppåt, på hela kroppen
+    /// vid varje nytt varv: studsen växte för varje varv. <see cref="CreateSettle"/> ger därför lederna tillbaka den
+    /// hastighet de hade före hoppet, efter alla constraints i delsteget, med kroppens rörelsemängd oförändrad.
     /// </summary>
     public sealed class MotionConstraint : Constraint
     {
@@ -63,6 +69,12 @@ namespace VerletMotionCore
         private long? _loop;                 // varvet som kroppen senast drogs i; när det byts flyttas lederna direkt
         private readonly Vector3[] _poseFrom, _poseTo, _targets;
 
+        // Hoppet till ett nytt varv, se JumpAtNewLoop och SettleAfterJump: tiden för delsteget det gjordes i, varje leds
+        // förflyttning under delsteget före hoppet, och hur många gånger SettleAfterJump har anropats i delsteget.
+        private double _jumpedAt = double.NaN;
+        private readonly Vector3[] _beforeJump;
+        private int _settleCalls;
+
         private float _strength = DefaultStrength, _damping = DefaultDamping;
 
         /// <summary>
@@ -86,7 +98,8 @@ namespace VerletMotionCore
         public const float DefaultDamping = 0f;
 
         /// <summary>
-        /// Hur mycket av kroppens hastighet som tas bort per sekund, se klassens beskrivning; 0 dämpar inte. Rörelsens i
+        /// Hur mycket av skakningarna inne i kroppen, hastigheten i förhållande till kroppens gemensamma, som tas bort
+        /// per sekund, se klassens beskrivning; 0 dämpar inte. Rörelsens i
         /// scenen när <see cref="Settings"/> är satt, och då sätter en ändring här den.
         /// </summary>
         public float Damping
@@ -152,6 +165,7 @@ namespace VerletMotionCore
             _poseFrom = new Vector3[_joints.Length];
             _poseTo = new Vector3[_joints.Length];
             _targets = new Vector3[_joints.Length];
+            _beforeJump = new Vector3[_joints.Length];
             _frameCount = Math.Max(1, motion.Frames.Count);
             _offsets = new Vector3[]?[_frameCount];
             _rootPath = new Vector3[_frameCount];
@@ -204,8 +218,10 @@ namespace VerletMotionCore
         }
 
         /// <summary>
-        /// Dämpar kroppens egna Verlets en gång per delsteg: hur långt var och en har rört sig sedan förra delsteget
-        /// krymps med exp(−Damping · delstegets längd). Tunga Verlets rörs inte.
+        /// Dämpar skakningar inne i kroppen en gång per delsteg: varje Verlets hastighet räknat från kroppens gemensamma
+        /// hastighet, massviktad över roten och lederna, krymps med exp(−Damping · delstegets längd). Den gemensamma
+        /// hastigheten, alltså hur hela kroppen går, faller och glider, dämpas inte. Tunga Verlets rörs inte och räknas
+        /// inte in.
         /// </summary>
         private void Damp()
         {
@@ -215,10 +231,14 @@ namespace VerletMotionCore
             float damping = Damping; // läses i varje delsteg, se Settings
             if (!(damping > 0f) || !float.IsFinite(damping)) return;
             float keep = MathF.Exp(-damping * _simulation.SubStepLength);
+            Vector3 momentum = Momentum(out float mass);
+            if (!(mass > 0f)) return;
+            Vector3 common = momentum / mass; // kroppens gemensamma förflyttning under delsteget
             foreach (var verlet in _joints.Append(_root))
             {
                 if (verlet.InverseMass <= 0f) continue;
-                verlet.Position = verlet.PreviousPosition + (verlet.Position - verlet.PreviousPosition) * keep;
+                Vector3 own = verlet.Position - verlet.PreviousPosition - common;
+                verlet.Position = verlet.PreviousPosition + common + own * keep;
             }
         }
 
@@ -279,6 +299,8 @@ namespace VerletMotionCore
             long? before = _loop;
             _loop = loop;
             if (before is not { } last || loop != last + 1 || _frameCount <= 1) return;
+            _jumpedAt = _simulation.Time;
+            _settleCalls = 0;
             long first = loop * _frameCount;
             var from = new Vector3[_joints.Length];
             var to = new Vector3[_joints.Length];
@@ -287,10 +309,62 @@ namespace VerletMotionCore
             for (int i = 0; i < _joints.Length; i++)
             {
                 if (_joints[i].InverseMass <= 0f) continue;
+                _beforeJump[i] = _joints[i].Position - _joints[i].PreviousPosition;
                 Vector3 jump = to[i] - from[i];
                 _joints[i].Position += jump;
                 _joints[i].PreviousPosition += jump;
             }
+        }
+
+        /// <summary>
+        /// En constraint som ska ligga sist i simuleringen, efter alla andra, och som efter ett hopp till ett nytt varv tar
+        /// bort den hastighet som hoppet annars ger lederna; se <see cref="SettleAfterJump"/>.
+        /// TestScene.DriveTowardsMotion lägger till den.
+        /// </summary>
+        public Constraint CreateSettle() => new Settle(this);
+
+        private sealed class Settle(MotionConstraint drive) : Constraint(drive.A, drive.B)
+        {
+            public override void Solve() => drive.SettleAfterJump();
+        }
+
+        /// <summary>
+        /// Efter det sista varvet i det delsteg där lederna hoppade till ett nytt varv: varje led får tillbaka den
+        /// förflyttning per delsteg, alltså den hastighet, den hade före hoppet. Den hoppade ställningen passar inte helt
+        /// ihop med benen och vinklarna, eftersom lederna släpar efter sina mål, och de andra constraints flyttar dem
+        /// tillbaka upp till en decimeter i walk.json. De flyttar bara positionen, så utan det här blev flytten en
+        /// hastighet på upp till 90 m/s i ett delsteg vid varje nytt varv, som kroppen sedan studsade av.
+        /// </summary>
+        private void SettleAfterJump()
+        {
+            if (_simulation.Time != _jumpedAt) return;
+            if (++_settleCalls < Math.Max(1, _simulation.SolverIterations)) return;
+            // Kroppens rörelsemängd, roten och lederna, ska vara densamma efteråt: bara hastigheten inne i kroppen tas
+            // bort, inte hur hela kroppen rör sig. Annars knuffade varje nytt varv hela kroppen, mest uppåt.
+            Vector3 before = Momentum(out float mass);
+            for (int i = 0; i < _joints.Length; i++)
+                if (_joints[i].InverseMass > 0f) _joints[i].PreviousPosition = _joints[i].Position - _beforeJump[i];
+            if (mass > 0f)
+            {
+                Vector3 change = (Momentum(out _) - before) / mass;
+                foreach (var verlet in _joints.Append(_root))
+                    if (verlet.InverseMass > 0f) verlet.PreviousPosition += change;
+            }
+            _jumpedAt = double.NaN;
+        }
+
+        /// <summary>Kroppens rörelsemängd i delsteget, massa gånger förflyttning, summerad över roten och de rörliga lederna.</summary>
+        private Vector3 Momentum(out float mass)
+        {
+            Vector3 momentum = Vector3.Zero;
+            mass = 0f;
+            foreach (var verlet in _joints.Append(_root))
+            {
+                if (verlet.InverseMass <= 0f) continue;
+                momentum += (verlet.Position - verlet.PreviousPosition) * verlet.Mass;
+                mass += verlet.Mass;
+            }
+            return momentum;
         }
 
         /// <summary>
@@ -386,6 +460,7 @@ namespace VerletMotionCore
         /// </summary>
         public void Reset()
         {
+            _jumpedAt = double.NaN;
             _poseFrame = long.MinValue;
             _loop = null;
             _walkedAt = double.NaN;

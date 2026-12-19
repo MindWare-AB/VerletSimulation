@@ -89,7 +89,7 @@ namespace VerletEditor
         }
 
         [Category("Rörelse"), DisplayName("Dämpning (1/s)")]
-        [Description("Hur snabbt kroppens egna Verlets, roten och lederna, tappar sin fria hastighet: efter t sekunder är exp(−dämpning · t) kvar, så 1 tar bort 63 % per sekund och 3 tar bort 95 %. En fallande kropp når högst farten g / dämpning, 3,3 m/s vid 3. Dragningen mot rörelsen och förflyttningen längs filens väg dämpas inte. Rimligt 0–5: 0 dämpar inte, 1–3 tar bort mycket av studsar och gungningar, över 10 faller kroppen som i sirap. Läses i varje steg, så en ändring gäller direkt.")]
+        [Description("Hur snabbt skakningar inne i kroppen dör ut: varje Verlets hastighet i förhållande till kroppens gemensamma hastighet krymps så att exp(−dämpning · t) är kvar efter t sekunder, så 1 tar bort 63 % per sekund och 3 tar bort 95 %. Kroppens gemensamma rörelse, att den går, faller och studsar som helhet, dämpas inte, och inte heller dragningen mot rörelsen. Rimligt 0–10: 0 dämpar inte, 3–10 lugnar darrningar i lederna; högre värden gör lite mer, eftersom det mesta av ledernas fart är själva gången. Läses i varje steg, så en ändring gäller direkt.")]
         public float Damping
         {
             get => MotionConstraints.DampingOf(_constraint);
