@@ -152,18 +152,6 @@ namespace VerletEditor
             return TestScene.AddMotionConstraints(simulation, _scene).ToDictionary(b => motions.IndexOf(b.Source), b => b.Drive);
         }
 
-        /// <summary>
-        /// Ändrar styrkan och dämpningen i ett pågående test efter rörelsen i scenen, när de ändras i egenskapsfönstret,
-        /// utan att testet stannar.
-        /// </summary>
-        private void TuneSceneTestMotion(SceneConstraint motion)
-        {
-            int index = MotionConstraints.In(_scene).ToList().IndexOf(motion);
-            if (_sceneTest?.Drives.TryGetValue(index, out var drive) != true) return;
-            drive!.Strength = MotionConstraints.StrengthOf(motion);
-            drive.Damping = MotionConstraints.DampingOf(motion);
-        }
-
         /// <summary>Ett steg med timern: simuleringen går fram den tid som har gått, högst 1/30 s.</summary>
         private void StepSceneTest()
         {
@@ -188,8 +176,9 @@ namespace VerletEditor
                 test.Targets[i].Radius = test.Simulation.Verlets[i].Radius;
             }
             sceneView.PositionsChanged();
-            // Egenskapsfönstret visar markerade Verlets position; det följer med ungefär tio gånger per sekund.
-            if (++_sceneTestFrames % 6 == 0 || !SceneTestRunning) propertyGrid.Refresh();
+            // Egenskapsfönstret visar markerade Verlets position; det följer med ungefär tio gånger per sekund, utom medan
+            // användaren skriver i det: en uppdatering då kastar det som skrivs, t.ex. en ny dämpning, innan det har satts.
+            if ((++_sceneTestFrames % 6 == 0 || !SceneTestRunning) && !propertyGrid.ContainsFocus) propertyGrid.Refresh();
             if (!_dirty)
             {
                 _dirty = true;
@@ -248,8 +237,13 @@ namespace VerletEditor
             {
                 Simulation = snapshot.Simulation,
                 Targets = _scene.Verlets.ToList(),
-                Drives = snapshot.Drives, // så att styrkan och dämpningen i egenskapsfönstret gäller dem
+                Drives = snapshot.Drives, // se nedan
             };
+            // Simuleringens rörelser läser styrkan och dämpningen från scenens rörelser, som nu är de återställda;
+            // annars skulle en ändring i egenskapsfönstret efter Reset View inte nå dem.
+            var motions = MotionConstraints.In(_scene).ToList();
+            foreach (var (index, drive) in snapshot.Drives)
+                drive.Settings = index >= 0 && index < motions.Count ? motions[index] : null;
             _steppedSinceSnapshot = false;
 
             sceneView.PositionsChanged();

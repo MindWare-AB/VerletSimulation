@@ -664,7 +664,7 @@ namespace VerletEditor
                 .Select(o => o switch
                 {
                     SceneVerlet v => (object)new VerletProperties(v, (verlet, oldRadius) => sceneView.ScaleContents(verlet, verlet.Radius / oldRadius)),
-                    SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, TuneSceneTestMotion),
+                    SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf),
                     SceneConstraint c => new ConstraintProperties(c, TryChangeType, several),
                     _ => o
                 })

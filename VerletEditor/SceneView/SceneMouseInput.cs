@@ -143,6 +143,20 @@ namespace VerletEditor
                 return;
             }
 
+            // Alt-klick på en kropp markerar dess rörelse (MotionConstraint), i stället för den constraint eller Verlet som
+            // ligger under pekaren; med Ctrl läggs den till i markeringen eller tas bort ur den. Inget dras.
+            if ((Control.ModifierKeys & Keys.Alt) != 0 && _owner.HitTester.MotionAt(e.Location) is { } motion)
+            {
+                _drag = null;
+                _dragMoved = false;
+                _clickCycle = null;
+                _pendingCycle = null;
+                if (ctrl) _owner.Selection.ToggleSelected(motion);
+                else _owner.Selection.Selected = motion;
+                _owner.SuppressMenuOnAltUp();
+                return;
+            }
+
             var hit = _owner.HitTester.HitTest(e.Location);
             _drag = null;
             _dragMoved = false;

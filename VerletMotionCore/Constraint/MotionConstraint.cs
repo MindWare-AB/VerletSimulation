@@ -63,14 +63,37 @@ namespace VerletMotionCore
         private long? _loop;                 // varvet som kroppen senast drogs i; när det byts flyttas lederna direkt
         private readonly Vector3[] _poseFrom, _poseTo, _targets;
 
-        /// <summary>Hur stor del av avståndet till målet som tas bort i varje delsteg, från 0 (av) till 1.</summary>
-        public float Strength { get; set; } = DefaultStrength;
+        private float _strength = DefaultStrength, _damping = DefaultDamping;
+
+        /// <summary>
+        /// Rörelsen i scenen (SceneConstraintType.Motion) som styrkan och dämpningen läses från, i varje delsteg, så att en
+        /// ändring i den, t.ex. i editorns egenskapsfönster, gäller direkt i en simulering som redan går. Null läser dem
+        /// från <see cref="Strength"/> och <see cref="Damping"/> som de sattes här.
+        /// </summary>
+        public SceneConstraint? Settings { get; set; }
+
+        /// <summary>
+        /// Hur stor del av avståndet till målet som tas bort i varje delsteg, från 0 (av) till 1: rörelsens i scenen när
+        /// <see cref="Settings"/> är satt, och då sätter en ändring här den.
+        /// </summary>
+        public float Strength
+        {
+            get => Settings?.Strength ?? _strength;
+            set { _strength = value; if (Settings != null) Settings.Strength = value; }
+        }
 
         /// <summary>Dämpningen som gäller om inget annat väljs: ingen.</summary>
         public const float DefaultDamping = 0f;
 
-        /// <summary>Hur mycket av kroppens hastighet som tas bort per sekund, se klassens beskrivning; 0 dämpar inte.</summary>
-        public float Damping { get; set; } = DefaultDamping;
+        /// <summary>
+        /// Hur mycket av kroppens hastighet som tas bort per sekund, se klassens beskrivning; 0 dämpar inte. Rörelsens i
+        /// scenen när <see cref="Settings"/> är satt, och då sätter en ändring här den.
+        /// </summary>
+        public float Damping
+        {
+            get => Settings?.Damping ?? _damping;
+            set { _damping = value; if (Settings != null) Settings.Damping = value; }
+        }
 
         private double _dampedAt = double.NaN; // tiden för det delsteg som kroppen senast dämpades i
 
@@ -189,8 +212,9 @@ namespace VerletMotionCore
             double now = _simulation.Time;
             if (now == _dampedAt) return;
             _dampedAt = now;
-            if (!(Damping > 0f)) return;
-            float keep = MathF.Exp(-Damping * _simulation.SubStepLength);
+            float damping = Damping; // läses i varje delsteg, se Settings
+            if (!(damping > 0f) || !float.IsFinite(damping)) return;
+            float keep = MathF.Exp(-damping * _simulation.SubStepLength);
             foreach (var verlet in _joints.Append(_root))
             {
                 if (verlet.InverseMass <= 0f) continue;

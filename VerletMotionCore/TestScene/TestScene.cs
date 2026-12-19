@@ -267,7 +267,7 @@ namespace VerletMotionCore
         /// <summary>
         /// Bygger varje rörelse i scenen (<see cref="SceneConstraintType.Motion"/>, se <see cref="MotionConstraints"/>) till
         /// en <see cref="MotionConstraint"/> i en simulering som har byggts ur scenen med SceneBuilder, med constraintens
-        /// rörelse, skala, styrka och dämpning. En rörelse vars rot inte finns hoppas över, och leder som inte finns dras
+        /// rörelse och skala; styrkan och dämpningen läses från constrainten i varje delsteg (MotionConstraint.Settings). En rörelse vars rot inte finns hoppas över, och leder som inte finns dras
         /// inte. Returnerar de som byggdes, var och en med rörelsen i scenen som den byggdes ur.
         /// </summary>
         public static List<(SceneConstraint Source, MotionConstraint Drive)> AddMotionConstraints(Simulation simulation, Scene scene)
@@ -279,7 +279,8 @@ namespace VerletMotionCore
                     || !joints.TryGetValue(SceneMotion.RootName, out int root) || scene.Find(root) == null) continue;
                 var present = joints.Where(kv => scene.Find(kv.Value) != null).ToDictionary(kv => kv.Key, kv => kv.Value);
                 if (DriveTowardsMotion(simulation, scene, present, motion, MotionConstraints.StrengthOf(constraint)) is not { } drive) continue;
-                drive.Damping = MotionConstraints.DampingOf(constraint);
+                // Styrkan och dämpningen läses från rörelsen i scenen i varje delsteg, så att en ändring gäller direkt.
+                drive.Settings = constraint;
                 built.Add((constraint, drive));
             }
             return built;

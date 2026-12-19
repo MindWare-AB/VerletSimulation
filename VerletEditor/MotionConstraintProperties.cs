@@ -6,22 +6,19 @@ namespace VerletEditor
     /// Det som egenskapsfönstret visar för en markerad rörelse: en constraint av typen Motion på en kropps omslutande
     /// Verlet, se MotionConstraints. Rörelsefilen visas men ändras inte. Skalan, styrkan och dämpningen kan ändras och
     /// sparas med scenen. En ny skala skalar hela kroppen lika mycket, via <paramref name="scaleBody"/>, så att kroppen
-    /// och målen i dragningen har samma storlek. En ny styrka eller dämpning gäller direkt i ett pågående test, via
-    /// <paramref name="tuned"/>.
+    /// och målen i dragningen har samma storlek. En ny styrka eller dämpning gäller direkt i ett pågående test, eftersom
+    /// simuleringens MotionConstraint läser dem från constrainten i varje delsteg.
     /// </summary>
     public class MotionConstraintProperties
     {
         private readonly SceneConstraint _constraint;
         private readonly Action<SceneConstraint, float> _scaleBody;
-        private readonly Action<SceneConstraint> _tuned;
 
         /// <param name="scaleBody">Skalar allt i kroppens omslutande Verlet, och därmed rörelsens skala, med faktorn.</param>
-        /// <param name="tuned">Styrkan eller dämpningen har ändrats.</param>
-        public MotionConstraintProperties(SceneConstraint constraint, Action<SceneConstraint, float> scaleBody, Action<SceneConstraint> tuned)
+        public MotionConstraintProperties(SceneConstraint constraint, Action<SceneConstraint, float> scaleBody)
         {
             _constraint = constraint;
             _scaleBody = scaleBody;
-            _tuned = tuned;
         }
 
         private SceneMotion? Motion => MotionConstraints.MotionOf(_constraint);
@@ -88,12 +85,11 @@ namespace VerletEditor
                 if (!(value >= 0f && value <= 100f))
                     throw new ArgumentOutOfRangeException(nameof(value), "Styrkan måste vara mellan 0 och 100 %.");
                 _constraint.Strength = value / 100f;
-                _tuned(_constraint);
             }
         }
 
         [Category("Rörelse"), DisplayName("Dämpning (1/s)")]
-        [Description("Hur mycket av hastigheten som kroppens egna Verlets, roten och lederna, tappar per sekund, som exp(−dämpning · tid). Bara kroppens Verlets dämpas. 0 dämpar inte.")]
+        [Description("Hur snabbt kroppens egna Verlets, roten och lederna, tappar sin fria hastighet: efter t sekunder är exp(−dämpning · t) kvar, så 1 tar bort 63 % per sekund och 3 tar bort 95 %. En fallande kropp når högst farten g / dämpning, 3,3 m/s vid 3. Dragningen mot rörelsen och förflyttningen längs filens väg dämpas inte. Rimligt 0–5: 0 dämpar inte, 1–3 tar bort mycket av studsar och gungningar, över 10 faller kroppen som i sirap. Läses i varje steg, så en ändring gäller direkt.")]
         public float Damping
         {
             get => MotionConstraints.DampingOf(_constraint);
@@ -102,7 +98,6 @@ namespace VerletEditor
                 if (!(value >= 0f) || !float.IsFinite(value))
                     throw new ArgumentOutOfRangeException(nameof(value), "Dämpningen måste vara 0 eller större.");
                 _constraint.Damping = value;
-                _tuned(_constraint);
             }
         }
     }

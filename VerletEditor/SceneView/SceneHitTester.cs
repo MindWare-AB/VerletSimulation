@@ -107,6 +107,29 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// Rörelsen (en constraint av typen Motion) för kroppen under punkten, för Alt-klick: den innersta Verlet som
+        /// innehåller punkten och är en av kroppens leder, dess omslutande Verlet eller en Verlet inuti den, eller null om
+        /// punkten inte är på någon kropp med en rörelse.
+        /// </summary>
+        internal SceneConstraint? MotionAt(Point screen)
+        {
+            if (_owner.Scene is not { } scene) return null;
+            var motions = scene.Constraints.Where(c => c.Type == SceneConstraintType.Motion).ToList();
+            if (motions.Count == 0) return null;
+            foreach (var verlet in VerletsContaining(screen))
+            {
+                // Verleten själv och dess föräldrar utåt; en ring av föräldrar bryts.
+                var seen = new HashSet<int>();
+                for (var at = verlet; at != null && seen.Add(at.Id); at = at.Parent is int p ? scene.Find(p) : null)
+                {
+                    int id = at.Id;
+                    if (motions.FirstOrDefault(m => m.A == id || (m.Joints?.ContainsValue(id) ?? false)) is { } motion) return motion;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Alla Verlets som innehåller punkten i vyn, den innersta och minsta först, och vid samma storlek den
         /// närmaste, så att ett klick markerar den innersta och nya klick på samma punkt går utåt, en nivå i taget,
         /// tills även den omslutande Verleten och de Verlets den ligger i nås. De inre i en sammansatt Verlet, till

@@ -139,6 +139,27 @@ namespace VerletEditor
         protected override bool IsInputKey(Keys keyData) =>
             keyData == Keys.Escape || keyData == Keys.Enter || base.IsInputKey(keyData);
 
+        // Sant efter ett Alt-klick, tills Alt släpps.
+        private bool _suppressAltUp;
+
+        /// <summary>
+        /// Ett Alt-klick har gjorts i vyn: när Alt släpps ska menyraden inte aktiveras, som den annars gör när Alt trycks
+        /// och släpps.
+        /// </summary>
+        internal void SuppressMenuOnAltUp() => _suppressAltUp = true;
+
+        public override bool PreProcessMessage(ref Message msg)
+        {
+            const int WM_KEYUP = 0x0101, WM_SYSKEYUP = 0x0105;
+            if (_suppressAltUp && (msg.Msg == WM_SYSKEYUP || msg.Msg == WM_KEYUP) &&
+                ((Keys)(int)(long)msg.WParam & Keys.KeyCode) == Keys.Menu)
+            {
+                _suppressAltUp = false;
+                return true; // släppet av Alt skickas inte vidare, så att menyraden inte aktiveras
+            }
+            return base.PreProcessMessage(ref msg);
+        }
+
         // ---- Delarna ----
         //
         // Delarna skapas första gången de behövs, så att de finns även om basklassen anropar en
