@@ -143,6 +143,8 @@ namespace VerletCore
                     throw new InvalidDataException($"En constraint måste gälla två olika Verlets (id {c.A}).");
                 if (c.Type == SceneConstraintType.Distance && !(c.Distance > 0f))
                     throw new InvalidDataException($"Constrainten för fast avstånd mellan Verlet {c.A} och {c.B} saknar ett avstånd större än 0.");
+                if (c.Type == SceneConstraintType.Motion && c.Motion == null)
+                    throw new InvalidDataException($"Rörelsen för Verlet {c.A} saknar rörelsedata.");
                 if (c.Type == SceneConstraintType.Angle)
                 {
                     if (c.Joint is not int joint || !ids.Contains(joint))
@@ -162,7 +164,18 @@ namespace VerletCore
             }
         }
 
-        public void Save(string path) => File.WriteAllText(path, ToJson());
+        /// <summary>
+        /// Sparar scenen som JSON. En lista med bara tal skrivs på en rad, så att t.ex. en rörelses bildrutor inte får
+        /// ett tal per rad.
+        /// </summary>
+        public void Save(string path) => File.WriteAllText(path, NumberListsOnOneLine(ToJson()));
+
+        // En JSON-lista med bara tal, som ToJson skriver ett tal per rad.
+        private static readonly System.Text.RegularExpressions.Regex NumberList =
+            new(@"\[\s*-?[0-9][0-9.eE+-]*(?:\s*,\s*-?[0-9][0-9.eE+-]*)*\s*\]", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static string NumberListsOnOneLine(string json) =>
+            NumberList.Replace(json, m => "[" + string.Join(", ", m.Value[1..^1].Split(',').Select(s => s.Trim())) + "]");
 
         public static Scene Load(string path) => FromJson(File.ReadAllText(path));
 

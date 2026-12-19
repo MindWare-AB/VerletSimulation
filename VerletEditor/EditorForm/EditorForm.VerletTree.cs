@@ -12,6 +12,12 @@ namespace VerletEditor
         // Sant medan trädets markering sätts från koden, så att den inte skickas tillbaka till scenen.
         private bool _updatingTree;
 
+        // Trädets nod för varje rörelse, en constraint av typen Motion, under kroppens omslutande Verlet.
+        private readonly Dictionary<SceneConstraint, TreeNode> _motionNodes = new(ReferenceEqualityComparer.Instance);
+
+        // Rörelserna och deras omslutande Verlet när trädet byggdes senast.
+        private List<(SceneConstraint Motion, int Ring, string Text)> _treeMotions = [];
+
         // Scenen som trädet byggdes ur senast.
         private Scene? _treeScene;
 
@@ -32,10 +38,17 @@ namespace VerletEditor
             };
         }
 
-        /// <summary>Markerar nodens Verlet i bilden, och bara den.</summary>
+        /// <summary>Markerar nodens Verlet, eller rörelse, i bilden, och bara den.</summary>
         private void SelectFromTree(TreeNode? node)
         {
-            if (_updatingTree || node?.Tag is not SceneVerlet verlet) return;
+            if (_updatingTree) return;
+            if (node?.Tag is SceneConstraint motion)
+            {
+                if (!ReferenceEquals(sceneView.Selected, motion) || sceneView.SelectedConstraints.Count != 1 || sceneView.SelectedVerlets.Count > 0)
+                    sceneView.Selected = motion;
+                return;
+            }
+            if (node?.Tag is not SceneVerlet verlet) return;
             if (!ReferenceEquals(sceneView.Selected, verlet) || sceneView.SelectedVerlets.Count != 1 || sceneView.SelectedConstraints.Count > 0)
                 sceneView.Selected = verlet;
         }
@@ -49,7 +62,8 @@ namespace VerletEditor
             var verlets = _scene.Verlets;
             var names = JointNames();
             var shape = verlets.Select(v => (v, v.Id, v.Parent, TreeText(v, names))).ToList();
-            if (!shape.SequenceEqual(_treeShape)) RebuildVerletTree(shape);
+            var motions = MotionConstraints.In(_scene).Select(c => (c, c.A, MotionText(c))).ToList();
+            if (!shape.SequenceEqual(_treeShape) || !motions.SequenceEqual(_treeMotions)) RebuildVerletTree(shape, motions);
             ShowSelectionInTree();
         }
 
@@ -57,9 +71,9 @@ namespace VerletEditor
         private Dictionary<int, string> JointNames()
         {
             var names = new Dictionary<int, string>();
-            foreach (var motion in _bodyMotions.Append(_motion))
-                foreach (var joint in motion?.Joints ?? [])
-                    if (!string.IsNullOrEmpty(joint.Name)) names[joint.Verlet] = joint.Name;
+            foreach (var motion in MotionConstraints.In(_scene))
+                foreach (var (name, id) in motion.Joints ?? [])
+                    if (!string.IsNullOrEmpty(name)) names[id] = name;
             return names;
         }
 
@@ -70,7 +84,18 @@ namespace VerletEditor
             return verlet.Enclosing ? $"{text}, omslutande" : text;
         }
 
-        private void RebuildVerletTree(List<(SceneVerlet Verlet, int Id, int? Parent, string Text)> shape)
+        /// <summary>Texten för en rörelses nod: rörelsefilens namn, eller viloställning.</summary>
+        private static string MotionText(SceneConstraint motion)
+        {
+            string file = "";
+            try { file = MotionConstraints.MotionOf(motion)?.MotionFile ?? ""; }
+            catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException) { }
+            file = string.IsNullOrEmpty(file) ? "viloställning" : Path.GetFileName(file);
+            return $"Rörelse: {file}";
+        }
+
+        private void RebuildVerletTree(List<(SceneVerlet Verlet, int Id, int? Parent, string Text)> shape,
+                                       List<(SceneConstraint Motion, int Ring, string Text)> motions)
         {
             // Utfällda noder förblir utfällda, och trädet står kvar där det var rullat.
             var expanded = _treeNodes.Where(kv => kv.Value.IsExpanded).Select(kv => kv.Key).ToHashSet();
@@ -97,6 +122,15 @@ namespace VerletEditor
                         verletTree.Nodes.Add(node);
                 }
 
+                // Varje rörelse som en nod först under kroppens omslutande Verlet.
+                _motionNodes.Clear();
+                foreach (var (motion, ring, text) in motions)
+                {
+                    var node = new TreeNode(text) { Tag = motion, ForeColor = Color.FromArgb(0, 120, 150) };
+                    _motionNodes[motion] = node;
+                    if (_treeNodes.TryGetValue(ring, out var ringNode)) ringNode.Nodes.Insert(0, node); else verletTree.Nodes.Add(node);
+                }
+
                 foreach (var (id, node) in _treeNodes)
                     if (expanded.Contains(id) || (first && node.Parent == null)) node.Expand();
                 if (topId is int top && _treeNodes.TryGetValue(top, out var topNode)) verletTree.TopNode = topNode;
@@ -107,6 +141,7 @@ namespace VerletEditor
                 _updatingTree = false;
             }
             _treeShape = shape;
+            _treeMotions = motions;
             _treeScene = _scene;
 
             // Sant om noden, eller någon av dess föräldrar i trädet, är Verleten med id.
@@ -135,7 +170,9 @@ namespace VerletEditor
                     var color = marked ? TreeSelectedBackColor : Color.Empty;
                     if (node.BackColor != color) node.BackColor = color;
                 }
-                var selected = primary != null && _treeNodes.TryGetValue(primary.Id, out var n) ? n : null;
+                var selectedMotion = sceneView.Selected as SceneConstraint;
+                var selected = primary != null && _treeNodes.TryGetValue(primary.Id, out var n) ? n
+                             : selectedMotion != null && _motionNodes.TryGetValue(selectedMotion, out var m) ? m : null;
                 if (!ReferenceEquals(verletTree.SelectedNode, selected)) verletTree.SelectedNode = selected;
             }
             finally

@@ -244,11 +244,11 @@ namespace VerletMotionCore
         }
 
         /// <summary>
-        /// Lägger till en <see cref="MotionDrive"/> i simuleringen, som drar varje led utom roten mot sin plats i
+        /// Lägger till en <see cref="MotionConstraint"/> i simuleringen, som drar varje led utom roten mot sin plats i
         /// rörelsens aktuella bildruta, räknat från roten. Den löses före alla andra constraints i varje varv, så att
         /// ben, stag, vinklar och kollisioner har sista ordet. Null om roten inte finns i simuleringen.
         /// </summary>
-        public static MotionDrive? DriveTowardsMotion(Simulation simulation, Scene scene, Dictionary<string, int> joints,
+        public static MotionConstraint? DriveTowardsMotion(Simulation simulation, Scene scene, Dictionary<string, int> joints,
                                                       SceneMotion motion, float strength)
         {
             if (Find(simulation, scene, joints[SceneMotion.RootName]) is not { } root) return null;
@@ -257,11 +257,32 @@ namespace VerletMotionCore
                 .Where(j => j.verlet != null)
                 .Select(j => (j.name, j.verlet!))
                 .ToList();
-            var drive = new MotionDrive(simulation, motion, root, driven) { Strength = strength };
+            var drive = new MotionConstraint(simulation, motion, root, driven) { Strength = strength };
             simulation.Constraints.Insert(0, drive);
             // En rörelse i planet z = 0 hålls där, med en constraint sist i varje varv; se KeepInPlane.
             if (motion.Planar) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)]));
             return drive;
+        }
+
+        /// <summary>
+        /// Bygger varje rörelse i scenen (<see cref="SceneConstraintType.Motion"/>, se <see cref="MotionConstraints"/>) till
+        /// en <see cref="MotionConstraint"/> i en simulering som har byggts ur scenen med SceneBuilder, med constraintens
+        /// rörelse, skala, styrka och dämpning. En rörelse vars rot inte finns hoppas över, och leder som inte finns dras
+        /// inte. Returnerar de som byggdes, var och en med rörelsen i scenen som den byggdes ur.
+        /// </summary>
+        public static List<(SceneConstraint Source, MotionConstraint Drive)> AddMotionConstraints(Simulation simulation, Scene scene)
+        {
+            var built = new List<(SceneConstraint, MotionConstraint)>();
+            foreach (var constraint in MotionConstraints.In(scene).ToList())
+            {
+                if (MotionConstraints.MotionOf(constraint) is not { } motion || constraint.Joints is not { } joints
+                    || !joints.TryGetValue(SceneMotion.RootName, out int root) || scene.Find(root) == null) continue;
+                var present = joints.Where(kv => scene.Find(kv.Value) != null).ToDictionary(kv => kv.Key, kv => kv.Value);
+                if (DriveTowardsMotion(simulation, scene, present, motion, MotionConstraints.StrengthOf(constraint)) is not { } drive) continue;
+                drive.Damping = MotionConstraints.DampingOf(constraint);
+                built.Add((constraint, drive));
+            }
+            return built;
         }
 
         /// <summary>

@@ -91,11 +91,9 @@ namespace VerletMotionCore
             // Sammansatta Verlets: ringen blir tung i simuleringen och följer sina inre.
             var heavyInScene = scene.Verlets.Where(v => v.Heavy).Select(v => byId[v.Id]).ToHashSet();
             var enclosing = scene.Verlets.Where(v => v.Enclosing).Select(v => byId[v.Id]).ToHashSet();
-            // Radien som valts för en omslutande Verlet i editorn; den blir aldrig mindre, se SceneVerlet.ChosenRadius.
-            var chosenRadius = scene.Verlets.Where(v => v.Enclosing && v.ChosenRadius is > 0f).ToDictionary(v => byId[v.Id], v => v.ChosenRadius!.Value);
             var composites = childrenOf.Keys
                 .OrderByDescending(Depth)
-                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !heavyInScene.Contains(d)).ToList(), heavyInScene.Contains(ring), enclosing.Contains(ring), chosenRadius.GetValueOrDefault(ring)); })
+                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !heavyInScene.Contains(d)).ToList(), heavyInScene.Contains(ring), enclosing.Contains(ring)); })
                 .ToList();
             foreach (var composite in composites) composite.Ring.IsHeavy = true;
 
@@ -124,7 +122,8 @@ namespace VerletMotionCore
             foreach (var c in simulation.Constraints)
             {
                 // En vinkel löses som den är, mellan de tre Verlets den gäller; ringarna är tunga och rör sig inte av den.
-                if (c is AngleConstraint)
+                // En rörelse i scenen gör inget här; den byggs till en MotionConstraint av TestScene.AddMotionConstraints.
+                if (c is AngleConstraint or SceneOnlyConstraint)
                 {
                     rebuilt.Add(c);
                     continue;
@@ -287,7 +286,7 @@ namespace VerletMotionCore
                 var (center, radius) = SceneRoot.Enclosing(composite.Children.Select(c => (c.Position, c.Radius)));
                 composite.Ring.Position = center;
                 composite.Ring.PreviousPosition = center;
-                if (composite.Enclosing && radius > 0f) composite.Ring.Radius = MathF.Max(radius, composite.ChosenRadius); // aldrig mindre än den valda radien
+                if (composite.Enclosing && radius > 0f) composite.Ring.Radius = radius;
             }
         }
 

@@ -202,14 +202,11 @@ namespace VerletEditor
                 float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
                 if (radius == resize.verlet.Radius) return;
                 if (!_resizeChanged) _owner.RaiseDragStarted();
+                // Allt inuti skalas lika mycket som radien, se SceneComposites.ScaleContents; en omslutande Verlet får
+                // då samma radie av sin skalade kropp.
+                float factor = radius / resize.verlet.Radius;
                 resize.verlet.Radius = radius;
-                // En omslutande Verlet följer sin kropp men blir aldrig mindre än den valda radien, och aldrig mindre
-                // än kroppen: FitEnclosing ger den den största av dem.
-                if (resize.verlet.Enclosing)
-                {
-                    resize.verlet.ChosenRadius = radius;
-                    _owner.Composites.FitEnclosing();
-                }
+                _owner.Composites.ScaleContents(resize.verlet, factor);
                 _resizeChanged = true;
                 _owner.Invalidate();
                 _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med

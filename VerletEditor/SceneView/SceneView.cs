@@ -75,6 +75,7 @@ namespace VerletEditor
             SceneConstraintType.Distance => "fast avstånd",
             SceneConstraintType.Inside => "inuti",
             SceneConstraintType.Angle => "vinkel",
+            SceneConstraintType.Motion => "rörelse",
             _ => "utanför"
         };
 
@@ -121,6 +122,12 @@ namespace VerletEditor
 
         /// <summary>Väljer bort allt, t.ex. när scenens Verlets har bytts ut och markeringen pekar på de gamla.</summary>
         public void ClearSelection() => Selection.SetSelection([], [], null);
+
+        /// <summary>
+        /// Skalar allt inuti <paramref name="verlet"/> med <paramref name="factor"/> när dess radie har ändrats, t.ex. i
+        /// egenskapsfönstret; se SceneComposites.ScaleContents.
+        /// </summary>
+        public void ScaleContents(SceneVerlet verlet, float factor) => Composites.ScaleContents(verlet, factor);
 
         public void OnEdited()
         {

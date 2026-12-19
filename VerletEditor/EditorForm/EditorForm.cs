@@ -15,16 +15,7 @@ namespace VerletEditor
         private string? _path;
         private bool _dirty;
 
-        // Rörelsedata från File > Import Motion, som sparas i scenfilen så att gången kan spelas upp senare.
-        private SceneMotion? _motion;
-
-        // Rörelserna för kropparna i den öppna scenen, med vilken Verlet varje led blev: den sparade eller importerade
-        // rörelsen, och viloställningen från Test > Rest Pose. Test > Iterate drar varje kropp mot sin rörelse med en
-        // MotionDrive, se EditorForm.SceneTest.cs. Bara _motion sparas i scenfilen.
-        private readonly List<SceneMotion> _bodyMotions = [];
-
-        // Test > Motion Strength: hur hårt lederna dras mot sin plats i rörelsens aktuella bildruta.
-        private float _motionStrength = MotionDrive.DefaultStrength;
+        // Rörelserna för kropparna i scenen är constraints av typen Motion, se MotionConstraints och AddMotionConstraint.
 
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
@@ -55,7 +46,6 @@ namespace VerletEditor
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             testRestPoseMenuItem.Click += (_, _) => TestRestPose();
-            testMotionStrengthMenuItem.Click += (_, _) => ChangeMotionStrength();
             // Test > Iterate, Step och Reset View simulerar editorns scen i huvudfönstret; se EditorForm.SceneTest.cs.
             testStepMenuItem.CheckedChanged += (_, _) => ToggleSceneTestStep();
             testResetViewMenuItem.Click += (_, _) => ResetSceneTest();
@@ -137,24 +127,23 @@ namespace VerletEditor
             if (LoadMotionBody(asf, null, "Rest Pose") is not { } body) return;
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
                                             MotionTotalMass, $"{Path.GetFileName(asf)}, viloställning", sceneView.SelectedVerlet);
-            // Test > Iterate drar kroppen mot viloställningen, så att den håller formen.
-            body.Motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
-            _bodyMotions.Add(body.Motion);
+            // Test > Iterate drar kroppen mot viloställningen, så att den håller formen: en rörelse-constraint med den.
+            AddMotionConstraint(_scene, body.Motion, ids);
             MarkDirty();
         }
 
         /// <summary>
-        /// Test > Motion Strength: hur hårt Test > Iterate drar varje led mot sin plats i rörelsens aktuella bildruta,
-        /// räknat från rot-Verleten, i procent av avståndet per delsteg. 0 stänger av dragningen. Gäller direkt i ett
-        /// pågående test och tills editorn stängs.
+        /// Lägger till rörelsen för en kropp som en constraint i scenen (SceneConstraintType.Motion, se MotionConstraints),
+        /// kopplad till kroppens omslutande Verlet, rot-Verletens förälder: rörelsedatan, vilken Verlet varje led är,
+        /// skalan, styrkan och dämpningen. Den markeras i trädet under den omslutande Verleten, och dess egenskaper
+        /// ändras i egenskapsfönstret. Returnerar null om roten inte ligger i en omslutande Verlet.
         /// </summary>
-        private void ChangeMotionStrength()
+        private static SceneConstraint? AddMotionConstraint(Scene scene, SceneMotion motion, IReadOnlyDictionary<string, int> ids)
         {
-            using var dialog = new MotionStrengthDialog(_motionStrength);
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            _motionStrength = dialog.Strength;
-            SetSceneTestMotionStrength(_motionStrength);
-            sceneView.SetStatusMessage($"Motion Strength: {_motionStrength * 100f:0.#} % av avståndet per delsteg.");
+            if (!ids.TryGetValue(SceneMotion.RootName, out int rootId) || scene.Find(rootId)?.Parent is not int ring) return null;
+            var constraint = MotionConstraints.Create(motion, ring, ids);
+            scene.Constraints.Add(constraint);
+            return constraint;
         }
 
         /// <summary>
@@ -259,8 +248,6 @@ namespace VerletEditor
             _scene = scene;
             _path = path;
             _dirty = false;
-            _motion = null;
-            _bodyMotions.Clear();
 
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingControls = true;
@@ -305,15 +292,21 @@ namespace VerletEditor
                 EndSceneTest();
                 // Scenens egen Verlet tas bort medan scenen redigeras; Save lägger tillbaka den.
                 var scene = Scene.Load(path);
-                var motion = SceneMotion.ReadFrom(path);
+                // En fil som sparades innan rörelsen blev en constraint, före 19 december, har rörelsen i fältet "motion".
+                var motion = MotionConstraints.In(scene).Any() ? null : SceneMotion.ReadFrom(path);
                 SceneRoot.Detach(scene);
                 var turned = AlignOpenedBody(scene, motion);
                 var ring = AddMissingEnclosing(scene, motion);
+                // Den gamla rörelsen blir en rörelse-constraint på kroppens omslutande Verlet.
+                SceneConstraint? converted = null;
+                if (motion != null)
+                    converted = AddMotionConstraint(scene, motion, motion.Joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet));
                 SetScene(scene, path); // de omslutande Verlets får här sin plats och radie efter de vridna lederna
-                _motion = motion;
-                if (motion != null) _bodyMotions.Add(motion);
-                UpdateVerletTree(); // ledernas namn finns först nu
                 var notes = new List<string>();
+                if (converted != null)
+                    notes.Add($"rörelsen är nu en constraint på kroppens omslutande Verlet, Verlet {converted.A}");
+                else if (motion != null)
+                    notes.Add("rörelsen kunde inte kopplas till kroppen, eftersom dess rot inte finns eller inte ligger i en omslutande Verlet, och sparas inte");
                 if (turned != null) System.Diagnostics.Debug.WriteLine($"Open, {Path.GetFileName(path)}: {motion!.AlignReport}");
                 if (turned is { } degrees)
                     notes.Add($"rörelsen är vriden {degrees:0.#}° runt Y-axeln, så att kroppen går i x-led, och lagd i z = 0 ({motion!.AlignReport})");
@@ -428,13 +421,8 @@ namespace VerletEditor
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
                                             MotionTotalMass, Path.GetFileName(amc), sceneView.SelectedVerlet);
 
-            motion.Joints = ids.Select(kv => new MotionJoint { Name = kv.Key, Verlet = kv.Value }).ToList();
-            if (_motion != null)
-                MessageBox.Show(this, "Scenen hade redan en rörelse. Den nya ersätter den när scenen sparas; den gamlas Verlets finns kvar, " +
-                                      "och Test > Iterate drar dem mot den gamla rörelsen tills scenen stängs.",
-                                "Import Motion", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            _motion = motion;
-            _bodyMotions.Add(motion);
+            // Rörelsen blir en constraint på kroppens omslutande Verlet, som sparas med scenen; varje kropp har sin egen.
+            AddMotionConstraint(_scene, motion, ids);
             MarkDirty();
             // Rotens x och z i första och sista bildrutan, före och efter vridningen till x-led; se SceneMotion.AlignReport.
             sceneView.SetStatusMessage($"{sceneView.StatusMessage} {motion.AlignReport}");
@@ -536,8 +524,8 @@ namespace VerletEditor
         {
             try
             {
+                // Rörelserna är constraints i scenen och sparas med den.
                 SceneRoot.SaveWithRoot(_scene, path);
-                if (_motion != null) SceneMotion.AppendTo(path, _motion);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -625,6 +613,8 @@ namespace VerletEditor
             var b = _scene.Find(constraint.B);
             if (a == null || b == null) return "Constrainten pekar på en Verlet som inte finns.";
             if (type == constraint.Type) return null;
+            if (type == SceneConstraintType.Motion || constraint.Type == SceneConstraintType.Motion)
+                return "En rörelse hör till en kropp och kan inte bytas till en annan typ, eller tvärtom. En rörelse läggs till med File > Import Motion.";
             if (type == SceneConstraintType.Angle || constraint.Type == SceneConstraintType.Angle)
                 return "En vinkel gäller tre Verlets och kan inte bytas till en constraint mellan två, eller tvärtom. Lägg till en ny med Constraint > Add.";
 
@@ -673,7 +663,8 @@ namespace VerletEditor
             propertyGrid.SelectedObjects = selection
                 .Select(o => o switch
                 {
-                    SceneVerlet v => (object)new VerletProperties(v),
+                    SceneVerlet v => (object)new VerletProperties(v, (verlet, oldRadius) => sceneView.ScaleContents(verlet, verlet.Radius / oldRadius)),
+                    SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, TuneSceneTestMotion),
                     SceneConstraint c => new ConstraintProperties(c, TryChangeType, several),
                     _ => o
                 })
@@ -683,11 +674,30 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// En ny skalfaktor för en rörelse i egenskapsfönstret: kroppens omslutande Verlet och allt inuti den skalas med
+        /// <paramref name="factor"/>, som när dess radie ändras, och därmed rörelsens skala; se SceneComposites.ScaleContents.
+        /// </summary>
+        private void ScaleBodyOf(SceneConstraint motion, float factor)
+        {
+            if (_scene.Find(motion.A) is not { } ring) return;
+            ring.Radius *= factor;
+            sceneView.ScaleContents(ring, factor);
+        }
+
+        /// <summary>
         /// Något ändrades i egenskapsfönstret: rita om och markera scenen som ändrad. Ändras bara
         /// egenskaperna för nästa nya Verlet är scenen oförändrad.
         /// </summary>
         private void OnPropertyValueChanged(object? sender, PropertyValueChangedEventArgs e)
         {
+            // En ny styrka eller dämpning för en rörelse gäller direkt i ett pågående test, som inte stannar.
+            if (_gridSelection is { Length: > 0 } && propertyGrid.SelectedObject is MotionConstraintProperties
+                && e.ChangedItem?.PropertyDescriptor?.Name is nameof(MotionConstraintProperties.Strength) or nameof(MotionConstraintProperties.Damping))
+            {
+                _dirty = true;
+                UpdateTitleAndStatus();
+                return;
+            }
             if (_gridSelection is { Length: > 0 }) MarkDirty();
             sceneView.OnEdited();
             UpdatePanel();

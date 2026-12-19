@@ -52,10 +52,15 @@ namespace VerletEditor
         /// <summary>Varför <paramref name="verlet"/> inte kan ändras i storlek, eller null om den kan det.</summary>
         internal string? ResizeBlocked(SceneVerlet verlet)
         {
-            var outer = OutermostLock(verlet);
-            return outer == null ? null
-                : ReferenceEquals(outer, verlet) ? $"Verlet {verlet.Id} är låst, och dess storlek kan inte ändras. Lås upp den med Verlet > Unlock."
-                : $"Verlet {verlet.Id} ligger i den låsta Verlet {outer.Id}, och dess storlek kan inte ändras.";
+            var locked = LockedIds();
+            var outer = OutermostLock(verlet, locked);
+            if (outer != null)
+                return ReferenceEquals(outer, verlet) ? $"Verlet {verlet.Id} är låst, och dess storlek kan inte ändras. Lås upp den med Verlet > Unlock."
+                    : $"Verlet {verlet.Id} ligger i den låsta Verlet {outer.Id}, och dess storlek kan inte ändras.";
+            // Allt inuti skalas med radien, så en låst Verlet inuti hindrar också.
+            var inner = _owner.Composites.DescendantsOf([verlet]).FirstOrDefault(v => locked.Contains(v.Id));
+            return inner == null ? null
+                : $"Verlet {inner.Id}, som är låst, ligger inuti Verlet {verlet.Id} och skulle skalas med den, så dess storlek kan inte ändras. Lås upp den med Verlet > Unlock.";
         }
 
         /// <summary>

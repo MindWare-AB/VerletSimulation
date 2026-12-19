@@ -54,6 +54,36 @@ namespace VerletEditor
             return list;
         }
 
+        /// <summary>
+        /// Skalar allt inuti <paramref name="verlet"/>, på alla nivåer, med <paramref name="factor"/>, när dess radie har
+        /// ändrats lika mycket: varje inre Verlets position räknat från dess mitt, och dess radie, och längden i varje
+        /// constraint för fast avstånd mellan två inre Verlets, och skalan i en rörelse för en kropp som ligger inuti. Vinklar ändras inte av en skalning, och constraints mot
+        /// Verlets utanför ändras inte. Sedan får de omslutande Verlets sin storlek efter de skalade inre, och de
+        /// sammansatta Verletarnas positioner glöms, så att de inte tas för ett drag. Gör ingenting utan inre Verlets.
+        /// </summary>
+        internal void ScaleContents(SceneVerlet verlet, float factor)
+        {
+            if (_owner.Scene == null || !(factor > 0f) || !float.IsFinite(factor) || factor == 1f) return;
+            var inner = DescendantsOf([verlet]);
+            if (inner.Count == 0) return;
+            var center = verlet.Position;
+            foreach (var v in inner)
+            {
+                v.Position = center + (v.Position - center) * factor;
+                v.Radius *= factor;
+            }
+            var ids = inner.Select(v => v.Id).ToHashSet();
+            foreach (var c in _owner.Scene.Constraints)
+                if (c.Type == SceneConstraintType.Distance && c.Distance is float d && ids.Contains(c.A) && ids.Contains(c.B))
+                    c.Distance = d * factor;
+            ResetCompositePositions();
+            // Samma faktor för rörelsen hos en kropp inuti, så att målen i dragningen mot rörelsen är lika stora som
+            // kroppen: en rörelse-constraint vars alla leder skalades får sin skala gånger faktorn. Med faktorn 1 ändras inget.
+            foreach (var c in _owner.Scene.Constraints)
+                if (c.Type == SceneConstraintType.Motion && c.Scale is double s && c.Joints is { Count: > 0 } joints && joints.Values.All(ids.Contains))
+                    c.Scale = s * factor;
+        }
+
         /// <summary>Var varje sammansatt Verlet låg senast, så att dess inre kan flyttas lika mycket när den flyttas.</summary>
         private readonly Dictionary<SceneVerlet, Vector3> _compositePositions = new(ReferenceEqualityComparer.Instance);
 
@@ -110,8 +140,7 @@ namespace VerletEditor
                 var (center, radius) = SceneRoot.Enclosing(children[enclosing.Id]);
                 if (radius <= 0f) continue;
                 enclosing.Position = center;
-                // Aldrig mindre än den radie som valts med Shift + drag eller i egenskapsfönstret, se ChosenRadius.
-                enclosing.Radius = MathF.Max(radius, enclosing.ChosenRadius ?? 0f);
+                enclosing.Radius = radius;
                 _compositePositions[enclosing] = center;
             }
         }

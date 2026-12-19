@@ -3,7 +3,8 @@ using System.Numerics;
 namespace VerletMotionCore
 {
     /// <summary>
-    /// Drar mjukt kroppen mot rörelsefilen: varje led mot sin plats i filens ställning, räknat från rot-Verleten.
+    /// Rörelsen för en kropp i simuleringen, som en rörelse i scenen (SceneConstraintType.Motion) byggs till, se
+    /// TestScene.AddMotionConstraints. Den drar mjukt kroppen mot rörelsefilen: varje led mot sin plats i filens ställning, räknat från rot-Verleten.
     /// Dessutom flyttas hela kroppen i sidled lika mycket som filens rot går under varje delsteg, så att kroppen
     /// går framåt som i filen. Det är bara en förflyttning, ingen dragning mot en plats: kroppen hålls inte kvar
     /// på filens väg, och höjden, gravitationen och skålen sköts av fysiken. Går kroppen upp längs skålens
@@ -26,8 +27,13 @@ namespace VerletMotionCore
     /// roten flyttas mot varandra efter sina inversa massor. Förflyttningen längs filens väg beror inte på
     /// styrkan, men görs inte när styrkan är 0. En låst (tung) rot flyttas inte; då tas hela korrektionen av
     /// lederna och kroppen står kvar.
+    ///
+    /// <b>Dämpningen.</b> <see cref="Damping"/> bromsar bara kroppens egna Verlets, roten och lederna, en gång per
+    /// delsteg: hur långt var och en har rört sig under delsteget krymps med exp(−Damping · delstegets längd), så att
+    /// de tappar den andelen av sin hastighet per sekund. Förflyttningen längs filens väg dämpas inte, och inte heller
+    /// något utanför kroppen. 0 dämpar inte.
     /// </summary>
-    public sealed class MotionDrive : Constraint
+    public sealed class MotionConstraint : Constraint
     {
         /// <summary>Styrkan som gäller om inget annat väljs: 5 % av avståndet per delsteg.</summary>
         public const float DefaultStrength = 0.05f;
@@ -59,6 +65,14 @@ namespace VerletMotionCore
 
         /// <summary>Hur stor del av avståndet till målet som tas bort i varje delsteg, från 0 (av) till 1.</summary>
         public float Strength { get; set; } = DefaultStrength;
+
+        /// <summary>Dämpningen som gäller om inget annat väljs: ingen.</summary>
+        public const float DefaultDamping = 0f;
+
+        /// <summary>Hur mycket av kroppens hastighet som tas bort per sekund, se klassens beskrivning; 0 dämpar inte.</summary>
+        public float Damping { get; set; } = DefaultDamping;
+
+        private double _dampedAt = double.NaN; // tiden för det delsteg som kroppen senast dämpades i
 
         /// <summary>Antalet bildrutor i filen, alltså i varje varv.</summary>
         public int FrameCount => _frameCount;
@@ -104,7 +118,7 @@ namespace VerletMotionCore
         }
 
         /// <param name="joints">Kroppens leder utom roten, med sina namn i rörelsen.</param>
-        public MotionDrive(VerletSimulation.Simulation simulation, SceneMotion motion, Verlet root,
+        public MotionConstraint(VerletSimulation.Simulation simulation, SceneMotion motion, Verlet root,
                            IReadOnlyList<(string name, Verlet verlet)> joints) : base(root, root)
         {
             _simulation = simulation;
@@ -141,6 +155,7 @@ namespace VerletMotionCore
 
         public override void Solve()
         {
+            Damp();
             float strength = Math.Clamp(Strength, 0f, 1f);
             if (strength <= 0f) return;
             // Samma andel per delsteg oavsett antal varv: (1 − a)^varv = 1 − Strength.
@@ -162,6 +177,24 @@ namespace VerletMotionCore
                 Vector3 correction = error * (alpha / wSum);
                 joint.Position += correction * wJoint;
                 _root.Position -= correction * wRoot;
+            }
+        }
+
+        /// <summary>
+        /// Dämpar kroppens egna Verlets en gång per delsteg: hur långt var och en har rört sig sedan förra delsteget
+        /// krymps med exp(−Damping · delstegets längd). Tunga Verlets rörs inte.
+        /// </summary>
+        private void Damp()
+        {
+            double now = _simulation.Time;
+            if (now == _dampedAt) return;
+            _dampedAt = now;
+            if (!(Damping > 0f)) return;
+            float keep = MathF.Exp(-Damping * _simulation.SubStepLength);
+            foreach (var verlet in _joints.Append(_root))
+            {
+                if (verlet.InverseMass <= 0f) continue;
+                verlet.Position = verlet.PreviousPosition + (verlet.Position - verlet.PreviousPosition) * keep;
             }
         }
 
@@ -320,6 +353,7 @@ namespace VerletMotionCore
             _poseFrame = long.MinValue;
             _loop = LoopOf(played);
             _walkedAt = double.NaN;
+            _dampedAt = double.NaN;
         }
 
         /// <summary>
@@ -331,6 +365,7 @@ namespace VerletMotionCore
             _poseFrame = long.MinValue;
             _loop = null;
             _walkedAt = double.NaN;
+            _dampedAt = double.NaN;
         }
 
         /// <summary>Rotens plats i sidled i en bildruta i filen, i meter, räknat från bildruta 0.</summary>

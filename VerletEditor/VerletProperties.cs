@@ -6,7 +6,14 @@ namespace VerletEditor
     {
         private readonly SceneVerlet _verlet;
 
-        public VerletProperties(SceneVerlet verlet) => _verlet = verlet;
+        // Anropas med Verleten och dess förra radie när radien har ändrats, så att det som ligger inuti kan skalas.
+        private readonly Action<SceneVerlet, float>? _radiusChanged;
+
+        public VerletProperties(SceneVerlet verlet, Action<SceneVerlet, float>? radiusChanged = null)
+        {
+            _verlet = verlet;
+            _radiusChanged = radiusChanged;
+        }
 
         [Category("Verlet"), DisplayName("Id"), ReadOnly(true)]
         [Description("Verletens nummer i scenen. Constraints pekar ut Verlets med det.")]
@@ -19,9 +26,10 @@ namespace VerletEditor
             get => _verlet.Radius;
             set
             {
+                float old = _verlet.Radius;
                 _verlet.Radius = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
-                // En omslutande Verlet behåller den valda radien, eller den som rymmer kroppen om den är större.
-                if (_verlet.Enclosing) _verlet.ChosenRadius = value;
+                // Allt inuti skalas lika mycket, se SceneComposites.ScaleContents.
+                _radiusChanged?.Invoke(_verlet, old);
             }
         }
 

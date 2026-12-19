@@ -32,6 +32,41 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SceneTwist? Twist { get; set; }
 
+        // ---- Rörelse (SceneConstraintType.Motion) ----
+
+        /// <summary>
+        /// Rörelsedatan för en rörelse: skelettet och alla bildrutor, som VerletMotionCore läser som en SceneMotion. Den
+        /// ändras inte efter att constrainten har skapats; skalan, lederna, styrkan och dämpningen står i egna fält.
+        /// Används inte för de andra typerna.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public System.Text.Json.Nodes.JsonObject? Motion { get; set; }
+
+        /// <summary>Vilken Verlet varje led i rörelsen är, efter ledens namn, för en rörelse; används inte för de andra typerna.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, int>? Joints { get; set; }
+
+        /// <summary>
+        /// Meter i scenen per längdenhet i rörelsefilen, för en rörelse. Ändras lika mycket som kroppen när den skalas,
+        /// så att målen i dragningen har kroppens storlek. Används inte för de andra typerna.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Scale { get; set; }
+
+        /// <summary>
+        /// Hur stor del av avståndet till målet som varje led dras i varje delsteg, från 0 (av) till 1, för en rörelse;
+        /// används inte för de andra typerna.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? Strength { get; set; }
+
+        /// <summary>
+        /// Dämpningen för en rörelse, per sekund: kroppens egna Verlets, roten och lederna, tappar den andelen av sin
+        /// hastighet per sekund, som exp(−Damping · t). 0 dämpar inte. Används inte för de andra typerna.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? Damping { get; set; }
+
         /// <summary>En kopia som pekar på andra Verlets: varje id byts mot det som <paramref name="map"/> ger.</summary>
         public SceneConstraint CopyFor(Func<int, int> map) => new()
         {
@@ -44,7 +79,13 @@ namespace VerletCore
             MaxAngle = MaxAngle,
             Twist = Twist is { } t
                 ? new SceneTwist { Min = t.Min, Max = t.Max, Axis = t.Axis, Origin = map(t.Origin), Left = map(t.Left), Right = map(t.Right) }
-                : null
+                : null,
+            // Rörelsedatan ändras aldrig och kan delas; lederna pekar på de nya Verlets.
+            Motion = Motion,
+            Joints = Joints?.ToDictionary(kv => kv.Key, kv => map(kv.Value)),
+            Scale = Scale,
+            Strength = Strength,
+            Damping = Damping,
         };
 
         public bool Involves(int id) => A == id || B == id || Joint == id;

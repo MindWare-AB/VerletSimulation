@@ -173,7 +173,7 @@ public partial class Form1 : Form
     private SavedScene SaveState()
     {
         static float[] A(Vector3 v) => [v.X, v.Y, v.Z];
-        var drives = _simulation.Constraints.OfType<MotionDrive>().ToList();
+        var drives = _simulation.Constraints.OfType<MotionConstraint>().ToList();
         var saved = new SavedScene
         {
             Format = SavedSceneFile.FormatName,
@@ -379,7 +379,7 @@ public partial class Form1 : Form
 
     /// <summary>
     /// Bygger simuleringen ur scenen, som editorns testfönster: SceneBuilder, kollisionerna i TestCollisions och en
-    /// MotionDrive för varje kropp. Verlets som redan fanns behåller sina positioner och hastigheter, och tiden
+    /// MotionConstraint för varje kropp. Verlets som redan fanns behåller sina positioner och hastigheter, och tiden
     /// behålls, så att kroppar som redan rör sig fortsätter. De omslutande Verlets ritas som ringar.
     /// </summary>
     private void Rebuild()
@@ -405,7 +405,7 @@ public partial class Form1 : Form
             MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                             "Body", MessageBoxButtons.OK, MessageBoxIcon.Information);
         foreach (var body in _bodies)
-            TestScene.DriveTowardsMotion(simulation, _scene, body.Joints, body.Motion, MotionDrive.DefaultStrength);
+            TestScene.DriveTowardsMotion(simulation, _scene, body.Joints, body.Motion, MotionConstraint.DefaultStrength);
 
         _simulation = simulation;
         simulationView.Containers = built.Containers;

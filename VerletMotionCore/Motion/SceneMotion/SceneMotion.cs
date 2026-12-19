@@ -44,9 +44,6 @@ namespace VerletMotionCore
         /// <inheritdoc cref="MotionAngleLimits.JointAngles"/>
         public List<MotionAngle> JointAngles() => AngleLimits.JointAngles();
 
-        /// <inheritdoc cref="MotionSceneFile.AppendTo"/>
-        public static void AppendTo(string scenePath, SceneMotion motion) => MotionSceneFile.AppendTo(scenePath, motion);
-
         /// <inheritdoc cref="MotionSceneFile.ReadFrom"/>
         public static SceneMotion? ReadFrom(string scenePath) => MotionSceneFile.ReadFrom(scenePath);
 
@@ -136,6 +133,27 @@ namespace VerletMotionCore
 
         /// <summary>Alla bildrutor; varje bildruta har värdena för alla kanaler efter varandra.</summary>
         public List<double[]> Frames { get; set; } = [];
+
+        /// <summary>
+        /// En kopia med en annan skala och andra leder, som delar skelettet, kanalerna och bildrutorna med den här; de
+        /// ändras inte efter inläsningen. Används för en rörelse i scenen, se <see cref="MotionConstraints"/>.
+        /// </summary>
+        public SceneMotion CopyWith(double scale, List<MotionJoint> joints) => new()
+        {
+            Source = Source,
+            SkeletonFile = SkeletonFile,
+            MotionFile = MotionFile,
+            FrameRate = FrameRate,
+            Scale = scale,
+            Offset = Offset,
+            Heading = Heading,
+            Planar = Planar,
+            Skeleton = Skeleton,
+            Joints = joints,
+            Channels = Channels,
+            Frames = Frames,
+            FirstFrameNumber = FirstFrameNumber,
+        };
 
         /// <summary>Numret i rörelsefilen för den första inlästa bildrutan, normalt 1. Sparas inte i scenfilen.</summary>
         [JsonIgnore]

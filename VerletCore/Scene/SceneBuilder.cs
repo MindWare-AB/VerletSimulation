@@ -30,6 +30,8 @@ namespace VerletCore
                     SceneConstraintType.Distance => new DistanceConstraint(a, b, c.Distance ?? Vector3.Distance(a.Position, b.Position)),
                     SceneConstraintType.Inside => new InsideConstraint(a, b),
                     SceneConstraintType.Angle => new AngleConstraint(a, byId[c.Joint!.Value], b, c.MinAngle ?? 0f, c.MaxAngle ?? 180f),
+                    // En rörelse gör inget i SceneBuilders simulering; testerna lägger till den själva, se SceneOnlyConstraint.
+                    SceneConstraintType.Motion => new SceneOnlyConstraint(a, b),
                     _ => new OutsideConstraint(a, b)
                 };
                 if (built is AngleConstraint angle && c.Twist is { } t)

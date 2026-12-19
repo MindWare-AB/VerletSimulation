@@ -108,6 +108,7 @@ namespace VerletEditor
                     AngleConstraint ac => MathF.Max(ac.AngleError, MathF.Abs(ac.TwistError) * MathF.Sin(ac.Angle * MathF.PI / 180f)) * MathF.PI / 180f *
                         MathF.Min(Vector3.Distance(ac.A.Position, ac.Joint.Position), Vector3.Distance(ac.B.Position, ac.Joint.Position)),
                     InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
+                    SceneOnlyConstraint => 0f, // en rörelse gör inget när scenen itereras
                     _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)
                 };
                 if (error > worst)

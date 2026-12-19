@@ -18,8 +18,11 @@ namespace VerletEditor
             /// <summary>Editorns Verlets som simuleringen byggdes ur, i samma ordning som simuleringens.</summary>
             public required List<SceneVerlet> Targets { get; set; }
 
-            /// <summary>Dragningen mot rörelsen för varje kropp med en rörelse, se <see cref="AddMotionDrives"/>.</summary>
-            public List<MotionDrive> Drives { get; init; } = [];
+            /// <summary>
+            /// Simuleringens MotionConstraint för varje rörelse i scenen, efter rörelsens plats bland scenens rörelser, se
+            /// <see cref="MotionConstraints.In"/>; den gäller också i scenen som Reset View ställer tillbaka.
+            /// </summary>
+            public Dictionary<int, MotionConstraint> Drives { get; init; } = [];
 
             /// <summary>Om scenen har ändrats sedan simuleringen byggdes, så att den måste byggas om innan den går igen.</summary>
             public bool Stale { get; set; }
@@ -34,7 +37,8 @@ namespace VerletEditor
         /// varje Verlets position, förra position och hastighet och tiden; om scenen var ändrad; och vyns zoom och mitt.
         /// </summary>
         private sealed record SceneTestSnapshot(string SceneJson, VerletSimulation.Simulation Simulation,
-                                                VerletSimulation.SimulationState State, bool Dirty, float Zoom, Vector2 Center);
+                                                VerletSimulation.SimulationState State, bool Dirty, float Zoom, Vector2 Center,
+                                                Dictionary<int, MotionConstraint> Drives);
 
         private SceneTest? _sceneTest;
         private SceneTestSnapshot? _sceneTestSnapshot;
@@ -104,7 +108,8 @@ namespace VerletEditor
         /// <summary>Sparar hela scenens läge just nu, se <see cref="SceneTestSnapshot"/>.</summary>
         private void SaveSceneTestSnapshot(SceneTest test) =>
             _sceneTestSnapshot = new SceneTestSnapshot(_scene.ToJson(), test.Simulation, test.Simulation.SaveState(), _dirty,
-                                                       sceneView.Zoom, sceneView.ViewCenter);
+                                                       sceneView.Zoom, sceneView.ViewCenter,
+                                                       test.Drives);
 
         /// <summary>
         /// Bygger simuleringen ur editorns scen som den är nu, med kollisionerna från <see cref="TestCollisions"/>.
@@ -125,7 +130,7 @@ namespace VerletEditor
                 simulation.Constraints.AddRange(built.Constraints);
                 if (!TestCollisions.Install(simulation, _scene))
                     sceneView.SetStatusMessage("Testet körs utan kollisioner, eftersom de inte gick att lägga till.");
-                return new SceneTest { Simulation = simulation, Targets = _scene.Verlets.ToList(), Drives = AddMotionDrives(simulation) };
+                return new SceneTest { Simulation = simulation, Targets = _scene.Verlets.ToList(), Drives = AddMotionConstraints(simulation) };
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException or InvalidOperationException or KeyNotFoundException)
             {
@@ -136,31 +141,27 @@ namespace VerletEditor
 
         /// <summary>
         /// Drar varje kropp med en rörelse mjukt mot sin plats i rörelsefilens aktuella bildruta, så att den inte faller
-        /// ihop: en <see cref="MotionDrive"/> per kropp, som drar varje led mot sin position räknat från rot-Verleten,
-        /// med styrkan från Test > Motion Strength, och flyttar kroppen framåt längs filens väg; se
-        /// <see cref="TestScene.DriveTowardsMotion"/>. Kropparna är de som har importerats med File > Import Motion,
-        /// lästs in med Test > Rest Pose, som dras mot viloställningen, eller öppnats med sin sparade rörelse. En kropp
-        /// vars leder inte längre finns i scenen, eller som har tagits bort, får ingen.
+        /// ihop: varje rörelse i scenen (en constraint av typen Motion på kroppens omslutande Verlet, se MotionConstraints)
+        /// blir en <see cref="MotionConstraint"/>, som drar varje led mot sin position räknat från rot-Verleten, med
+        /// rörelsens skala, styrka och dämpning, och flyttar kroppen framåt längs filens väg; se
+        /// <see cref="TestScene.AddMotionConstraints"/>. En rörelse vars rot inte längre finns får ingen.
         /// </summary>
-        private List<MotionDrive> AddMotionDrives(VerletSimulation.Simulation simulation)
+        private Dictionary<int, MotionConstraint> AddMotionConstraints(VerletSimulation.Simulation simulation)
         {
-            var drives = new List<MotionDrive>();
-            var ids = _scene.Verlets.Select(v => v.Id).ToHashSet();
-            foreach (var motion in _bodyMotions)
-            {
-                if (motion.Joints is not { Count: > 0 } joints || !joints.All(j => ids.Contains(j.Verlet))) continue;
-                var byName = joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet);
-                if (!byName.ContainsKey(SceneMotion.RootName)) continue;
-                if (TestScene.DriveTowardsMotion(simulation, _scene, byName, motion, _motionStrength) is { } drive) drives.Add(drive);
-            }
-            return drives;
+            var motions = MotionConstraints.In(_scene).ToList();
+            return TestScene.AddMotionConstraints(simulation, _scene).ToDictionary(b => motions.IndexOf(b.Source), b => b.Drive);
         }
 
-        /// <summary>Ändrar styrkan i dragningen mot rörelsen i ett pågående test, efter Test > Motion Strength.</summary>
-        private void SetSceneTestMotionStrength(float strength)
+        /// <summary>
+        /// Ändrar styrkan och dämpningen i ett pågående test efter rörelsen i scenen, när de ändras i egenskapsfönstret,
+        /// utan att testet stannar.
+        /// </summary>
+        private void TuneSceneTestMotion(SceneConstraint motion)
         {
-            if (_sceneTest == null) return;
-            foreach (var drive in _sceneTest.Drives) drive.Strength = strength;
+            int index = MotionConstraints.In(_scene).ToList().IndexOf(motion);
+            if (_sceneTest?.Drives.TryGetValue(index, out var drive) != true) return;
+            drive!.Strength = MotionConstraints.StrengthOf(motion);
+            drive.Damping = MotionConstraints.DampingOf(motion);
         }
 
         /// <summary>Ett steg med timern: simuleringen går fram den tid som har gått, högst 1/30 s.</summary>
@@ -243,7 +244,12 @@ namespace VerletEditor
 
             // Simuleringen är den som läget sparades från, och hör ihop med de sparade Verletarna i samma ordning.
             snapshot.Simulation.RestoreState(snapshot.State);
-            _sceneTest = new SceneTest { Simulation = snapshot.Simulation, Targets = _scene.Verlets.ToList() };
+            _sceneTest = new SceneTest
+            {
+                Simulation = snapshot.Simulation,
+                Targets = _scene.Verlets.ToList(),
+                Drives = snapshot.Drives, // så att styrkan och dämpningen i egenskapsfönstret gäller dem
+            };
             _steppedSinceSnapshot = false;
 
             sceneView.PositionsChanged();
