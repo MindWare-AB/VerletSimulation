@@ -29,7 +29,7 @@ namespace VerletEditor
             set => verlet.Mass = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Massan måste vara större än 0.");
         }
 
-        [Category("Ny Verlet"), DisplayName("Färg")]
+        [Category("Ny Verlet"), DisplayName("Färg"), Browsable(false)] // editorn ritar alla Verlets i det fasta färgschemat, se SceneRenderer.VerletColor
         public Color Color
         {
             get => verlet.Color;

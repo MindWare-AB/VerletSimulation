@@ -19,7 +19,7 @@ namespace VerletEditor
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (_owner.ClientSize.Width <= 0 || _owner.ClientSize.Height <= 0) return;
 
-            DrawGrid(g);
+            DrawAxes(g);
             if (_owner.Scene == null) return;
 
             var composites = _owner.Composites.CompositeIds();
@@ -36,11 +36,13 @@ namespace VerletEditor
             {
                 var c = _owner.Viewport.ToScreen(v);
                 float r = _owner.Viewport.ScreenRadius(v);
-                using var fill = new SolidBrush(Color.FromArgb(22, v.Color));
-                using var pen = new Pen(v.Color, width * 1.5f);
+                var color = ColorOf(v);
+                using var fill = new SolidBrush(Color.FromArgb(22, color));
+                using var pen = new Pen(color, width * 1.5f);
                 if (!v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Heavy) DrawPin(g, c, v.Color);
+                if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
+                if (v.Heavy) DrawPin(g, c, color);
             }
 
             // Scenens egen ring, runt alla Verlets på översta nivån, ritas inte: den är ingen Verlet i den öppna
@@ -53,9 +55,9 @@ namespace VerletEditor
             // gäller dess inre Verlets.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             var related = RelatedIds();
-            // De framhävda ritas sist, så att de ligger ovanpå de andra.
+            // De framhävda ritas efter de andra, och de markerade sist, så att de gula ligger överst.
             bool Related(SceneConstraint c) => related.Contains(c.A) || related.Contains(c.B) || (c.Joint is int j && related.Contains(j));
-            foreach (var constraint in _owner.Scene.Constraints.OrderBy(Related))
+            foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c) ? 2 : Related(c) ? 1 : 0))
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
                 bool highlighted = Related(constraint);
@@ -71,12 +73,7 @@ namespace VerletEditor
                         using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
                         DrawArc(glow);
                     }
-                    if (selected)
-                    {
-                        using var halo = new Pen(Color.Gold, width * (ReferenceEquals(constraint, _owner.Selection._selected) ? 3f : 2.5f));
-                        DrawArc(halo);
-                    }
-                    using var arcPen = new Pen(ColorOf(constraint.Type), highlighted ? width * 1.6f : width);
+                    using var arcPen = new Pen(selected ? SelectedColor : ColorOf(constraint.Type), highlighted || selected ? width * 1.6f : width);
                     DrawArc(arcPen);
                     continue;
                 }
@@ -90,23 +87,9 @@ namespace VerletEditor
                     using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
                     g.DrawLine(glow, a, b);
                 }
-                if (selected)
-                {
-                    // Den constraint som egenskapsfönstret visar får en bredare guldkant än övriga markerade.
-                    using var halo = new Pen(Color.Gold, width * (ReferenceEquals(constraint, _owner.Selection._selected) ? 3f : 2.5f));
-                    g.DrawLine(halo, a, b);
-                }
-                using var pen = new Pen(ColorOf(constraint.Type), highlighted ? width * 1.6f : width);
+                // En markerad constraint ritas gul i stället för i typens färg, så länge den är markerad.
+                using var pen = new Pen(selected ? SelectedColor : ColorOf(constraint.Type), highlighted || selected ? width * 1.6f : width);
                 g.DrawLine(pen, a, b);
-            }
-
-            // Varje markerad Verlet får en streckad guldring; den som panelen visar får en tjockare.
-            foreach (var sel in _owner.Selection._selectedVerlets)
-            {
-                var c = _owner.Viewport.ToScreen(sel);
-                float r = _owner.Viewport.ScreenRadius(sel) + 3f;
-                using var pen = new Pen(Color.Gold, ReferenceEquals(sel, _owner.Selection._selected) ? width * 1.5f : width) { DashStyle = DashStyle.Dash };
-                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
 
             // Första Verleten för en constraint som håller på att läggas till.
@@ -188,29 +171,34 @@ namespace VerletEditor
             {
                 var c = _owner.Viewport.ToScreen(v);
                 float r = _owner.Viewport.ScreenRadius(v);
-                using var fill = new SolidBrush(Color.FromArgb(45, Lighten(v.Color, 0.35f)));
-                using var pen = new Pen(Lighten(v.Color, 0.6f), width);
+                var color = ColorOf(v);
+                using var fill = new SolidBrush(Color.FromArgb(45, color));
+                using var pen = new Pen(color, width);
                 if (!v.Transparent) g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Heavy) DrawPin(g, c, Lighten(v.Color, 0.6f));
+                if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
+                if (v.Heavy) DrawPin(g, c, color);
             }
             foreach (var v in list.Where(v => !containers.Contains(v.Id)).OrderBy(v => _owner.Viewport.NearDepth(v.Position)))
             {
                 var c = _owner.Viewport.ToScreen(v);
                 float r = _owner.Viewport.ScreenRadius(v);
+                var color = ColorOf(v);
                 if (v.Transparent)
                 {
-                    // Genomskinlig: bara kantlinjen i Verletens färg, så att det som ligger inuti syns.
-                    using var outline = new Pen(v.Color, 1.5f);
+                    // Genomskinlig: bara kantlinjen, så att det som ligger inuti syns.
+                    using var outline = new Pen(color, 1.5f);
                     g.DrawEllipse(outline, c.X - r, c.Y - r, 2 * r, 2 * r);
-                    if (v.Heavy) DrawPin(g, c, v.Color);
+                    if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
+                    if (v.Heavy) DrawPin(g, c, color);
                     continue;
                 }
-                using var fill = new SolidBrush(v.Color);
-                using var pen = new Pen(Darken(v.Color), 1.5f);
+                using var fill = new SolidBrush(color);
+                using var pen = new Pen(Darken(color), 1.5f);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                if (v.Heavy) DrawPin(g, c, IsLight(v.Color) ? Color.Black : Color.White);
+                if (v.ShowGrid) DrawSphereGrid(g, v, IsLight(color) ? Darken(color) : Lighten(color, 0.5f), back: false);
+                if (v.Heavy) DrawPin(g, c, IsLight(color) ? Color.Black : Color.White);
             }
         }
 
@@ -225,6 +213,57 @@ namespace VerletEditor
             (constraint.Joint is int joint && _owner.Selection.IsSelectedVerlet(joint)) ||
             (_owner.Adding.Picking._pendingFirst != null && constraint.Type == _owner.Adding.Picking._pendingConstraint && constraint.Involves(_owner.Adding.Picking._pendingFirst.Id));
 
+        /// <summary>Grader mellan breddgraderna och mellan längdgraderna i klotrutnätet.</summary>
+        private const int SphereGridDegrees = 15;
+
+        /// <summary>Punkter per helt varv på en linje i klotrutnätet.</summary>
+        private const int SphereGridSegments = 72;
+
+        /// <summary>
+        /// Klotrutnätet på en Verlet med Visa rutnät (SceneVerlet.ShowGrid): breddgrader var 15:e grad och längdgrader var
+        /// 15:e grad, med polerna på y-axeln, på klotets yta i scenen och vridna med kameran. Den del som vetter mot
+        /// betraktaren ritas heldragen; baksidan, som syns genom en genomskinlig Verlet eller behållare, ritas svagare när
+        /// <paramref name="back"/> är satt och annars inte alls, eftersom en fylld Verlet döljer den. Ritas inte när
+        /// klotet är mindre än några pixlar.
+        /// </summary>
+        private void DrawSphereGrid(Graphics g, SceneVerlet verlet, Color color, bool back)
+        {
+            var viewport = _owner.Viewport;
+            if (viewport.ScreenRadius(verlet) < 6f * _owner.DeviceDpi / 96f) return;
+            using var frontPen = new Pen(Color.FromArgb(170, color), 1f * _owner.DeviceDpi / 96f);
+            using var backPen = new Pen(Color.FromArgb(55, color), 1f * _owner.DeviceDpi / 96f);
+            Vector3 center = verlet.Position;
+            float radius = verlet.Radius;
+
+            // En linje på klotet, punkt för punkt; varje bit ritas fram eller bak efter om dess mitt vetter mot betraktaren.
+            void Line(Func<float, Vector3> pointAt, float from, float to)
+            {
+                int count = Math.Max(8, (int)MathF.Ceiling(SphereGridSegments * MathF.Abs(to - from) / (2f * MathF.PI)));
+                Vector3 previous = pointAt(from);
+                for (int i = 1; i <= count; i++)
+                {
+                    Vector3 next = pointAt(from + (to - from) * i / count);
+                    bool front = viewport.ScreenAxes(previous + next).Z >= 0f; // riktningen från mitten, mot betraktaren
+                    if (front || back)
+                        g.DrawLine(front ? frontPen : backPen, viewport.ToScreen(center + previous * radius), viewport.ToScreen(center + next * radius));
+                    previous = next;
+                }
+            }
+
+            // Breddgrader: cirklar kring y-axeln, utan polerna.
+            for (int latitude = -90 + SphereGridDegrees; latitude < 90; latitude += SphereGridDegrees)
+            {
+                float phi = latitude * MathF.PI / 180f, y = MathF.Sin(phi), ring = MathF.Cos(phi);
+                Line(t => new Vector3(ring * MathF.Cos(t), y, ring * MathF.Sin(t)), 0f, 2f * MathF.PI);
+            }
+            // Längdgrader: halvcirklar från pol till pol.
+            for (int longitude = 0; longitude < 360; longitude += SphereGridDegrees)
+            {
+                float lambda = longitude * MathF.PI / 180f, cos = MathF.Cos(lambda), sin = MathF.Sin(lambda);
+                Line(t => new Vector3(MathF.Cos(t) * cos, MathF.Sin(t), MathF.Cos(t) * sin), -MathF.PI / 2f, MathF.PI / 2f);
+            }
+        }
+
         /// <summary>Ett kors i mitten visar att Verleten är tung (Heavy) och aldrig rör sig.</summary>
         private void DrawPin(Graphics g, PointF c, Color color)
         {
@@ -234,43 +273,75 @@ namespace VerletEditor
             g.DrawLine(pen, c.X - s, c.Y + s, c.X + s, c.Y - s);
         }
 
-        /// <summary>Den mörkblå färgen för inuti i editorn. Simuleringen ritar inte inuti som streck.</summary>
-        public static readonly Color InsideColor = Color.FromArgb(35, 80, 210);
+        // ---- Färgschemat ----
+        // Fast i editorn: alla Verlets blå, fast avstånd rött, utanför grönt och inuti cyan. Det som är markerat ritas gult
+        // så länge det är markerat och får sin vanliga färg igen när markeringen tas bort. Verletens egen färg
+        // (SceneVerlet.Color) används inte i editorn.
 
-        /// <summary>Den gröna färgen för utanför i editorn. Simuleringen ritar inte utanför som streck.</summary>
+        /// <summary>Färgen för alla Verlets i editorn: blå.</summary>
+        public static readonly Color VerletColor = Color.FromArgb(70, 150, 230);
+
+        /// <summary>Färgen för en markerad Verlet eller constraint: gul.</summary>
+        public static readonly Color SelectedColor = Color.FromArgb(255, 220, 0);
+
+        /// <summary>Färgen för fast avstånd (fixed) i editorn: röd.</summary>
+        public static readonly Color DistanceColor = Color.FromArgb(235, 70, 70);
+
+        /// <summary>Färgen för inuti i editorn: cyan. Simuleringen ritar inte inuti som streck.</summary>
+        public static readonly Color InsideColor = Color.FromArgb(0, 220, 230);
+
+        /// <summary>Färgen för utanför i editorn: grön. Simuleringen ritar inte utanför som streck.</summary>
         public static readonly Color OutsideColor = Color.FromArgb(80, 220, 120);
 
         /// <summary>
-        /// Typens färg i editorn, där alla constraints ritas heldragna: fast avstånd röd som i
-        /// ConstraintStyle, inuti mörkblå och utanför grön.
+        /// Färgen för en rörelse (MotionConstraint) i editorn: rosa, så att den inte förväxlas med inuti, som är cyan, eller med markeringen, som är gul;
+        /// förut var den turkos.
+        /// </summary>
+        public static readonly Color MotionColor = Color.FromArgb(255, 110, 200);
+
+        /// <summary>
+        /// Typens färg i editorn, där alla constraints ritas heldragna: fast avstånd röd, inuti cyan, utanför grön,
+        /// rörelsen rosa och vinkeln lila som i ConstraintStyle.
         /// </summary>
         private static Color ColorOf(SceneConstraintType type) => type switch
         {
+            SceneConstraintType.Distance => DistanceColor,
             SceneConstraintType.Inside => InsideColor,
             SceneConstraintType.Outside => OutsideColor,
+            SceneConstraintType.Motion => MotionColor,
             _ => ConstraintStyle.ColorOf(type)
         };
+
+        /// <summary>En Verlets färg i editorn: gul när den är markerad, annars blå, oavsett dess egen färg.</summary>
+        private Color ColorOf(SceneVerlet verlet) => _owner.Selection.IsSelectedVerlet(verlet.Id) ? SelectedColor : VerletColor;
 
         /// <summary>Linjebredd: 2 pixlar vid 100 % skalning, och mer vid högre DPI.</summary>
         internal float LineWidth => 2f * _owner.DeviceDpi / 96f;
 
-        private void DrawGrid(Graphics g)
+        /// <summary>
+        /// Axlarna x, y och z i nedre vänstra hörnet, i rött, grönt och blått, vridna som kameran, så att det syns från
+        /// vilket håll scenen visas. De som pekar mot betraktaren ritas sist.
+        /// </summary>
+        private void DrawAxes(Graphics g)
         {
-            float step = _owner.Viewport.GridStep;
-            var corner1 = _owner.Viewport.ToPlane(new PointF(0, 0));
-            var corner2 = _owner.Viewport.ToPlane(new PointF(_owner.ClientSize.Width, _owner.ClientSize.Height));
-            float minX = MathF.Min(corner1.X, corner2.X), maxX = MathF.Max(corner1.X, corner2.X);
-            float minY = MathF.Min(corner1.Y, corner2.Y), maxY = MathF.Max(corner1.Y, corner2.Y);
-            using var gridPen = new Pen(Color.FromArgb(38, 38, 52), 1f);
-            using var majorPen = new Pen(Color.FromArgb(54, 54, 72), 1f);
-            using var axisPen = new Pen(Color.FromArgb(75, 75, 100), 1.5f);
-
-            // Var femte linje är lite ljusare, och axlarna genom origo ljusast.
-            Pen PenFor(long i) => i == 0 ? axisPen : i % 5 == 0 ? majorPen : gridPen;
-            for (long i = (long)MathF.Floor(minX / step); i * step <= maxX; i++)
-                g.DrawLine(PenFor(i), _owner.Viewport.ToScreen(new Vector2(i * step, minY)), _owner.Viewport.ToScreen(new Vector2(i * step, maxY)));
-            for (long i = (long)MathF.Floor(minY / step); i * step <= maxY; i++)
-                g.DrawLine(PenFor(i), _owner.Viewport.ToScreen(new Vector2(minX, i * step)), _owner.Viewport.ToScreen(new Vector2(maxX, i * step)));
+            float scale = _owner.DeviceDpi / 96f, length = 28f * scale;
+            var origin = new PointF(16f * scale + length, _owner.ClientSize.Height - 16f * scale - length);
+            var axes = new (Vector3 direction, string name, Color color)[]
+            {
+                (Vector3.UnitX, "X", Color.FromArgb(230, 90, 90)),
+                (Vector3.UnitY, "Y", Color.FromArgb(100, 200, 110)),
+                (Vector3.UnitZ, "Z", Color.FromArgb(100, 150, 240)),
+            };
+            using var font = new Font(_owner.Font.FontFamily, 8f);
+            foreach (var (direction, name, color) in axes.OrderBy(a => _owner.Viewport.ScreenAxes(a.direction).Z))
+            {
+                var s = _owner.Viewport.ScreenAxes(direction);
+                var end = new PointF(origin.X + s.X * length, origin.Y - s.Y * length);
+                using var pen = new Pen(color, 2f * scale);
+                g.DrawLine(pen, origin, end);
+                using var brush = new SolidBrush(color);
+                g.DrawString(name, font, brush, origin.X + s.X * (length + 8f * scale) - 4f * scale, origin.Y - s.Y * (length + 8f * scale) - 6f * scale);
+            }
         }
 
         /// <summary>Ett avstånd som text, t.ex. "2 m", "50 cm" eller "5 mm".</summary>

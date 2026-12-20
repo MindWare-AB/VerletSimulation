@@ -41,7 +41,7 @@ namespace VerletEditor
             set => _verlet.Mass = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Massan måste vara större än 0.");
         }
 
-        [Category("Egenskaper"), DisplayName("Färg")]
+        [Category("Egenskaper"), DisplayName("Färg"), Browsable(false)] // editorn ritar alla Verlets i det fasta färgschemat, se SceneRenderer.VerletColor
         public Color Color
         {
             get => _verlet.Color;
@@ -62,6 +62,15 @@ namespace VerletEditor
         {
             get => _verlet.Transparent;
             set => _verlet.Transparent = value;
+        }
+
+        [Category("Egenskaper"), DisplayName("Visa rutnät")]
+        [Description("Ritar ett klotrutnät på Verletens yta, med längd- och breddgrader kring y-axeln, som vrids med kameran, så att det syns från vilket håll Verleten visas. Av som standard. Sparas med scenen och påverkar inte simuleringen.")]
+        [DefaultValue(false)]
+        public bool ShowGrid
+        {
+            get => _verlet.ShowGrid;
+            set => _verlet.ShowGrid = value;
         }
 
         [Category("Position"), DisplayName("x (m)")]

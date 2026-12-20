@@ -14,7 +14,7 @@ namespace VerletEditor
         public EditorView View
         {
             get => _view;
-            set { _view = value; FitToScene(resetZoom: false); }
+            set { _view = value; ResetRotation(); FitToScene(resetZoom: false); }
         }
 
         private EditorView _view = EditorView.Side;
@@ -69,12 +69,89 @@ namespace VerletEditor
         /// <summary>Scenens utsträckning i meter åt varje håll från origo, minst 5 m. Rullningslisterna går så långt.</summary>
         public float ContentExtent { get; private set; } = 5f;
 
-        /// <summary>De två koordinater som syns i vyn: (x, z) ovanifrån och (x, y) från sidan.</summary>
-        internal Vector2 PlaneOf(Vector3 p) => _view == EditorView.Top ? new(p.X, p.Z) : new(p.X, p.Y);
+        // ---- Vridning ----
 
-        /// <summary>Byter ut de två synliga koordinaterna och behåller den dolda.</summary>
-        internal Vector3 WithPlane(Vector3 p, Vector2 plane) =>
-            _view == EditorView.Top ? new(plane.X, p.Y, plane.Y) : new(plane.X, plane.Y, p.Z);
+        /// <summary>
+        /// Vridningen kring skärmens lodräta axel, i radianer: kring y från sidan och kring z ovanifrån. Ett vågrätt drag
+        /// med musen där ingen Verlet finns ändrar den, se <see cref="RotateBy"/>.
+        /// </summary>
+        public float Yaw { get; private set; }
+
+        /// <summary>Vridningen kring skärmens vågräta axel, x, i radianer, efter <see cref="Yaw"/>. Ett lodrätt drag ändrar den.</summary>
+        public float Pitch { get; private set; }
+
+        /// <summary>Hur många radianer vyn vrids per pixel som musen dras.</summary>
+        private const float RotatePerPixel = 0.008f;
+
+        /// <summary>Från scenen till skärmens axlar, med vridningen: x åt höger, y uppåt och z mot betraktaren.</summary>
+        private Matrix4x4 _toScreenAxes = Matrix4x4.Identity;
+
+        /// <summary>Från skärmens axlar tillbaka till scenen: den transponerade, eftersom det är en ren vridning.</summary>
+        private Matrix4x4 _fromScreenAxes = Matrix4x4.Identity;
+
+        /// <summary>
+        /// Vrider vyn som när musen dras <paramref name="dx"/> och <paramref name="dy"/> pixlar: åt höger vrids scenen åt
+        /// höger kring skärmens lodräta axel, nedåt tippas den kring x. Vridningen sker kring <paramref name="pivot"/>,
+        /// som ligger kvar på samma plats på skärmen.
+        /// </summary>
+        internal void RotateBy(float dx, float dy, Vector3 pivot)
+        {
+            if (dx == 0f && dy == 0f) return;
+            var before = PlaneOf(pivot);
+            Yaw = Wrap(Yaw + dx * RotatePerPixel);
+            Pitch = Wrap(Pitch + dy * RotatePerPixel);
+            UpdateRotation();
+            var after = PlaneOf(pivot);
+            _center += new Vector2(after.X - before.X, Sign * (after.Y - before.Y));
+            _owner.Invalidate();
+            _owner.RaiseViewChanged(EventArgs.Empty);
+        }
+
+        /// <summary>Tar bort vridningen, så att vyn visar rakt ovanifrån eller från sidan igen.</summary>
+        internal void ResetRotation()
+        {
+            Yaw = Pitch = 0f;
+            UpdateRotation();
+        }
+
+        private static float Wrap(float angle) => MathF.IEEERemainder(angle, 2f * MathF.PI);
+
+        private void UpdateRotation()
+        {
+            // Scenens axlar uttryckta i skärmens: från sidan x, y, z; ovanifrån x, −z (z går nedåt) och y (mot betraktaren).
+            Matrix4x4 baseAxes = _view == EditorView.Top
+                ? new Matrix4x4(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)
+                : Matrix4x4.Identity;
+            // System.Numerics multiplicerar radvektorer: först grundvyn, sedan kring skärmens y och sist kring skärmens x.
+            _toScreenAxes = baseAxes * Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateRotationX(Pitch);
+            _fromScreenAxes = Matrix4x4.Transpose(_toScreenAxes);
+        }
+
+        /// <summary>En punkt eller riktning i scenen uttryckt i skärmens axlar: x åt höger, y uppåt och z mot betraktaren.</summary>
+        internal Vector3 ScreenAxes(Vector3 p) => Vector3.Transform(p, _toScreenAxes);
+
+        /// <summary>Om kameran är vriden, så att scenen visas från ett annat håll än rakt ovanifrån eller från sidan.</summary>
+        internal bool IsRotated => Yaw != 0f || Pitch != 0f;
+
+        /// <summary>Var en punkt i scenen hamnar på skärmen, med kamerans vridning.</summary>
+        internal PointF ToScreen(Vector3 world) => ToScreen(PlaneOf(world));
+
+        /// <summary>
+        /// De två koordinater som syns i vyn: (x, z) ovanifrån och (x, y) från sidan, med vyns vridning. Utan vridning är
+        /// de precis scenens koordinater.
+        /// </summary>
+        internal Vector2 PlaneOf(Vector3 p)
+        {
+            var s = ScreenAxes(p);
+            return new(s.X, -Sign * s.Y);
+        }
+
+        /// <summary>Byter ut de två synliga koordinaterna och behåller den dolda, i vyns vridning.</summary>
+        internal Vector3 WithPlane(Vector3 p, Vector2 plane)
+        {
+            var s = ScreenAxes(p);
+            return Vector3.Transform(new Vector3(plane.X, -Sign * plane.Y, s.Z), _fromScreenAxes);
+        }
 
         /// <summary>z nedåt ovanifrån, y uppåt från sidan.</summary>
         private float Sign => _view == EditorView.Top ? 1f : -1f;
@@ -100,10 +177,10 @@ namespace VerletEditor
         }
 
         /// <summary>Den dolda koordinaten sorterar Verlets så att de närmaste ritas sist.</summary>
-        internal float NearDepth(Vector3 p) => _view == EditorView.Top ? p.Y : p.Z;
+        internal float NearDepth(Vector3 p) => ScreenAxes(p).Z;
 
-        /// <summary>Den dolda koordinaten: y ovanifrån, z från sidan.</summary>
-        private float HiddenOf(Vector3 p) => _view == EditorView.Top ? p.Y : p.Z;
+        /// <summary>Den dolda koordinaten, mot betraktaren: y ovanifrån, z från sidan, med vyns vridning.</summary>
+        private float HiddenOf(Vector3 p) => ScreenAxes(p).Z;
 
         /// <summary>
         /// Ställer in skalan så att hela scenen syns vid zoom 1, minst 5 m åt varje håll, och lägger vyns mitt
@@ -135,22 +212,6 @@ namespace VerletEditor
             if (extent == ContentExtent) return;
             ContentExtent = extent;
             _owner.RaiseViewChanged(EventArgs.Empty);
-        }
-
-        /// <summary>
-        /// Rutnätets steg i meter, i serien … 0,1, 0,2, 0,5, 1, 2, 5, 10 …: det minsta steg som blir minst
-        /// 24 pixlar på skärmen, så att det alltid finns ett lämpligt rutnät, hur mycket man än zoomar.
-        /// </summary>
-        public float GridStep
-        {
-            get
-            {
-                float minMeters = 24f * _owner.DeviceDpi / 96f / PixelsPerMeter;
-                float decade = MathF.Pow(10f, MathF.Floor(MathF.Log10(minMeters)));
-                foreach (float f in new[] { 1f, 2f, 5f })
-                    if (decade * f >= minMeters) return decade * f;
-                return decade * 10f;
-            }
         }
     }
 }

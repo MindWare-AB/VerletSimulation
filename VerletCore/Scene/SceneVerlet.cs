@@ -65,6 +65,13 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Locked { get; set; }
 
+        /// <summary>
+        /// Ritar ett klotrutnät på Verletens yta i VerletEditor, med längd- och breddgrader kring y-axeln, som vrids med
+        /// kameran. Påverkar bara hur den ritas, inte simuleringen. Skrivs bara när det är true; saknas det är det false.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool ShowGrid { get; set; }
+
         [JsonIgnore]
         public Vector3 Position
         {
@@ -73,6 +80,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked, ShowGrid = ShowGrid };
     }
 }

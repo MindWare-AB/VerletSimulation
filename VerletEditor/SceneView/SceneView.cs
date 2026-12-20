@@ -23,6 +23,7 @@ namespace VerletEditor
                 Composites.ResetCompositePositions();
                 Adding.CancelPending();
                 Selection.Selected = null;
+                Viewport.ResetRotation();
                 Viewport.FitToScene();
             }
         }
@@ -263,10 +264,6 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneViewport.ContentExtent"/>
         [Browsable(false)]
         public float ContentExtent => Viewport.ContentExtent;
-
-        /// <inheritdoc cref="SceneViewport.GridStep"/>
-        [Browsable(false)]
-        public float GridStep => Viewport.GridStep;
 
         /// <inheritdoc cref="SceneViewport.FitToScene"/>
         public void FitToScene(bool resetZoom = true) => Viewport.FitToScene(resetZoom);

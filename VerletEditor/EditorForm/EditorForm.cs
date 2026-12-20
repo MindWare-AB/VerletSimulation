@@ -204,7 +204,7 @@ namespace VerletEditor
                 SetScrollBar(vScrollBar, sceneView.ViewCenter.Y, visible.Height);
                 zoomTrackBar.Value = Math.Clamp((int)MathF.Round(MathF.Log2(sceneView.Zoom) * ZoomTicksPerDoubling),
                                                 zoomTrackBar.Minimum, zoomTrackBar.Maximum);
-                zoomLabel.Text = $"Zoom {sceneView.Zoom * 100f:0} %   ·   rutor om {SceneView.FormatMeters(sceneView.GridStep)}";
+                zoomLabel.Text = $"Zoom {sceneView.Zoom * 100f:0} %";
             }
             finally
             {

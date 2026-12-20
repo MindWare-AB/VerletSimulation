@@ -161,6 +161,23 @@ namespace VerletEditor
             _drag = null;
             _dragMoved = false;
 
+            // Där ingen Verlet finns vrider ett drag vyn, se SceneViewport.RotateBy. Ett klick på en tom plats utan att
+            // musen dras avmarkerar, som förut, men först när knappen släpps, så att markeringen behålls när vyn vrids.
+            _rotate = null;
+            _rotated = false;
+            _clearOnClick = false;
+            if (hit is not SceneVerlet)
+            {
+                _rotate = (e.Location, RotationPivot());
+                _mouseDownAt = e.Location;
+                _clickCycle = null;
+                if (hit == null)
+                {
+                    _clearOnClick = !ctrl;
+                    return;
+                }
+            }
+
             // Ett klick på en punkt som ligger inuti flera Verlets gäller den minsta, och ett nytt klick
             // på samma punkt nästa större. Ctrl-klick följer samma regler.
             SceneVerlet? previous = null;
@@ -207,8 +224,37 @@ namespace VerletEditor
             }
         }
 
+        // Pågående drag som vrider vyn: var musen var senast och punkten som vyn vrids kring.
+        private (Point last, Vector3 pivot)? _rotate;
+        private bool _rotated;
+        private bool _clearOnClick;
+
+        /// <summary>Mitten av alla Verlets i scenen, som vyn vrids kring, så att scenen stannar kvar i bilden.</summary>
+        private Vector3 RotationPivot()
+        {
+            if (_owner.Scene is not { Verlets.Count: > 0 } scene) return Vector3.Zero;
+            Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+            foreach (var v in scene.Verlets)
+            {
+                min = Vector3.Min(min, v.Position - new Vector3(v.Radius));
+                max = Vector3.Max(max, v.Position + new Vector3(v.Radius));
+            }
+            return (min + max) / 2f;
+        }
+
         internal void MouseMove(MouseEventArgs e)
         {
+            if (_rotate is { } rotate)
+            {
+                if ((e.Button & MouseButtons.Left) == 0) { _rotate = null; return; }
+                if (!_rotated && SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
+                _rotated = true;
+                _owner.Cursor = Cursors.SizeAll;
+                _owner.Viewport.RotateBy(e.X - rotate.last.X, e.Y - rotate.last.Y, rotate.pivot);
+                _rotate = (e.Location, rotate.pivot);
+                return;
+            }
+
             if (_resize is { } resize)
             {
                 _owner.Cursor = Cursors.SizeNWSE;
@@ -258,6 +304,15 @@ namespace VerletEditor
         internal void MouseUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+
+            if (_rotate != null)
+            {
+                _rotate = null;
+                if (_rotated) _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
+                else if (_clearOnClick) _owner.Selection.Selected = null;
+                _rotated = _clearOnClick = false;
+                return;
+            }
 
             if (_resize != null)
             {
