@@ -394,7 +394,7 @@ namespace VerletEditor
             //
             // sceneView
             //
-            sceneView.BackColor = Color.FromArgb(20, 20, 28);
+            sceneView.BackColor = VerletCore.ColorScheme.Background;
             sceneView.Dock = DockStyle.Fill;
             sceneView.Name = "sceneView";
             sceneView.TabIndex = 0;

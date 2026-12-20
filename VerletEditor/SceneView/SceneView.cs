@@ -67,7 +67,7 @@ namespace VerletEditor
                      ControlStyles.ResizeRedraw |
                      ControlStyles.Selectable, true);
             DoubleBuffered = true;
-            BackColor = Color.FromArgb(20, 20, 28);
+            BackColor = ColorScheme.Background;
         }
 
         /// <summary>Svenskt namn på en constrainttyp, för panel och statusrad.</summary>
@@ -297,11 +297,11 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneSelection.SelectAllConstraints"/>
         public void SelectAllConstraints() => Selection.SelectAllConstraints();
 
-        /// <inheritdoc cref="SceneRenderer.InsideColor"/>
-        public static readonly Color InsideColor = SceneRenderer.InsideColor;
+        /// <inheritdoc cref="ColorScheme.Inside"/>
+        public static readonly Color InsideColor = ColorScheme.Inside;
 
-        /// <inheritdoc cref="SceneRenderer.OutsideColor"/>
-        public static readonly Color OutsideColor = SceneRenderer.OutsideColor;
+        /// <inheritdoc cref="ColorScheme.Outside"/>
+        public static readonly Color OutsideColor = ColorScheme.Outside;
 
         /// <inheritdoc cref="SceneRenderer.CompositeColor"/>
         public static readonly Color CompositeColor = SceneRenderer.CompositeColor;

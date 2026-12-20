@@ -41,7 +41,7 @@ namespace VerletEditor
             set => _verlet.Mass = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Massan måste vara större än 0.");
         }
 
-        [Category("Egenskaper"), DisplayName("Färg"), Browsable(false)] // editorn ritar alla Verlets i det fasta färgschemat, se SceneRenderer.VerletColor
+        [Category("Egenskaper"), DisplayName("Färg"), Browsable(false)] // editorn ritar alla Verlets i det fasta färgschemat, se VerletCore.ColorScheme
         public Color Color
         {
             get => _verlet.Color;
@@ -57,7 +57,7 @@ namespace VerletEditor
         }
 
         [Category("Egenskaper"), DisplayName("Transparent")]
-        [Description("En genomskinlig Verlet ritas bara som en kantlinje utan fyllning, i editorn och i testsimuleringen, så att det som ligger inuti syns. Påverkar inte simuleringen.")]
+        [Description("En genomskinlig Verlet ritas bara som en kantlinje utan fyllning i simuleringens egen vy, så att det som ligger inuti syns. I editorn ritas alla Verlets som ringar utan fyllning, så där gör den ingen skillnad. Påverkar inte själva simuleringen.")]
         public bool Transparent
         {
             get => _verlet.Transparent;
