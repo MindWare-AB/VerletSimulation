@@ -49,47 +49,24 @@ namespace VerletEditor
             // scenen, utan läggs bara till i filen när scenen sparas (SceneRoot.SaveWithRoot). Ritad såg den ut som
             // en Verlet som omslöt Verlets som inte hör ihop, t.ex. en fristående Verlet och en importerad kropp.
 
-            // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg.
-            // Inuti går från den inre Verletens mitt till den yttres mitt, utan ring. De constraints som
-            // hör till en markerad Verlet framhävs, oavsett typ: för en sammansatt Verlet även de som
-            // gäller dess inre Verlets.
+            // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg, även inuti, som
+            // går från den inre Verletens mitt till den yttres mitt i cyan. Att en Verlet är markerad påverkar inte dess
+            // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
-            var related = RelatedIds();
-            // De framhävda ritas efter de andra, och de markerade sist, så att de gula ligger överst.
-            bool Related(SceneConstraint c) => related.Contains(c.A) || related.Contains(c.B) || (c.Joint is int j && related.Contains(j));
-            foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c) ? 2 : Related(c) ? 1 : 0))
+            foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
-                bool highlighted = Related(constraint);
-                if (!selected && !highlighted && !IsVisible(constraint)) continue;
+                if (!selected && !IsVisible(constraint)) continue;
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
+                using var pen = new Pen(selected ? SelectedColor : ColorOf(constraint.Type), selected ? width * 1.6f : width);
                 // Vinkel: en liten båge vid ledpunkten, mellan riktningarna mot ändpunkterna.
                 if (constraint.Type == SceneConstraintType.Angle)
                 {
-                    if (ArcOf(constraint, byId) is not { } arc) continue;
-                    void DrawArc(Pen p) => g.DrawArc(p, arc.Center.X - arc.Radius, arc.Center.Y - arc.Radius, 2 * arc.Radius, 2 * arc.Radius, arc.Start, arc.Sweep);
-                    if (highlighted)
-                    {
-                        using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
-                        DrawArc(glow);
-                    }
-                    using var arcPen = new Pen(selected ? SelectedColor : ColorOf(constraint.Type), highlighted || selected ? width * 1.6f : width);
-                    DrawArc(arcPen);
+                    if (ArcOf(constraint, byId) is { } arc)
+                        g.DrawArc(pen, arc.Center.X - arc.Radius, arc.Center.Y - arc.Radius, 2 * arc.Radius, 2 * arc.Radius, arc.Start, arc.Sweep);
                     continue;
                 }
-                // Att de inre ligger inuti sin egen sammansatta Verlet syns redan på dess ring, utom när
-                // den sammansatta är markerad och alla dess constraints framhävs.
-                if (constraint.Type == SceneConstraintType.Inside && va.Parent == vb.Id && !highlighted) continue;
-                var a = _owner.Viewport.ToScreen(va);
-                var b = _owner.Viewport.ToScreen(vb);
-                if (highlighted)
-                {
-                    using var glow = new Pen(Color.FromArgb(150, 255, 255, 255), width * 3.5f);
-                    g.DrawLine(glow, a, b);
-                }
-                // En markerad constraint ritas gul i stället för i typens färg, så länge den är markerad.
-                using var pen = new Pen(selected ? SelectedColor : ColorOf(constraint.Type), highlighted || selected ? width * 1.6f : width);
-                g.DrawLine(pen, a, b);
+                g.DrawLine(pen, _owner.Viewport.ToScreen(va), _owner.Viewport.ToScreen(vb));
             }
 
             // Första Verleten för en constraint som håller på att läggas till.
@@ -150,17 +127,6 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Id för de markerade Verlets och, för en markerad sammansatt Verlet, alla dess inre. Constraints
-        /// som gäller någon av dem hör till det markerade och framhävs.
-        /// </summary>
-        private HashSet<int> RelatedIds()
-        {
-            var ids = new HashSet<int>(_owner.Selection._selectedVerletIds);
-            foreach (var inner in _owner.Composites.DescendantsOf(_owner.Selection._selectedVerlets)) ids.Add(inner.Id);
-            return ids;
-        }
-
-        /// <summary>
         /// Ritar Verlets: behållare först, de största längst bak, genomskinliga så att det som är inuti
         /// syns, och sedan övriga fyllda, sorterade efter den dolda koordinaten.
         /// </summary>
@@ -203,14 +169,12 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// En constraint ritas om dess typ ska visas, om den gäller den markerade Verleten, eller om
-        /// den gäller den yttre Verleten medan constraints läggs till mot den, så att man ser vilka
-        /// Verlets som redan är klickade.
+        /// En constraint ritas om dess typ ska visas, eller om den gäller den första Verleten medan constraints läggs
+        /// till mot den, så att man ser vilka Verlets som redan är klickade. Att en Verlet är markerad gör inte dess
+        /// constraints synliga.
         /// </summary>
         internal bool IsVisible(SceneConstraint constraint) =>
             _owner.VisibleConstraintTypes.Contains(constraint.Type) ||
-            _owner.Selection.IsSelectedVerlet(constraint.A) || _owner.Selection.IsSelectedVerlet(constraint.B) ||
-            (constraint.Joint is int joint && _owner.Selection.IsSelectedVerlet(joint)) ||
             (_owner.Adding.Picking._pendingFirst != null && constraint.Type == _owner.Adding.Picking._pendingConstraint && constraint.Involves(_owner.Adding.Picking._pendingFirst.Id));
 
         /// <summary>Grader mellan breddgraderna och mellan längdgraderna i klotrutnätet.</summary>
