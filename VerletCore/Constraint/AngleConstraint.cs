@@ -7,7 +7,7 @@ namespace VerletCore
     /// mellan <see cref="MinAngle"/> och <see cref="MaxAngle"/> grader, i tre dimensioner. 180° är rakt,
     /// som ett utsträckt knä. Är vinkeln utanför intervallet flyttas alla tre Verlets mot den närmaste
     /// gränsen, positionsbaserat som de andra constraints: varje Verlet flyttas efter sin inversa massa,
-    /// så att tunga (Heavy) aldrig flyttas och tyngre flyttas mindre.
+    /// så att tunga (Pinned) aldrig flyttas och tyngre flyttas mindre.
     ///
     /// Vinkeln kan dessutom ha gränser för vridningen, se <see cref="SetTwist"/>: riktningen mot B kring axeln
     /// mot A, mätt från en referensriktning som följer kroppen. Tillsammans anger böjningen och vridningen

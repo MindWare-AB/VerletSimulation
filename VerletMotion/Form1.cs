@@ -48,7 +48,7 @@ public partial class Form1 : Form
             Id = _scene.NextId(),
             Position = TestScene.BowlCenter,
             Radius = TestScene.BowlRadius,
-            Heavy = true
+            Pinned = true
         };
         _scene.Verlets.Add(_bowl);
         // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna, som i editorns testfönster.
@@ -190,7 +190,7 @@ public partial class Form1 : Form
                 Position = A(v.Position),
                 PreviousPosition = A(v.PreviousPosition),
                 Velocity = A(v.Velocity),
-                Heavy = v.IsHeavy
+                Pinned = v.IsPinned
             })],
             Camera = new SavedCamera
             {
@@ -275,7 +275,7 @@ public partial class Form1 : Form
                 v.Position = V(s.Position);
                 v.PreviousPosition = V(s.PreviousPosition);
                 v.Velocity = V(s.Velocity);
-                v.IsHeavy = s.Heavy;
+                v.IsPinned = s.Pinned;
             }
         }
 

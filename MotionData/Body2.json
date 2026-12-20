@@ -12,7 +12,7 @@
         "radius": 32,
         "mass": 3,
         "color": "#4696E6",
-        "heavy": true,
+        "pinned": true,
         "transparent": false
       },
       {
@@ -23,7 +23,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -35,7 +35,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -47,7 +47,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -59,7 +59,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -71,7 +71,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -83,7 +83,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -95,7 +95,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -107,7 +107,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -119,7 +119,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -131,7 +131,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -143,7 +143,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -155,7 +155,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -167,7 +167,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -179,7 +179,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -191,7 +191,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -203,7 +203,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -215,7 +215,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -227,7 +227,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -239,7 +239,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -251,7 +251,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -263,7 +263,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -275,7 +275,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -287,7 +287,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -299,7 +299,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -311,7 +311,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -323,7 +323,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -335,7 +335,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -347,7 +347,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -359,7 +359,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -371,7 +371,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -383,7 +383,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 33
       },
@@ -395,7 +395,7 @@
         "radius": 0.8287284,
         "mass": 70,
         "color": "#BEC8E1",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "enclosing": true
       },
@@ -407,7 +407,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -419,7 +419,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -431,7 +431,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -443,7 +443,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -455,7 +455,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -467,7 +467,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -479,7 +479,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -491,7 +491,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -503,7 +503,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -515,7 +515,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -527,7 +527,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -539,7 +539,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -551,7 +551,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -563,7 +563,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -575,7 +575,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -587,7 +587,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -599,7 +599,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -611,7 +611,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -623,7 +623,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -635,7 +635,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -647,7 +647,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#C8C8D2",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -659,7 +659,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -671,7 +671,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -683,7 +683,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -695,7 +695,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -707,7 +707,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -719,7 +719,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -731,7 +731,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -743,7 +743,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -755,7 +755,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#4696E6",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -767,7 +767,7 @@
         "radius": 0.04,
         "mass": 2.2580645,
         "color": "#EB823C",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "parent": 65
       },
@@ -779,7 +779,7 @@
         "radius": 0.8287284,
         "mass": 70,
         "color": "#BEC8E1",
-        "heavy": false,
+        "pinned": false,
         "transparent": false,
         "enclosing": true
       }
@@ -4271,391 +4271,391 @@
       "position": [0, 32, 0],
       "previousPosition": [0, 32, 0],
       "velocity": [0, 0, 0],
-      "heavy": true
+      "pinned": true
     },
     {
       "position": [-0.0024916232, 1.2583642, -0.9430494],
       "previousPosition": [-0.0024916232, 1.2583642, -0.9430494],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.11153987, 1.1631825, -0.9138661],
       "previousPosition": [0.11153987, 1.1631825, -0.9138661],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.08706078, 1.1503353, -0.8967616],
       "previousPosition": [-0.08706078, 1.1503353, -0.8967616],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0040098727, 1.3845236, -0.9483889],
       "previousPosition": [0.0040098727, 1.3845236, -0.9483889],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.07700214, 0.82312256, -1.1034317],
       "previousPosition": [0.07700214, 0.82312256, -1.1034317],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.058198422, 0.814315, -0.67460734],
       "previousPosition": [-0.058198422, 0.814315, -0.67460734],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.010936946, 1.5076723, -0.96334916],
       "previousPosition": [0.010936946, 1.5076723, -0.96334916],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.04006812, 0.45946828, -1.30615],
       "previousPosition": [0.04006812, 0.45946828, -1.30615],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.047655642, 0.41280138, -0.6497535],
       "previousPosition": [-0.047655642, 0.41280138, -0.6497535],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0060266554, 1.6323252, -0.9698593],
       "previousPosition": [0.0060266554, 1.6323252, -0.9698593],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.05410716, 0.38801128, -1.2198846],
       "previousPosition": [0.05410716, 0.38801128, -1.2198846],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.03527242, 0.393964, -0.5327134],
       "previousPosition": [-0.03527242, 0.393964, -0.5327134],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.011518449, 1.7131915, -0.9857425],
       "previousPosition": [0.011518449, 1.7131915, -0.9857425],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.18458346, 1.6940835, -0.940671],
       "previousPosition": [0.18458346, 1.6940835, -0.940671],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.181979, 1.6755748, -0.97414607],
       "previousPosition": [-0.181979, 1.6755748, -0.97414607],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.06352183, 0.38429728, -1.1639757],
       "previousPosition": [0.06352183, 0.38429728, -1.1639757],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.030483365, 0.4223561, -0.4805276],
       "previousPosition": [-0.030483365, 0.4223561, -0.4805276],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.016330987, 1.7968113, -1.0009608],
       "previousPosition": [0.016330987, 1.7968113, -1.0009608],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.2233719, 1.4485643, -0.81092256],
       "previousPosition": [0.2233719, 1.4485643, -0.81092256],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.19772312, 1.3957269, -1.064717],
       "previousPosition": [-0.19772312, 1.3957269, -1.064717],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0023467243, 1.8809829, -0.9897948],
       "previousPosition": [0.0023467243, 1.8809829, -0.9897948],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.17995033, 1.3883271, -0.63656336],
       "previousPosition": [0.17995033, 1.3883271, -0.63656336],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.22630724, 1.207952, -1.0650728],
       "previousPosition": [-0.22630724, 1.207952, -1.0650728],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.15823951, 1.3582082, -0.5493835],
       "previousPosition": [0.15823951, 1.3582082, -0.5493835],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.2405993, 1.1140649, -1.0652506],
       "previousPosition": [-0.2405993, 1.1140649, -1.0652506],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.14959398, 1.3704371, -0.5069653],
       "previousPosition": [0.14959398, 1.3704371, -0.5069653],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.12403366, 1.3720329, -0.5126349],
       "previousPosition": [0.12403366, 1.3720329, -0.5126349],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.26332822, 1.0881665, -1.0715041],
       "previousPosition": [-0.26332822, 1.0881665, -1.0715041],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.2487373, 1.0744209, -1.0676103],
       "previousPosition": [-0.2487373, 1.0744209, -1.0676103],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.13864991, 1.378232, -0.47327825],
       "previousPosition": [0.13864991, 1.378232, -0.47327825],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.27889496, 1.065433, -1.0776734],
       "previousPosition": [-0.27889496, 1.065433, -1.0776734],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0, 1.0994313, -0.88366085],
       "previousPosition": [0, 1.0994313, -0.88366085],
       "velocity": [0, 0, 0],
-      "heavy": true
+      "pinned": true
     },
     {
       "position": [-0.0024916232, 1.4022651, 1.2341881],
       "previousPosition": [-0.0024916232, 1.4022651, 1.2341881],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.11153987, 1.3070837, 1.2633715],
       "previousPosition": [0.11153987, 1.3070837, 1.2633715],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.08706078, 1.2942365, 1.2804759],
       "previousPosition": [-0.08706078, 1.2942365, 1.2804759],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0040098727, 1.5284245, 1.2288487],
       "previousPosition": [0.0040098727, 1.5284245, 1.2288487],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.07700214, 0.96702373, 1.0738058],
       "previousPosition": [0.07700214, 0.96702373, 1.0738058],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.058198422, 0.9582162, 1.5026302],
       "previousPosition": [-0.058198422, 0.9582162, 1.5026302],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.010936946, 1.6515732, 1.2138884],
       "previousPosition": [0.010936946, 1.6515732, 1.2138884],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.04006812, 0.6033695, 0.8710876],
       "previousPosition": [0.04006812, 0.6033695, 0.8710876],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.047655642, 0.55670255, 1.5274844],
       "previousPosition": [-0.047655642, 0.55670255, 1.5274844],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0060266554, 1.776226, 1.2073781],
       "previousPosition": [0.0060266554, 1.776226, 1.2073781],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.05410716, 0.53191245, 0.95735294],
       "previousPosition": [0.05410716, 0.53191245, 0.95735294],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.03527242, 0.53786516, 1.6445243],
       "previousPosition": [-0.03527242, 0.53786516, 1.6445243],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.011518449, 1.8570924, 1.191495],
       "previousPosition": [0.011518449, 1.8570924, 1.191495],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.18458346, 1.8379843, 1.2365665],
       "previousPosition": [0.18458346, 1.8379843, 1.2365665],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.181979, 1.8194757, 1.2030914],
       "previousPosition": [-0.181979, 1.8194757, 1.2030914],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.06352183, 0.5281985, 1.0132618],
       "previousPosition": [0.06352183, 0.5281985, 1.0132618],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.030483365, 0.56625724, 1.6967099],
       "previousPosition": [-0.030483365, 0.56625724, 1.6967099],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.016330987, 1.9407122, 1.1762767],
       "previousPosition": [0.016330987, 1.9407122, 1.1762767],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.2233719, 1.5924652, 1.3663149],
       "previousPosition": [0.2233719, 1.5924652, 1.3663149],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.19772312, 1.5396278, 1.1125205],
       "previousPosition": [-0.19772312, 1.5396278, 1.1125205],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.0023467243, 2.0248837, 1.1874428],
       "previousPosition": [0.0023467243, 2.0248837, 1.1874428],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.17995033, 1.532228, 1.5406742],
       "previousPosition": [0.17995033, 1.532228, 1.5406742],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.22630724, 1.3518531, 1.1121647],
       "previousPosition": [-0.22630724, 1.3518531, 1.1121647],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.15823951, 1.502109, 1.6278541],
       "previousPosition": [0.15823951, 1.502109, 1.6278541],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.2405993, 1.257966, 1.1119869],
       "previousPosition": [-0.2405993, 1.257966, 1.1119869],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.14959398, 1.514338, 1.6702721],
       "previousPosition": [0.14959398, 1.514338, 1.6702721],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.12403366, 1.5159338, 1.6646025],
       "previousPosition": [0.12403366, 1.5159338, 1.6646025],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.26332822, 1.2320676, 1.1057334],
       "previousPosition": [-0.26332822, 1.2320676, 1.1057334],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.2487373, 1.2183222, 1.1096272],
       "previousPosition": [-0.2487373, 1.2183222, 1.1096272],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0.13864991, 1.5221329, 1.7039592],
       "previousPosition": [0.13864991, 1.5221329, 1.7039592],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [-0.27889496, 1.2093343, 1.0995641],
       "previousPosition": [-0.27889496, 1.2093343, 1.0995641],
       "velocity": [0, 0, 0],
-      "heavy": false
+      "pinned": false
     },
     {
       "position": [0, 1.2433324, 1.2935767],
       "previousPosition": [0, 1.2433324, 1.2935767],
       "velocity": [0, 0, 0],
-      "heavy": true
+      "pinned": true
     }
   ],
   "camera": {

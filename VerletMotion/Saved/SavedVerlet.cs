@@ -12,6 +12,18 @@ public sealed class SavedVerlet
     /// <summary>Hastigheten i m/s.</summary>
     public float[] Velocity { get; set; } = [0, 0, 0];
 
-    /// <summary>Om den är tung, så att ingenting flyttar den.</summary>
-    public bool Heavy { get; set; }
+    /// <summary>Om den är fäst (pinned), så att ingenting flyttar den. Hette förut Heavy.</summary>
+    public bool Pinned { get; set; }
+
+    /// <summary>
+    /// Läser "heavy" ur äldre filer, från innan egenskapen bytte namn till <see cref="Pinned"/>: true gör Verleten
+    /// fäst. Skrivs aldrig, eftersom värdet alltid läses som null.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("heavy")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PinnedFromHeavy
+    {
+        get => null;
+        set { if (value == true) Pinned = true; }
+    }
 }

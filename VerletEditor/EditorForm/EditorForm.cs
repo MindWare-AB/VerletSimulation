@@ -567,8 +567,8 @@ namespace VerletEditor
             string name = _path != null ? Path.GetFileName(_path) : "Namnlös";
             Text = $"VerletEditor – {name}{(_dirty ? " *" : "")}";
 
-            int heavyCount = _scene.Verlets.Count(v => v.Heavy);
-            string counts = $"{_scene.Verlets.Count} Verlets ({heavyCount} tunga)   ·   {_scene.Constraints.Count} constraints";
+            int pinnedCount = _scene.Verlets.Count(v => v.Pinned);
+            string counts = $"{_scene.Verlets.Count} Verlets ({pinnedCount} pinned)   ·   {_scene.Constraints.Count} constraints";
             statusLabel.Text = sceneView.StatusMessage.Length > 0 ? $"{counts}   ·   {sceneView.StatusMessage}" : counts;
             // Ett långt meddelande får inte plats i statusraden; hela texten syns när muspekaren hålls över den.
             statusLabel.ToolTipText = statusLabel.Text.Replace("   ·   ", "\n").Replace(". ", ".\n");

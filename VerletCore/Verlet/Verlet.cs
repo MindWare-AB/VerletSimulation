@@ -15,7 +15,7 @@ namespace VerletCore
 
         public float Radius { get; set; }
 
-        /// <summary>Massa i kg. En Verlet med IsHeavy = true påverkas aldrig av krafter, kollisioner eller constraints.</summary>
+        /// <summary>Massa i kg. En Verlet med IsPinned = true påverkas aldrig av krafter, kollisioner eller constraints.</summary>
         public float Mass { get; set; }
 
         /// <summary>
@@ -30,7 +30,7 @@ namespace VerletCore
         /// Tung Verlet, t.ex. den stora behållaren: påverkas varken av gravitation, kollisioner eller
         /// constraints och rör sig därför aldrig. Andra Verlets studsar mot den som mot något oändligt tungt.
         /// </summary>
-        public bool IsHeavy { get; set; }
+        public bool IsPinned { get; set; }
 
         /// <summary>Ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns. Påverkar inte fysiken.</summary>
         public bool IsTransparent { get; set; }
@@ -72,6 +72,6 @@ namespace VerletCore
         /// 1 / massa, eller 0 för tunga och oändligt tunga Verlets. Med 0 flyttar varken
         /// gravitationen, constraints eller kollisioner Verleten.
         /// </summary>
-        public float InverseMass => IsHeavy || Mass <= 0f || float.IsInfinity(Mass) ? 0f : 1f / Mass;
+        public float InverseMass => IsPinned || Mass <= 0f || float.IsInfinity(Mass) ? 0f : 1f / Mass;
     }
 }

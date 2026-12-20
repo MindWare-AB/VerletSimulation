@@ -88,8 +88,8 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Egenskapen fast finns inte längre; tung ersätter den. En Verlet som i en äldre scenfil är
-        /// markerad som fast ("fixed": true) blir därför tung. Verlets läses i samma ordning som i filen.
+        /// Egenskapen fast finns inte längre; Pinned ersätter den. En Verlet som i en äldre scenfil är
+        /// markerad som fast ("fixed": true) blir därför fäst (Pinned). Verlets läses i samma ordning som i filen.
         /// </summary>
         private static void ReadOldFixed(string json, Scene scene)
         {
@@ -100,7 +100,7 @@ namespace VerletCore
             {
                 if (i >= scene.Verlets.Count) break;
                 if (element.ValueKind == JsonValueKind.Object && TryGetProperty(element, "fixed", out var isFixed) && isFixed.ValueKind == JsonValueKind.True)
-                    scene.Verlets[i].Heavy = true;
+                    scene.Verlets[i].Pinned = true;
                 i++;
             }
 
@@ -192,7 +192,7 @@ namespace VerletCore
 
             // Skålen är den största tunga Verleten i filen, eller annars den största som något ska vara inuti.
             var targets = bowlScene.ContainerIds();
-            var bowlSource = bowlScene.Verlets.Where(v => v.Heavy).MaxBy(v => v.Radius)
+            var bowlSource = bowlScene.Verlets.Where(v => v.Pinned).MaxBy(v => v.Radius)
                 ?? bowlScene.Verlets.Where(v => targets.Contains(v.Id)).MaxBy(v => v.Radius)
                 ?? throw new InvalidDataException($"{Path.GetFileName(bowlPath)} har ingen skål: ingen tung Verlet och ingen som något ska vara inuti.");
             if (ballScene.Verlets.Count == 0)

@@ -15,7 +15,7 @@ namespace VerletCore
             var verlets = new List<Verlet>();
             foreach (var v in scene.Verlets)
             {
-                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsHeavy = v.Heavy, IsTransparent = v.Transparent };
+                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsPinned = v.Pinned, IsTransparent = v.Transparent };
                 verlets.Add(verlet);
                 byId[v.Id] = verlet;
             }

@@ -84,7 +84,7 @@ namespace VerletSimulation
             simulation.Constraints.AddRange(built.Constraints);
             simulationView.Containers = built.Containers;
             _simulation = simulation;
-            _launchable = built.Verlets.Where(v => !v.IsHeavy && !built.Containers.Contains(v)).ToList();
+            _launchable = built.Verlets.Where(v => !v.IsPinned && !built.Containers.Contains(v)).ToList();
 
             // Kameran tittar snett ovanifrån på en sfär som rymmer alla Verlets.
             var (center, radius) = BoundingSphere(built.Verlets);

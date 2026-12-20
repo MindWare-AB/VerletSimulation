@@ -36,12 +36,12 @@ namespace VerletEditor
             set => verlet.Color = value;
         }
 
-        [Category("Ny Verlet"), DisplayName("Heavy")]
-        [Description("Om nästa nya Verlet ska vara tung: den påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig.")]
-        public bool Heavy
+        [Category("Ny Verlet"), DisplayName("Pinned")]
+        [Description("Om nästa nya Verlet ska vara fäst (pinned): den påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig.")]
+        public bool Pinned
         {
-            get => verlet.Heavy;
-            set => verlet.Heavy = value;
+            get => verlet.Pinned;
+            set => verlet.Pinned = value;
         }
 
         [Category("Ny Verlet"), DisplayName("Transparent")]

@@ -18,7 +18,7 @@ namespace VerletSimulation
             Positions = [.. verlets.Select(v => v.Position)];
             PreviousPositions = [.. verlets.Select(v => v.PreviousPosition)];
             Velocities = [.. verlets.Select(v => v.Velocity)];
-            Heavy = [.. verlets.Select(v => v.IsHeavy)];
+            Pinned = [.. verlets.Select(v => v.IsPinned)];
         }
 
         /// <summary>Simuleringens tid i sekunder.</summary>
@@ -29,6 +29,6 @@ namespace VerletSimulation
         internal Vector3[] Positions { get; }
         internal Vector3[] PreviousPositions { get; }
         internal Vector3[] Velocities { get; }
-        internal bool[] Heavy { get; }
+        internal bool[] Pinned { get; }
     }
 }

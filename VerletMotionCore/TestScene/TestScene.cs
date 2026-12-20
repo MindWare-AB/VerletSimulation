@@ -33,7 +33,7 @@ namespace VerletMotionCore
         {
             var rings = scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
             return scene.Verlets
-                .Where(v => v.Heavy && !rings.Contains(v.Id) && ShiftIntoBowl(body, v) != null)
+                .Where(v => v.Pinned && !rings.Contains(v.Id) && ShiftIntoBowl(body, v) != null)
                 .MaxBy(v => v.Radius);
         }
 
@@ -52,7 +52,7 @@ namespace VerletMotionCore
                 Id = scene.NextId(),
                 Position = BowlCenter,
                 Radius = MathF.Max(BowlRadius, bodyRadius * 1.2f),
-                Heavy = true
+                Pinned = true
             };
             // En liten marginal, så att en led som står precis på botten räknas som inuti.
             float reach = bowl.Radius + BowlClearance;

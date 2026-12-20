@@ -11,6 +11,6 @@ namespace VerletMotionCore
         /// är en omslutande Verlet runt en kropp (<see cref="SceneVerlet.Enclosing"/>).
         /// </summary>
         private sealed record Composite(Verlet Ring, List<Verlet> Children, List<Verlet> Descendants, List<Verlet> Movable,
-                                        bool HeavyInScene, bool Enclosing);
+                                        bool PinnedInScene, bool Enclosing);
     }
 }

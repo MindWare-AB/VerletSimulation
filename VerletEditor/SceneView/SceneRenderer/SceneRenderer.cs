@@ -42,7 +42,7 @@ namespace VerletEditor
             // en Verlet som omslöt Verlets som inte hör ihop, t.ex. en fristående Verlet och en importerad kropp.
 
             // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg, även inuti, som
-            // går från den inre Verletens mitt till den yttres mitt i cyan. Att en Verlet är markerad påverkar inte dess
+            // går från den inre Verletens mitt till den yttres mitt i magenta. Att en Verlet är markerad påverkar inte dess
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
@@ -134,19 +134,23 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// En Verlet som en ring utan fyllning, blå eller gul när den är markerad, med klotrutnätet om det visas och ett
-        /// kryss i mitten om den är tung. Ingen fyllning, så att inga färger blandas: det som syns genom en Verlet, t.ex.
-        /// ett streck för inuti, har sin rena färg. Utan fyllning syns också klotrutnätets baksida, svagare.
+        /// En Verlet med en blå ring, eller gul när den är markerad, och klotrutnätet om det visas. En Verlet som inte
+        /// är fäst (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill, och ringen runt om behåller den
+        /// mörkare blå; markerad fylls den gul. En fäst (Pinned true) ritas bara som en ring utan fyllning.
         /// </summary>
         private void DrawRing(Graphics g, SceneVerlet v, float width)
         {
             var c = _owner.Viewport.ToScreen(v);
             float r = _owner.Viewport.ScreenRadius(v);
             var color = ColorOf(v);
+            if (!v.Pinned)
+            {
+                using var fill = new SolidBrush(_owner.Selection.IsSelectedVerlet(v.Id) ? ColorScheme.Selected : ColorScheme.VerletFill);
+                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+            }
             using var pen = new Pen(color, width);
             g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
-            if (v.Heavy) DrawPin(g, c, color);
         }
 
         /// <summary>
@@ -210,18 +214,9 @@ namespace VerletEditor
             }
         }
 
-        /// <summary>Ett kors i mitten visar att Verleten är tung (Heavy) och aldrig rör sig.</summary>
-        private void DrawPin(Graphics g, PointF c, Color color)
-        {
-            float s = 2.5f * LineWidth;
-            using var pen = new Pen(color, LineWidth);
-            g.DrawLine(pen, c.X - s, c.Y - s, c.X + s, c.Y + s);
-            g.DrawLine(pen, c.X - s, c.Y + s, c.X + s, c.Y - s);
-        }
-
         // ---- Färgschemat ----
         // Alla färger står i VerletCore.ColorScheme, på ett ställe: exakta, rena färger utan genomskinlighet. Verlets är
-        // blå ringar, fast avstånd rött, utanför grönt, inuti cyan, vinkeln en magenta båge och rörelsen vit. Det som är
+        // blå ringar, de som inte är fästa fyllda med ljusare blått, fast avstånd rött, utanför grönt, inuti magenta, vinkeln en cyan båge och rörelsen vit. Det som är
         // markerat ritas gult så länge det är markerat. Verletens egen färg (SceneVerlet.Color) används inte i editorn.
 
         /// <summary>Typens färg, ur <see cref="ColorScheme"/>.</summary>

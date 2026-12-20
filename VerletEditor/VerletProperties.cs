@@ -48,12 +48,12 @@ namespace VerletEditor
             set => _verlet.Color = value;
         }
 
-        [Category("Egenskaper"), DisplayName("Heavy")]
-        [Description("En tung Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. Ett kryss i mitten visar att den är tung.")]
-        public bool Heavy
+        [Category("Egenskaper"), DisplayName("Pinned")]
+        [Description("En fäst (pinned) Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. Den ritas som en blå ring utan fyllning, och en Verlet som inte är fäst fylls med ljusare blått inom den blå ringen; gult när den är markerad. Hette förut Heavy; äldre scenfiler med \"heavy\" läses fortfarande in.")]
+        public bool Pinned
         {
-            get => _verlet.Heavy;
-            set => _verlet.Heavy = value;
+            get => _verlet.Pinned;
+            set => _verlet.Pinned = value;
         }
 
         [Category("Egenskaper"), DisplayName("Transparent")]

@@ -189,7 +189,7 @@ namespace VerletSimulation
                 v.Position = state.Positions[i];
                 v.PreviousPosition = state.PreviousPositions[i];
                 v.Velocity = state.Velocities[i];
-                v.IsHeavy = state.Heavy[i];
+                v.IsPinned = state.Pinned[i];
             }
         }
 

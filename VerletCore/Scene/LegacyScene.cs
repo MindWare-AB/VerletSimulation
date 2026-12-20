@@ -44,7 +44,7 @@ namespace VerletCore
                         Radius = Bowl.Radius ?? 4f,
                         Mass = 1f,
                         Color = Bowl.Color ?? DefaultContainerColor,
-                        Heavy = true
+                        Pinned = true
                     };
                     scene.Verlets.Insert(0, container);
                     AddContainment(scene, container, scene.Verlets.Skip(1).ToList());

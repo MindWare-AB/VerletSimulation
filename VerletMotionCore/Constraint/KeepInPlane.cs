@@ -20,7 +20,7 @@ namespace VerletMotionCore
         {
             foreach (var v in Verlets)
             {
-                if (v.IsHeavy) continue;
+                if (v.IsPinned) continue;
                 if (v.Position.Z != 0f) v.Position = v.Position with { Z = 0f };
                 if (v.PreviousPosition.Z != 0f) v.PreviousPosition = v.PreviousPosition with { Z = 0f };
             }

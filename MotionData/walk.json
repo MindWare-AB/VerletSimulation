@@ -9,7 +9,7 @@
       "radius": 4,
       "mass": 3,
       "color": "#BEC8E1",
-      "heavy": false,
+      "pinned": false,
       "transparent": false
     },
     {
@@ -20,7 +20,7 @@
       "radius": 4,
       "mass": 3,
       "color": "#4696E6",
-      "heavy": true,
+      "pinned": true,
       "transparent": false,
       "parent": 34
     },
@@ -32,7 +32,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -44,7 +44,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -56,7 +56,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -68,7 +68,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -80,7 +80,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -92,7 +92,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -104,7 +104,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -116,7 +116,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -128,7 +128,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -140,7 +140,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -152,7 +152,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -164,7 +164,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -176,7 +176,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -188,7 +188,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -200,7 +200,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -212,7 +212,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -224,7 +224,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -236,7 +236,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -248,7 +248,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -260,7 +260,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -272,7 +272,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -284,7 +284,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -296,7 +296,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -308,7 +308,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -320,7 +320,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -332,7 +332,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -344,7 +344,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -356,7 +356,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -368,7 +368,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -380,7 +380,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -392,7 +392,7 @@
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 33
     },
@@ -404,7 +404,7 @@
       "radius": 0.82800025,
       "mass": 70,
       "color": "#BEC8E1",
-      "heavy": false,
+      "pinned": false,
       "transparent": false,
       "parent": 1,
       "enclosing": true

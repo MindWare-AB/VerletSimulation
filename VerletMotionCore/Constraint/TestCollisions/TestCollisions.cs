@@ -89,13 +89,13 @@ namespace VerletMotionCore
             Verlet Top(Verlet v) { int d = 0; while (parentOf.TryGetValue(v, out var p) && d < verlets.Count) { v = p; d++; } return v; }
 
             // Sammansatta Verlets: ringen blir tung i simuleringen och följer sina inre.
-            var heavyInScene = scene.Verlets.Where(v => v.Heavy).Select(v => byId[v.Id]).ToHashSet();
+            var pinnedInScene = scene.Verlets.Where(v => v.Pinned).Select(v => byId[v.Id]).ToHashSet();
             var enclosing = scene.Verlets.Where(v => v.Enclosing).Select(v => byId[v.Id]).ToHashSet();
             var composites = childrenOf.Keys
                 .OrderByDescending(Depth)
-                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !heavyInScene.Contains(d)).ToList(), heavyInScene.Contains(ring), enclosing.Contains(ring)); })
+                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !pinnedInScene.Contains(d)).ToList(), pinnedInScene.Contains(ring), enclosing.Contains(ring)); })
                 .ToList();
-            foreach (var composite in composites) composite.Ring.IsHeavy = true;
+            foreach (var composite in composites) composite.Ring.IsPinned = true;
 
             // Kropparna på översta nivån.
             var bodies = verlets.Where(v => !parentOf.ContainsKey(v)).Select(v =>
@@ -133,7 +133,7 @@ namespace VerletMotionCore
                 // En ring som är tung i scenen följer inte sina inre, se FollowChildren: den är en fast behållare, som
                 // skålen. Constraints för inuti mot den behålls därför och gäller de inres leder, som mot skålen;
                 // annars faller det som ligger i en tung Verlet, t.ex. en importerad kropp, rakt igenom den.
-                if (c is InsideConstraint && cb is { HeavyInScene: true }) cb = null;
+                if (c is InsideConstraint && cb is { PinnedInScene: true }) cb = null;
                 if (c is InsideConstraint && cb != null && cb.Descendants.Contains(c.A)) continue; // inre mot sin egen, rörliga ring
                 bool aOutside = ca != null && !ca.Descendants.Contains(c.B);
                 bool bOutside = cb != null && !cb.Descendants.Contains(c.A);
@@ -238,8 +238,8 @@ namespace VerletMotionCore
             float distance = delta.Length();
             float overlap = a.Ring.Radius + b.Ring.Radius - distance;
             if (overlap <= 0f) return;
-            float wa = a.HeavyInScene || a.Ring.Mass <= 0f ? 0f : 1f / a.Ring.Mass;
-            float wb = b.HeavyInScene || b.Ring.Mass <= 0f ? 0f : 1f / b.Ring.Mass;
+            float wa = a.PinnedInScene || a.Ring.Mass <= 0f ? 0f : 1f / a.Ring.Mass;
+            float wb = b.PinnedInScene || b.Ring.Mass <= 0f ? 0f : 1f / b.Ring.Mass;
             float sum = wa + wb;
             if (sum <= 0f) return;
             Vector3 normal = distance > 1e-6f ? delta / distance : Vector3.UnitZ;
@@ -251,7 +251,7 @@ namespace VerletMotionCore
                 int count = 0;
                 foreach (var v in c.Movable)
                 {
-                    if (v.IsHeavy) continue;
+                    if (v.IsPinned) continue;
                     total += v.Position - v.PreviousPosition;
                     count++;
                 }
@@ -264,7 +264,7 @@ namespace VerletMotionCore
                 c.Ring.Position += move;
                 foreach (var v in c.Movable)
                 {
-                    if (v.IsHeavy) continue;
+                    if (v.IsPinned) continue;
                     v.Position += move;
                     v.PreviousPosition += move + slowDown;
                 }
@@ -282,7 +282,7 @@ namespace VerletMotionCore
         {
             foreach (var composite in _composites)
             {
-                if (composite.HeavyInScene) continue;
+                if (composite.PinnedInScene) continue;
                 var (center, radius) = SceneRoot.Enclosing(composite.Children.Select(c => (c.Position, c.Radius)));
                 composite.Ring.Position = center;
                 composite.Ring.PreviousPosition = center;
@@ -300,13 +300,13 @@ namespace VerletMotionCore
             for (int i = 0; i < carried.Count; i++)
             {
                 before[i] = carried[i].Ring.Position;
-                if (!carried[i].HeavyInScene) carried[i].Ring.IsHeavy = false;
+                if (!carried[i].PinnedInScene) carried[i].Ring.IsPinned = false;
             }
             solve();
             for (int i = 0; i < carried.Count; i++)
             {
                 var composite = carried[i];
-                composite.Ring.IsHeavy = true;
+                composite.Ring.IsPinned = true;
                 var moved = composite.Ring.Position - before[i];
                 if (moved == Vector3.Zero) continue;
                 foreach (var inner in composite.Movable)

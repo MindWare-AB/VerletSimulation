@@ -403,7 +403,7 @@ namespace VerletEditor
                 Radius = radius,
                 Mass = root?.Mass ?? top.Sum(v => v.Mass),
                 Color = root?.Color ?? SceneRenderer.CompositeColor,
-                Heavy = root?.Heavy ?? false,
+                Pinned = root?.Pinned ?? false,
                 Transparent = root?.Transparent ?? false
             };
 

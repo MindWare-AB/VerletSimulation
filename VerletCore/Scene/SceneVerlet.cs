@@ -7,7 +7,7 @@ namespace VerletCore
 {
     /// <summary>
     /// En Verlet i en scen: ett klot med position i meter (Y uppåt), radie, massa och färg,
-    /// som är tung (Heavy) eller rörlig. Det finns inga andra sorters saker i en scen.
+    /// som är tung (Pinned) eller rörlig. Det finns inga andra sorters saker i en scen.
     /// </summary>
     public class SceneVerlet
     {
@@ -28,11 +28,24 @@ namespace VerletCore
         public Color Color { get; set; } = Scene.DefaultVerletColor;
 
         /// <summary>
-        /// En tung Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför
-        /// aldrig. Saknas fältet i en äldre scenfil är det false; en Verlet som där var markerad som fast
-        /// ("fixed": true) läses in som tung.
+        /// En fäst (pinned) Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför
+        /// aldrig. Sparas som "pinned". Egenskapen hette förut Heavy, och en äldre scenfil med "heavy": true läses
+        /// in som fäst, se <see cref="PinnedFromHeavy"/>; en Verlet som var markerad som fast ("fixed": true) likaså.
+        /// Saknas fältet är det false.
         /// </summary>
-        public bool Heavy { get; set; }
+        public bool Pinned { get; set; }
+
+        /// <summary>
+        /// Läser "heavy" ur äldre scenfiler, från innan egenskapen bytte namn till <see cref="Pinned"/>: true gör
+        /// Verleten fäst. Skrivs aldrig, eftersom värdet alltid läses som null; nya filer har bara "pinned".
+        /// </summary>
+        [JsonPropertyName("heavy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? PinnedFromHeavy
+        {
+            get => null;
+            set { if (value == true) Pinned = true; }
+        }
 
         /// <summary>
         /// En genomskinlig Verlet ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns.
@@ -80,6 +93,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Heavy = Heavy, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked, ShowGrid = ShowGrid };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked, ShowGrid = ShowGrid };
     }
 }
