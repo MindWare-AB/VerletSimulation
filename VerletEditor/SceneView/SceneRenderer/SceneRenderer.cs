@@ -35,7 +35,7 @@ namespace VerletEditor
             DrawVerlets(g, _owner.Scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
             DrawVerlets(g, _owner.Scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
             foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
-                DrawRing(g, v, width * 1.5f);
+                DrawRing(g, v, width * 1.5f, overContents: true);
 
             // Scenens egen ring, runt alla Verlets på översta nivån, ritas inte: den är ingen Verlet i den öppna
             // scenen, utan läggs bara till i filen när scenen sparas (SceneRoot.SaveWithRoot). Ritad såg den ut som
@@ -69,17 +69,9 @@ namespace VerletEditor
                 using var pen = new Pen(ColorOf(type), width * 1.5f);
                 g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
-            // Ledpunkten för en vinkel som håller på att läggas till får en dubbel ring.
-            if (_owner.Adding.Picking._pendingJoint != null && _owner.Adding.Picking._pendingConstraint is { } angleType)
-            {
-                var c = _owner.Viewport.ToScreen(_owner.Adding.Picking._pendingJoint);
-                using var pen = new Pen(ColorOf(angleType), width * 1.5f);
-                foreach (float extra in new[] { 2f, 4f })
-                {
-                    float r = _owner.Viewport.ScreenRadius(_owner.Adding.Picking._pendingJoint) + extra * width;
-                    g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-                }
-            }
+
+            // Hastighetspilarna sist, ovanpå allt annat: Verlets, constraints, markeringen och ringen ovan.
+            DrawVelocities(g, composites, width);
         }
 
         /// <summary>
@@ -134,23 +126,36 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// En Verlet med en blå ring, eller gul när den är markerad, och klotrutnätet om det visas. En Verlet som inte
-        /// är fäst (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill, och ringen runt om behåller den
-        /// mörkare blå; markerad fylls den gul. En fäst (Pinned true) ritas bara som en ring utan fyllning.
+        /// En Verlet med en blå ring, även när den är markerad, och klotrutnätet om det visas. En Verlet som inte är fäst
+        /// (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill; en fäst (Pinned true) ritas bara som en ring
+        /// utan fyllning. En markerad Verlet fylls gul, fäst eller inte, och behåller sin blå ring. En sammansatt Verlet
+        /// ritas ovanpå det den innehåller (<paramref name="overContents"/>) och fylls därför inte gul, så att innehållet
+        /// syns; markerad får den i stället en gul ring innanför den blå.
         /// </summary>
-        private void DrawRing(Graphics g, SceneVerlet v, float width)
+        private void DrawRing(Graphics g, SceneVerlet v, float width, bool overContents = false)
         {
             var c = _owner.Viewport.ToScreen(v);
             float r = _owner.Viewport.ScreenRadius(v);
-            var color = ColorOf(v);
-            if (!v.Pinned)
+            bool selected = _owner.Selection.IsSelectedVerlet(v.Id);
+            if (selected && !overContents)
             {
-                using var fill = new SolidBrush(_owner.Selection.IsSelectedVerlet(v.Id) ? ColorScheme.Selected : ColorScheme.VerletFill);
+                using var fill = new SolidBrush(ColorScheme.Selected);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
-            using var pen = new Pen(color, width);
+            else if (!v.Pinned)
+            {
+                using var fill = new SolidBrush(ColorScheme.VerletFill);
+                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+            }
+            if (selected && overContents)
+            {
+                using var inner = new Pen(ColorScheme.Selected, width);
+                float ri = MathF.Max(1f, r - width);
+                g.DrawEllipse(inner, c.X - ri, c.Y - ri, 2 * ri, 2 * ri);
+            }
+            using var pen = new Pen(ColorScheme.Verlet, width);
             g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-            if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
+            if (v.ShowGrid) DrawSphereGrid(g, v, ColorScheme.Verlet, back: true);
         }
 
         /// <summary>
@@ -217,16 +222,84 @@ namespace VerletEditor
         // ---- Färgschemat ----
         // Alla färger står i VerletCore.ColorScheme, på ett ställe: exakta, rena färger utan genomskinlighet. Verlets är
         // blå ringar, de som inte är fästa fyllda med ljusare blått, fast avstånd rött, utanför grönt, inuti magenta, vinkeln en cyan båge och rörelsen vit. Det som är
-        // markerat ritas gult så länge det är markerat. Verletens egen färg (SceneVerlet.Color) används inte i editorn.
+        // markerat ritas gult så länge det är markerat; en markerad Verlet fylls gul och behåller sin blå ring. Verletens egen färg (SceneVerlet.Color) används inte i editorn.
 
         /// <summary>Typens färg, ur <see cref="ColorScheme"/>.</summary>
         private static Color ColorOf(SceneConstraintType type) => ColorScheme.ColorOf(type);
 
-        /// <summary>En Verlets färg i editorn: gul när den är markerad, annars blå, oavsett dess egen färg.</summary>
-        private Color ColorOf(SceneVerlet verlet) => _owner.Selection.IsSelectedVerlet(verlet.Id) ? ColorScheme.Selected : ColorScheme.Verlet;
-
         /// <summary>Linjebredd: 2 pixlar vid 100 % skalning, och mer vid högre DPI.</summary>
         internal float LineWidth => 2f * _owner.DeviceDpi / 96f;
+
+        /// <summary>
+        /// Hur många sekunders rörelse en hastighetspil visar: pilen är så lång i scenen som Verleten hinner på den tiden
+        /// med sin fart, så att längden är i proportion till farten och följer zoomen. 1 m/s ger en pil på 0,5 m.
+        /// </summary>
+        internal const float VelocityArrowSeconds = 0.5f;
+
+        /// <summary>
+        /// Den lägsta fart, i m/s, som räknas som en hastighet. Bara avrundningsbrus är långsammare; en Verlet som står
+        /// helt still får ingen pil.
+        /// </summary>
+        internal const float MinArrowSpeed = 1e-5f;
+
+        /// <summary>Den kortaste pil som ritas, i pixlar vid 100 % skalning, så att en liten fart ändå syns.</summary>
+        internal const float MinArrowPixels = 14f;
+
+        /// <summary>
+        /// En svart pil från mittpunkten av varje Verlet som innehåller inre Verlets, i riktningen den rör sig, med
+        /// längden i proportion till farten, se <see cref="VelocityArrowSeconds"/>, men minst <see cref="MinArrowPixels"/>,
+        /// och hastighetens x, y och z i m/s vid spetsen. Hastigheterna kommer från <see cref="SceneView.Velocities"/>;
+        /// en Verlet utan hastighet, eller med en fart under <see cref="MinArrowSpeed"/>, får ingen pil. Pilen följer
+        /// kamerans vridning; går hastigheten rakt mot eller från betraktaren ritas en liten ring i stället, och texten
+        /// visar hela hastigheten. Ritas sist, ovanpå allt annat.
+        /// </summary>
+        private void DrawVelocities(Graphics g, HashSet<int> composites, float width)
+        {
+            if (_owner.Velocities is not { Count: > 0 } velocities || _owner.Scene == null) return;
+            float scale = _owner.DeviceDpi / 96f;
+            using var pen = new Pen(ColorScheme.Velocity, width) { CustomEndCap = new AdjustableArrowCap(3f, 4f, true) };
+            using var brush = new SolidBrush(ColorScheme.Velocity);
+            using var font = new Font(_owner.Font.FontFamily, 8f);
+            foreach (var verlet in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)))
+            {
+                if (!velocities.TryGetValue(verlet.Id, out var velocity) || !(velocity.Length() >= MinArrowSpeed)) continue;
+                var start = _owner.Viewport.ToScreen(verlet.Position);
+                var tip = _owner.Viewport.ToScreen(verlet.Position + velocity * VelocityArrowSeconds);
+                float dx = tip.X - start.X, dy = tip.Y - start.Y, length = MathF.Sqrt(dx * dx + dy * dy);
+                // Riktningen i vyn; nästan ingen när hastigheten går rakt mot eller från betraktaren.
+                bool hasDirection = length > 0.01f && length > velocity.Length() * VelocityArrowSeconds * _owner.Viewport.PixelsPerMeter * 1e-3f;
+                float minLength = MinArrowPixels * scale;
+                if (hasDirection && length < minLength)
+                {
+                    dx *= minLength / length;
+                    dy *= minLength / length;
+                    length = minLength;
+                }
+                var end = hasDirection ? new PointF(start.X + dx, start.Y + dy) : start;
+                if (hasDirection)
+                    g.DrawLine(pen, start, end);
+                else
+                {
+                    // Rakt mot eller från betraktaren: en liten ring kring mittpunkten.
+                    float r = 4f * scale;
+                    using var ring = new Pen(ColorScheme.Velocity, width);
+                    g.DrawEllipse(ring, start.X - r, start.Y - r, 2 * r, 2 * r);
+                    length = 0f;
+                }
+
+                // Texten strax bortom spetsen, i pilens riktning, så att den inte ligger på pilen.
+                string text = $"x {velocity.X:0.00}  y {velocity.Y:0.00}  z {velocity.Z:0.00} m/s";
+                var size = g.MeasureString(text, font);
+                float ux = length > 0f ? dx / length : 0f, uy = length > 0f ? dy / length : -1f;
+                float gap = 6f * scale;
+                // Längs varje skärmaxel: centrerad när pilen nästan är vinkelrät mot den, annars på pilens sida om spetsen.
+                static float Place(float tip, float u, float extent) =>
+                    MathF.Abs(u) < 0.3f ? tip - extent / 2f : u > 0f ? tip : tip - extent;
+                float x = Place(end.X + ux * gap, ux, size.Width);
+                float y = Place(end.Y + uy * gap, uy, size.Height);
+                g.DrawString(text, font, brush, x, y);
+            }
+        }
 
         /// <summary>
         /// Axlarna x, y och z i nedre vänstra hörnet, i rött, grönt och blått, vridna som kameran, så att det syns från

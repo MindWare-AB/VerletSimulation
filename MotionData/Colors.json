@@ -2,39 +2,39 @@
   "version": 3,
   "verlets": [
     {
-      "id": 5,
-      "x": 1.8901075,
-      "y": -0.81376714,
-      "z": 0.00876224,
-      "radius": 5.0391297,
-      "mass": 12,
+      "id": 7,
+      "x": 1.9179707,
+      "y": -0.80459726,
+      "z": 0.0103725195,
+      "radius": 5.028647,
+      "mass": 18,
       "color": "#BEC8E1",
       "pinned": false,
       "transparent": false
     },
     {
       "id": 1,
-      "x": 0.21431747,
-      "y": 0.38487747,
+      "x": 0.26241055,
+      "y": 0.39861834,
       "z": 2.242881,
       "radius": 2,
       "mass": 3,
       "color": "#4696E6",
       "pinned": true,
       "transparent": false,
-      "parent": 5
+      "parent": 7
     },
     {
       "id": 2,
-      "x": 1.1357688,
-      "y": 0.8538508,
+      "x": 0.6273558,
+      "y": 0.8057577,
       "z": 1.7955605,
       "radius": 0.4,
       "mass": 3,
       "color": "#4696E6",
-      "pinned": false,
+      "pinned": true,
       "transparent": false,
-      "parent": 5
+      "parent": 7
     },
     {
       "id": 3,
@@ -46,7 +46,7 @@
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 5
+      "parent": 7
     },
     {
       "id": 4,
@@ -58,31 +58,39 @@
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 5
+      "parent": 7
+    },
+    {
+      "id": 5,
+      "x": -0.5084129,
+      "y": 1.604249,
+      "z": 2.242881,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "transparent": false,
+      "parent": 7
+    },
+    {
+      "id": 6,
+      "x": -0.40384197,
+      "y": -0.8401153,
+      "z": 2.242881,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "transparent": false,
+      "parent": 7
     }
   ],
   "constraints": [
-    {
-      "type": "angle",
-      "a": 3,
-      "b": 2,
-      "joint": 1,
-      "minAngle": 1.8,
-      "maxAngle": 61.8
-    },
     {
       "type": "distance",
       "a": 1,
       "b": 3,
       "distance": 7.515959
-    },
-    {
-      "type": "angle",
-      "a": 4,
-      "b": 2,
-      "joint": 1,
-      "minAngle": 1.8,
-      "maxAngle": 61.8
     },
     {
       "type": "outside",
@@ -95,24 +103,58 @@
       "b": 1
     },
     {
+      "type": "angle",
+      "a": 3,
+      "b": 4,
+      "joint": 1,
+      "minAngle": 0,
+      "maxAngle": 51.6
+    },
+    {
+      "type": "distance",
+      "a": 5,
+      "b": 6,
+      "distance": 1.0085566
+    },
+    {
+      "type": "inside",
+      "a": 5,
+      "b": 1
+    },
+    {
+      "type": "inside",
+      "a": 6,
+      "b": 1
+    },
+    {
       "type": "inside",
       "a": 1,
-      "b": 5
+      "b": 7
     },
     {
       "type": "inside",
       "a": 2,
-      "b": 5
+      "b": 7
     },
     {
       "type": "inside",
       "a": 3,
-      "b": 5
+      "b": 7
     },
     {
       "type": "inside",
       "a": 4,
-      "b": 5
+      "b": 7
+    },
+    {
+      "type": "inside",
+      "a": 5,
+      "b": 7
+    },
+    {
+      "type": "inside",
+      "a": 6,
+      "b": 7
     }
   ]
 }

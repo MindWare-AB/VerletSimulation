@@ -9,17 +9,48 @@ namespace VerletEditor
     /// och målen i dragningen har samma storlek. En ny styrka eller dämpning gäller direkt i ett pågående test, eftersom
     /// simuleringens MotionConstraint läser dem från constrainten i varje delsteg.
     /// </summary>
+    /// <summary>
+    /// Energin i testet, i joule: hela simuleringens rörelseenergi, och kroppens rörelseenergi och lägesenergi, som är null
+    /// om kroppen inte har någon rörelse i testet.
+    /// </summary>
+    public readonly record struct MotionEnergy(float SceneKinetic, float? BodyKinetic, float? BodyPotential);
+
     public class MotionConstraintProperties
     {
         private readonly SceneConstraint _constraint;
         private readonly Action<SceneConstraint, float> _scaleBody;
+        private readonly Func<int?> _currentFrame;
+        private readonly Func<MotionEnergy?> _energy;
 
         /// <param name="scaleBody">Skalar allt i kroppens omslutande Verlet, och därmed rörelsens skala, med faktorn.</param>
-        public MotionConstraintProperties(SceneConstraint constraint, Action<SceneConstraint, float> scaleBody)
+        /// <param name="currentFrame">Bildrutan som testet spelar nu, räknad från 1, eller null utan test.</param>
+        /// <param name="energy">Energin i testet just nu, eller null utan test.</param>
+        public MotionConstraintProperties(SceneConstraint constraint, Action<SceneConstraint, float> scaleBody, Func<int?> currentFrame,
+                                          Func<MotionEnergy?> energy)
         {
             _constraint = constraint;
             _scaleBody = scaleBody;
+            _currentFrame = currentFrame;
+            _energy = energy;
         }
+
+        private static double? Joule(float? value) => value is float v && float.IsFinite(v) ? Math.Round(v, 1) : null;
+
+        [Category("Energi"), DisplayName("Rörelseenergi, hela scenen (J)"), ReadOnly(true)]
+        [Description("Summan av ½·m·v² över alla rörliga Verlets i testet just nu. Tom innan Test > Iterate har startat. Växer den hela tiden tillförs energi som inte försvinner.")]
+        public double? SceneKineticEnergy => Joule(_energy()?.SceneKinetic);
+
+        [Category("Energi"), DisplayName("Rörelseenergi, kroppen (J)"), ReadOnly(true)]
+        [Description("½·m·v² för kroppens rot och leder. Den växer när kroppen faller och sjunker när den slår i, så den är inte konstant ens utan fel; se Mekanisk energi.")]
+        public double? BodyKineticEnergy => Joule(_energy()?.BodyKinetic);
+
+        [Category("Energi"), DisplayName("Lägesenergi, kroppen (J)"), ReadOnly(true)]
+        [Description("m·g·y för kroppens rot och leder, räknat från y = 0, så den är negativ under origo, t.ex. i skålen.")]
+        public double? BodyPotentialEnergy => Joule(_energy()?.BodyPotential);
+
+        [Category("Energi"), DisplayName("Mekanisk energi, kroppen (J)"), ReadOnly(true)]
+        [Description("Rörelseenergin plus lägesenergin för kroppen. Den ska hållas ungefär konstant över tid: gången för upp kroppen längs skålens sluttning och stötar mot skålen tar bort energi, så den svänger, men den ska inte växa.")]
+        public double? BodyMechanicalEnergy => _energy() is { BodyKinetic: float k, BodyPotential: float p } ? Joule(k + p) : null;
 
         private SceneMotion? Motion => MotionConstraints.MotionOf(_constraint);
 
@@ -46,6 +77,10 @@ namespace VerletEditor
 
         [Category("Rörelsefil"), DisplayName("Bildrutor"), ReadOnly(true)]
         public int Frames => Motion?.Frames.Count ?? 0;
+
+        [Category("Rörelse"), DisplayName("Aktuell bildruta"), ReadOnly(true)]
+        [Description("Bildrutan i rörelsefilen som testet spelar nu, räknad från 1. Tom innan Test > Iterate har startat. Följer med medan testet går.")]
+        public int? CurrentFrame => _currentFrame();
 
         [Category("Rörelsefil"), DisplayName("Bildfrekvens (1/s)"), ReadOnly(true)]
         public double FrameRate => Motion?.FrameRate ?? 0;

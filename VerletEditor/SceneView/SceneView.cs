@@ -268,6 +268,16 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneViewport.FitToScene"/>
         public void FitToScene(bool resetZoom = true) => Viewport.FitToScene(resetZoom);
 
+        /// <summary>
+        /// View > Center: ställer vyn helt som vid start, utan kamerarotation, med zoom 1 och origo mitt i vyn. Inga
+        /// Verlets flyttas.
+        /// </summary>
+        public void ResetView()
+        {
+            Viewport.ResetRotation();
+            Viewport.FitToScene();
+        }
+
         /// <inheritdoc cref="SceneSelection.Selected"/>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -332,6 +342,32 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneEditing.Paste"/>
         public void Paste() => Editing.Paste();
+
+        /// <summary>
+        /// Varje Verlets hastighet i m/s, efter id, som Test > Iterate sätter efter varje steg från simuleringen. Null, eller
+        /// en Verlet som saknas, betyder ingen hastighet. Varje Verlet med inre Verlets får en pil som visar den, se
+        /// SceneRenderer.DrawVelocities. Att sätta den ritar om vyn.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IReadOnlyDictionary<int, Vector3>? Velocities
+        {
+            get => _velocities;
+            set
+            {
+                if (ReferenceEquals(value, _velocities)) return;
+                _velocities = value;
+                Invalidate();
+            }
+        }
+
+        private IReadOnlyDictionary<int, Vector3>? _velocities;
+
+        /// <inheritdoc cref="SceneEditing.MoveIntoProblem"/>
+        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet target) => Editing.MoveIntoProblem(verlet, target);
+
+        /// <inheritdoc cref="SceneEditing.MoveInto"/>
+        public string? MoveInto(SceneVerlet verlet, SceneVerlet target) => Editing.MoveInto(verlet, target);
 
         /// <inheritdoc cref="SceneEditing.CanPaste"/>
         [Browsable(false)]

@@ -41,6 +41,90 @@ namespace VerletEditor
             {
                 if (!_updatingTree && e.Action == TreeViewAction.ByKeyboard) SelectFromTree(e.Node);
             };
+
+            // Dra och släpp: en Verlet som släpps på en annan läggs in i den, se TreeDragOver och TreeDragDrop.
+            verletTree.AllowDrop = true;
+            verletTree.ItemDrag += (_, e) =>
+            {
+                if (e.Button == MouseButtons.Left && e.Item is TreeNode { Tag: SceneVerlet } node)
+                    verletTree.DoDragDrop(node, DragDropEffects.Move);
+                ClearDropTarget();
+            };
+            verletTree.DragOver += TreeDragOver;
+            verletTree.DragDrop += TreeDragDrop;
+            verletTree.DragLeave += (_, _) => ClearDropTarget();
+        }
+
+        // ---- Dra och släpp ----
+
+        // Noden som en dragen Verlet just nu skulle släppas på, och som visas framhävd, eller null.
+        private TreeNode? _dropTarget;
+
+        // Bakgrundsfärg för noden som en dragen Verlet kan släppas på.
+        private static readonly Color TreeDropBackColor = Color.FromArgb(255, 230, 150);
+
+        // Hur nära trädets över- eller underkant, i pixlar, som en dragen Verlet får trädet att rulla.
+        private const int TreeDragScrollMargin = 16;
+
+        /// <summary>Den dragna Verleten och Verleten under muspekaren, om båda finns.</summary>
+        private (SceneVerlet Dragged, TreeNode? TargetNode, SceneVerlet? Target)? DragInfo(DragEventArgs e)
+        {
+            if (e.Data?.GetData(typeof(TreeNode)) is not TreeNode { Tag: SceneVerlet dragged }) return null;
+            var node = verletTree.GetNodeAt(verletTree.PointToClient(new Point(e.X, e.Y)));
+            return (dragged, node, node?.Tag as SceneVerlet);
+        }
+
+        /// <summary>
+        /// Medan en Verlet dras i trädet: den kan släppas på en annan Verlet som kan ta emot den, se
+        /// <see cref="SceneView.MoveIntoProblem"/>, och den noden framhävs. På sig själv, på en av sina egna inre Verlets
+        /// eller på något annat visas att den inte kan släppas, och statusraden säger varför. Trädet rullar när pekaren
+        /// är nära över- eller underkanten.
+        /// </summary>
+        private void TreeDragOver(object? sender, DragEventArgs e)
+        {
+            if (DragInfo(e) is not (var dragged, var node, var target))
+            {
+                e.Effect = DragDropEffects.None;
+                return;
+            }
+
+            var point = verletTree.PointToClient(new Point(e.X, e.Y));
+            if (point.Y < TreeDragScrollMargin && verletTree.TopNode?.PrevVisibleNode is { } up)
+                verletTree.TopNode = up;
+            else if (point.Y > verletTree.ClientSize.Height - TreeDragScrollMargin && verletTree.TopNode?.NextVisibleNode is { } down)
+                verletTree.TopNode = down;
+
+            string? problem = target == null ? null : sceneView.MoveIntoProblem(dragged, target);
+            bool ok = target != null && problem == null;
+            e.Effect = ok ? DragDropEffects.Move : DragDropEffects.None;
+            SetDropTarget(ok ? node : null);
+            if (problem != null && sceneView.StatusMessage != problem) sceneView.SetStatusMessage(problem);
+        }
+
+        /// <summary>Släpper en dragen Verlet på en annan Verlet i trädet: den läggs in i den, med allt den innehåller.</summary>
+        private void TreeDragDrop(object? sender, DragEventArgs e)
+        {
+            ClearDropTarget();
+            if (DragInfo(e) is not (var dragged, _, { } target)) return;
+            if (sceneView.MoveInto(dragged, target) is { } problem)
+                MessageBox.Show(this, problem, "Flytta Verlet", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>Framhäver noden som den dragna Verleten skulle släppas på, och tar bort framhävningen från den förra.</summary>
+        private void SetDropTarget(TreeNode? node)
+        {
+            if (ReferenceEquals(node, _dropTarget)) return;
+            ClearDropTarget();
+            _dropTarget = node;
+            if (node != null) node.BackColor = TreeDropBackColor;
+        }
+
+        /// <summary>Tar bort framhävningen av noden som en dragen Verlet skulle släppas på.</summary>
+        private void ClearDropTarget()
+        {
+            if (_dropTarget == null) return;
+            _dropTarget = null;
+            ShowSelectionInTree(); // ger noderna sin vanliga bakgrund igen
         }
 
         /// <summary>

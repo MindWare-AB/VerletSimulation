@@ -50,7 +50,6 @@ namespace VerletEditor
             Placement._placingVerlet = false;
             Picking._pendingConstraint = null;
             Picking._pendingFirst = null;
-            Picking._pendingJoint = null;
             Picking._pendingAdded = 0;
             _owner.SetStatusMessage(summary);
             _owner.Invalidate();

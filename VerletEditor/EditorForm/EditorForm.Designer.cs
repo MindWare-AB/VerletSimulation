@@ -36,6 +36,8 @@ namespace VerletEditor
             saveAsMenuItem = new ToolStripMenuItem();
             importMotionMenuItem = new ToolStripMenuItem();
             fileSeparator = new ToolStripSeparator();
+            importSeparator = new ToolStripSeparator();
+            restPoseMenuItem = new ToolStripMenuItem();
             exitMenuItem = new ToolStripMenuItem();
             verletMenu = new ToolStripMenuItem();
             addVerletMenuItem = new ToolStripMenuItem();
@@ -43,6 +45,8 @@ namespace VerletEditor
             duplicateVerletMenuItem = new ToolStripMenuItem();
             selectAllVerletsMenuItem = new ToolStripMenuItem();
             importVerletsMenuItem = new ToolStripMenuItem();
+            verletImportSeparator = new ToolStripSeparator();
+            constraintIterateSeparator = new ToolStripSeparator();
             deselectAllVerletsMenuItem = new ToolStripMenuItem();
             deselectAllConstraintsMenuItem = new ToolStripMenuItem();
             selectAllConstraintsMenuItem = new ToolStripMenuItem();
@@ -58,15 +62,13 @@ namespace VerletEditor
             statusStrip = new StatusStrip();
             statusLabel = new ToolStripStatusLabel();
             zoomLabel = new ToolStripStatusLabel();
-            zoomTrackBar = new TrackBar();
-            zoomHost = new ToolStripControlHost(zoomTrackBar);
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
-            testRestPoseMenuItem = new ToolStripMenuItem();
             testStepMenuItem = new ToolStripMenuItem();
-            testSeparator = new ToolStripSeparator();
             testIterateMenuItem = new ToolStripMenuItem();
             testResetViewMenuItem = new ToolStripMenuItem();
+            centerViewMenuItem = new ToolStripMenuItem();
+            centerSeparator = new ToolStripSeparator();
             topViewMenuItem = new ToolStripMenuItem();
             sideViewMenuItem = new ToolStripMenuItem();
             viewSeparator = new ToolStripSeparator();
@@ -88,7 +90,6 @@ namespace VerletEditor
             rightSplit.Panel1.SuspendLayout();
             rightSplit.Panel2.SuspendLayout();
             rightSplit.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)zoomTrackBar).BeginInit();
             SuspendLayout();
             //
             // menuStrip
@@ -101,7 +102,7 @@ namespace VerletEditor
             //
             // fileMenu
             //
-            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, saveAsMenuItem, importMotionMenuItem, fileSeparator, exitMenuItem });
+            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, saveAsMenuItem, importSeparator, restPoseMenuItem, importMotionMenuItem, fileSeparator, exitMenuItem });
             fileMenu.Name = "fileMenu";
             fileMenu.Text = "&File";
             //
@@ -109,7 +110,7 @@ namespace VerletEditor
             //
             newMenuItem.Name = "newMenuItem";
             newMenuItem.ShortcutKeys = Keys.Control | Keys.N;
-            newMenuItem.Text = "&New Empty Scene";
+            newMenuItem.Text = "&New";
             //
             // openMenuItem
             //
@@ -126,14 +127,21 @@ namespace VerletEditor
             // saveAsMenuItem
             //
             saveAsMenuItem.Name = "saveAsMenuItem";
-            saveAsMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.S;
             saveAsMenuItem.Text = "Save &As…";
             //
             // importMotionMenuItem
             //
             importMotionMenuItem.Name = "importMotionMenuItem";
-            importMotionMenuItem.ShortcutKeys = Keys.F5;
             importMotionMenuItem.Text = "Import &Motion…";
+            //
+            // importSeparator
+            //
+            importSeparator.Name = "importSeparator";
+            //
+            // restPoseMenuItem
+            //
+            restPoseMenuItem.Name = "restPoseMenuItem";
+            restPoseMenuItem.Text = "&Rest Pose…";
             //
             // fileSeparator
             //
@@ -146,7 +154,7 @@ namespace VerletEditor
             //
             // verletMenu
             //
-            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, importVerletsMenuItem });
+            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, importVerletsMenuItem });
             verletMenu.Name = "verletMenu";
             verletMenu.Text = "&Verlet";
             //
@@ -178,6 +186,14 @@ namespace VerletEditor
             deselectAllVerletsMenuItem.Name = "deselectAllVerletsMenuItem";
             deselectAllVerletsMenuItem.Text = "Dese&lect All";
             //
+            // verletImportSeparator
+            //
+            verletImportSeparator.Name = "verletImportSeparator";
+            //
+            // constraintIterateSeparator
+            //
+            constraintIterateSeparator.Name = "constraintIterateSeparator";
+            //
             // importVerletsMenuItem
             //
             importVerletsMenuItem.Name = "importVerletsMenuItem";
@@ -186,7 +202,7 @@ namespace VerletEditor
             //
             // constraintMenu
             //
-            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, iterateConstraintsMenuItem, iterateSettingsMenuItem });
+            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, iterateConstraintsMenuItem, iterateSettingsMenuItem });
             constraintMenu.Name = "constraintMenu";
             constraintMenu.Text = "&Constraint";
             //
@@ -245,7 +261,7 @@ namespace VerletEditor
             //
             // statusStrip
             //
-            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, zoomLabel, zoomHost });
+            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, zoomLabel });
             statusStrip.Location = new Point(0, 728);
             statusStrip.Name = "statusStrip";
             statusStrip.Size = new Size(1100, 22);
@@ -264,53 +280,30 @@ namespace VerletEditor
             zoomLabel.Name = "zoomLabel";
             zoomLabel.Text = "Zoom 100 %";
             //
-            // zoomTrackBar
-            //
-            zoomTrackBar.AutoSize = false;
-            zoomTrackBar.Name = "zoomTrackBar";
-            zoomTrackBar.Size = new Size(160, 22);
-            zoomTrackBar.TickStyle = TickStyle.None;
-            //
-            // zoomHost
-            //
-            zoomHost.AutoSize = false;
-            zoomHost.Name = "zoomHost";
-            zoomHost.Size = new Size(160, 22);
-            zoomHost.ToolTipText = "Zoom: förstorar och förminskar vyn";
-            //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
             // testMenu
             //
-            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testRestPoseMenuItem, testSeparator, testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
+            testMenu.DropDownItems.AddRange(new ToolStripItem[] { testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
-            //
-            // testRestPoseMenuItem
-            //
-            testRestPoseMenuItem.Name = "testRestPoseMenuItem";
-            testRestPoseMenuItem.Text = "&Rest Pose…";
             //
             // testStepMenuItem
             //
             testStepMenuItem.CheckOnClick = true;
             testStepMenuItem.Name = "testStepMenuItem";
-            testStepMenuItem.ShortcutKeys = Keys.F9;
+            testStepMenuItem.ShortcutKeys = Keys.Insert;
             testStepMenuItem.Text = "S&tep";
             testStepMenuItem.ToolTipText = "Håller simuleringen i huvudfönstret stilla; Iterate tar då ett steg i taget";
-            //
-            // testSeparator
-            //
-            testSeparator.Name = "testSeparator";
             //
             // testIterateMenuItem
             //
             testIterateMenuItem.Name = "testIterateMenuItem";
-            testIterateMenuItem.ShortcutKeys = Keys.F6;
+            testIterateMenuItem.ShortcutKeys = Keys.F5;
             testIterateMenuItem.Text = "&Iterate";
             //
             // testResetViewMenuItem
@@ -318,6 +311,16 @@ namespace VerletEditor
             testResetViewMenuItem.Name = "testResetViewMenuItem";
             testResetViewMenuItem.ShortcutKeys = Keys.F7;
             testResetViewMenuItem.Text = "Reset &View";
+            //
+            // centerViewMenuItem
+            //
+            centerViewMenuItem.Name = "centerViewMenuItem";
+            centerViewMenuItem.Text = "&Center";
+            centerViewMenuItem.ToolTipText = "Ställer vyn som vid start: ingen rotation, zoom 1 och origo mitt i vyn";
+            //
+            // centerSeparator
+            //
+            centerSeparator.Name = "centerSeparator";
             //
             // topViewMenuItem
             //
@@ -394,7 +397,6 @@ namespace VerletEditor
             //
             // sceneView
             //
-            sceneView.BackColor = VerletCore.ColorScheme.Background;
             sceneView.Dock = DockStyle.Fill;
             sceneView.Name = "sceneView";
             sceneView.TabIndex = 0;
@@ -442,13 +444,12 @@ namespace VerletEditor
             MainMenuStrip = menuStrip;
             Name = "EditorForm";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "VerletEditor";
+            Text = "Verlet Editor";
             WindowState = FormWindowState.Maximized;
             menuStrip.ResumeLayout(false);
             menuStrip.PerformLayout();
             statusStrip.ResumeLayout(false);
             statusStrip.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)zoomTrackBar).EndInit();
             viewPanel.ResumeLayout(false);
             rightSplit.Panel1.ResumeLayout(false);
             rightSplit.Panel2.ResumeLayout(false);
@@ -468,6 +469,8 @@ namespace VerletEditor
         private ToolStripMenuItem saveAsMenuItem;
         private ToolStripMenuItem importMotionMenuItem;
         private ToolStripSeparator fileSeparator;
+        private ToolStripSeparator importSeparator;
+        private ToolStripMenuItem restPoseMenuItem;
         private ToolStripMenuItem exitMenuItem;
         private ToolStripMenuItem verletMenu;
         private ToolStripMenuItem addVerletMenuItem;
@@ -475,6 +478,8 @@ namespace VerletEditor
         private ToolStripMenuItem duplicateVerletMenuItem;
         private ToolStripMenuItem selectAllVerletsMenuItem;
         private ToolStripMenuItem importVerletsMenuItem;
+        private ToolStripSeparator verletImportSeparator;
+        private ToolStripSeparator constraintIterateSeparator;
         private ToolStripMenuItem deselectAllVerletsMenuItem;
         private ToolStripMenuItem deselectAllConstraintsMenuItem;
         private ToolStripMenuItem selectAllConstraintsMenuItem;
@@ -490,15 +495,13 @@ namespace VerletEditor
         private StatusStrip statusStrip;
         private ToolStripStatusLabel statusLabel;
         private ToolStripStatusLabel zoomLabel;
-        private TrackBar zoomTrackBar;
-        private ToolStripControlHost zoomHost;
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
-        private ToolStripMenuItem testRestPoseMenuItem;
         private ToolStripMenuItem testStepMenuItem;
-        private ToolStripSeparator testSeparator;
         private ToolStripMenuItem testIterateMenuItem;
         private ToolStripMenuItem testResetViewMenuItem;
+        private ToolStripMenuItem centerViewMenuItem;
+        private ToolStripSeparator centerSeparator;
         private ToolStripMenuItem topViewMenuItem;
         private ToolStripMenuItem sideViewMenuItem;
         private ToolStripSeparator viewSeparator;

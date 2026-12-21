@@ -110,6 +110,74 @@ namespace VerletMotionCore
 
         private double _dampedAt = double.NaN; // tiden för det delsteg som kroppen senast dämpades i
 
+        // ---- Gränser ----
+
+        /// <summary>Den största fart som en Verlet i kroppen får ha, i m/s, om inget annat väljs.</summary>
+        public const float DefaultMaxSpeed = 10f;
+
+        /// <summary>Hur långt rörelsen högst får flytta en Verlet i kroppen per delsteg, i meter, om inget annat väljs.</summary>
+        public const float DefaultMaxMovePerSubStep = 0.01f;
+
+        /// <summary>
+        /// Den största fart som roten och lederna får ha, i m/s. Sist i varje delsteg, efter alla constraints, kortas
+        /// förflyttningen för en Verlet som går fortare, så att farten blir precis den här, i samma riktning; se
+        /// <see cref="LimitSpeed"/>. 0 eller mindre stänger av gränsen. 10 m/s räcker för att gå och för att falla
+        /// från skålens kant till botten, men stoppar de stötar som annars kastade iväg kroppen.
+        /// </summary>
+        public float MaxSpeed { get; set; } = DefaultMaxSpeed;
+
+        /// <summary>
+        /// Hur långt rörelsen högst får flytta en Verlet i kroppen per delsteg, i meter: dragningen mot målen, fördelad
+        /// på delstegets varv, och hoppet till ett nytt varv, som sprids över flera delsteg om det är längre. 1 cm per
+        /// delsteg av 1/480 s är 4,8 m/s. 0 eller mindre stänger av gränsen. Förflyttningen längs filens väg, som går
+        /// lika långt för hela kroppen, räknas inte.
+        /// </summary>
+        public float MaxMovePerSubStep { get; set; } = DefaultMaxMovePerSubStep;
+
+        // Det som är kvar av hoppet till det nya varvet för varje led, som sprids över de närmaste delstegen.
+        private readonly Vector3[] _jumpLeft;
+
+        // ---- Styrning efter hastigheten ----
+
+        /// <summary>
+        /// Om kroppen ska vända sin gångriktning mot hur den rör sig: i varje delsteg vrids rörelsen runt den lodräta
+        /// axeln mot den vågräta delen av kroppens hastighet, medelvärdet av rotens och ledernas, se
+        /// <see cref="SteerTowardsVelocity"/>. Av som standard; editorns Test > Iterate slår på den.
+        /// </summary>
+        public bool FollowVelocity { get; set; }
+
+        /// <summary>
+        /// Tidskonstanten för vridningen mot hastigheten, i sekunder: på den tiden har 63 % av vinkeln mellan gångriktningen
+        /// och hastigheten vridits bort, så att kroppen vänder mjukt över några steg i stället för direkt.
+        /// </summary>
+        public const float SteerSeconds = 0.3f;
+
+        /// <summary>
+        /// Den lägsta vågräta fart, i m/s, som kroppen vänder efter. Långsammare behåller den sin senaste riktning, så att
+        /// den inte snurrar runt när den står still och hastighetens riktning bara är brus.
+        /// </summary>
+        public const float MinSteerSpeed = 0.05f;
+
+        private float _steer;                  // radianer, se Steer
+        private double _steeredAt = double.NaN; // tiden för det delsteg som kroppen senast vände i
+
+        /// <summary>
+        /// Hur mycket hela rörelsen är vriden runt den lodräta axeln utöver varvens egen vridning, i radianer, mellan −π och
+        /// π: ledernas mål och förflyttningen längs filens väg vrids lika mycket. Ändras av styrningen efter hastigheten,
+        /// se <see cref="FollowVelocity"/>; kan sättas, t.ex. när ett sparat läge ställs tillbaka.
+        /// </summary>
+        public float Steer
+        {
+            get => _steer;
+            set
+            {
+                float steer = float.IsFinite(value) ? Wrap(value) : 0f;
+                if (steer == _steer) return;
+                _steer = steer;
+                _poseFrame = long.MinValue; // ställningarna räknas om med den nya vridningen
+            }
+        }
+
         /// <summary>Antalet bildrutor i filen, alltså i varje varv.</summary>
         public int FrameCount => _frameCount;
 
@@ -166,6 +234,7 @@ namespace VerletMotionCore
             _poseTo = new Vector3[_joints.Length];
             _targets = new Vector3[_joints.Length];
             _beforeJump = new Vector3[_joints.Length];
+            _jumpLeft = new Vector3[_joints.Length];
             _frameCount = Math.Max(1, motion.Frames.Count);
             _offsets = new Vector3[]?[_frameCount];
             _rootPath = new Vector3[_frameCount];
@@ -199,11 +268,15 @@ namespace VerletMotionCore
             int rounds = Math.Max(1, _simulation.SolverIterations);
             float alpha = strength >= 1f ? 1f : 1f - MathF.Pow(1f - strength, 1f / rounds);
 
+            SteerTowardsVelocity();
             JumpAtNewLoop();
+            ContinueJump();
             Walk();
 
             Targets();
             float wRoot = _root.InverseMass;
+            // Varje varv får flytta en Verlet en del av gränsen per delsteg, så att hela delsteget håller sig inom den.
+            float maxMove = MaxMovePerSubStep > 0f ? MaxMovePerSubStep / rounds : float.PositiveInfinity;
             for (int i = 0; i < _joints.Length; i++)
             {
                 var joint = _joints[i];
@@ -212,8 +285,37 @@ namespace VerletMotionCore
                 if (wSum <= 0f) continue;
                 Vector3 error = _targets[i] - (joint.Position - _root.Position);
                 Vector3 correction = error * (alpha / wSum);
+                // Den Verlet som flyttas längst, leden eller roten, får inte flyttas längre än gränsen.
+                float longest = correction.Length() * MathF.Max(wJoint, wRoot);
+                if (longest > maxMove) correction *= maxMove / longest;
                 joint.Position += correction * wJoint;
                 _root.Position -= correction * wRoot;
+            }
+        }
+
+        /// <summary>Kortar <paramref name="move"/> så att den är högst <paramref name="max"/> lång.</summary>
+        private static Vector3 Clamp(Vector3 move, float max)
+        {
+            float length = move.Length();
+            return length > max && length > 0f ? move * (max / length) : move;
+        }
+
+        /// <summary>
+        /// Sist i varje delsteg, efter alla constraints: en Verlet i kroppen som går fortare än <see cref="MaxSpeed"/> får
+        /// sin förflyttning under delsteget kortad till den farten, i samma riktning, genom att förra positionen flyttas.
+        /// Positionen ändras inte, så inga constraints bryts.
+        /// </summary>
+        private void LimitSpeed()
+        {
+            float max = MaxSpeed;
+            if (!(max > 0f)) return;
+            float maxStep = max * _simulation.SubStepLength;
+            foreach (var verlet in _joints.Append(_root))
+            {
+                if (verlet.InverseMass <= 0f) continue;
+                Vector3 step = verlet.Position - verlet.PreviousPosition;
+                float length = step.Length();
+                if (length > maxStep) verlet.PreviousPosition = verlet.Position - step * (maxStep / length);
             }
         }
 
@@ -240,6 +342,35 @@ namespace VerletMotionCore
                 Vector3 own = verlet.Position - verlet.PreviousPosition - common;
                 verlet.Position = verlet.PreviousPosition + common + own * keep;
             }
+        }
+
+        /// <summary>
+        /// Vänder gångriktningen mot kroppens hastighet, en gång per delsteg, när <see cref="FollowVelocity"/> är på.
+        /// Hastigheten är medelvärdet av rotens och ledernas hastigheter (Verlet.Velocity, från förra delsteget), samma
+        /// som editorns svarta pil på kroppens omslutande Verlet, och bara dess vågräta del, x och z, räknas.
+        /// Gångriktningen är riktningen för varvets steg längs filens väg, med varvets vridning och den nuvarande
+        /// <see cref="Steer"/>. Vinkeln mellan dem minskas med 1 − exp(−delsteg / <see cref="SteerSeconds"/>), så att
+        /// kroppen vänder mjukt. Under <see cref="MinSteerSpeed"/>, eller när filen inte går någonstans, ändras inget,
+        /// och kroppen behåller sin senaste riktning.
+        /// </summary>
+        private void SteerTowardsVelocity()
+        {
+            double now = _simulation.Time;
+            if (now == _steeredAt) return;
+            _steeredAt = now;
+            if (!FollowVelocity || _frameCount <= 1) return;
+
+            Vector3 walk = Flat(Vector3.Transform(_loopStep, Turn(Loop)));
+            if (walk.LengthSquared() < 1e-12f) return;
+
+            Vector3 sum = _root.Velocity;
+            foreach (var joint in _joints) sum += joint.Velocity;
+            Vector3 velocity = Flat(sum / (_joints.Length + 1));
+            if (!(velocity.Length() >= MinSteerSpeed)) return;
+
+            float error = Wrap(MathF.Atan2(velocity.X, velocity.Z) - MathF.Atan2(walk.X, walk.Z));
+            float share = 1f - MathF.Exp(-_simulation.SubStepLength / SteerSeconds);
+            Steer = _steer + error * share;
         }
 
         /// <summary>
@@ -284,8 +415,16 @@ namespace VerletMotionCore
         private Vector3 PathOf(long played)
         {
             long loop = LoopOf(played);
-            return LoopStart(loop) + Vector3.Transform(RootAt(FrameOf(played)), Turn(loop));
+            return InPlane(LoopStart(loop) + Vector3.Transform(RootAt(FrameOf(played)), Turn(loop)));
         }
+
+        /// <summary>
+        /// En rörelse i planet z = 0 (SceneMotion.Planar), som KeepInPlane håller kroppen i, hålls där även när den vrids
+        /// runt Y-axeln av <see cref="Steer"/>: z tas bort, så att den vridna ställningen och vägen ses från sidan. Utan det
+        /// pekade målen och hoppet till ett nytt varv ut ur planet, och KeepInPlane tryckte tillbaka lederna med stötar på
+        /// tiotals m/s. Andra rörelser ändras inte.
+        /// </summary>
+        private Vector3 InPlane(Vector3 v) => _motion.Planar ? new Vector3(v.X, v.Y, 0f) : v;
 
         /// <summary>
         /// När ett nytt varv börjar flyttas varje led direkt lika mycket som dess mål flyttas från sista bildrutan
@@ -299,20 +438,43 @@ namespace VerletMotionCore
             long? before = _loop;
             _loop = loop;
             if (before is not { } last || loop != last + 1 || _frameCount <= 1) return;
-            _jumpedAt = _simulation.Time;
-            _settleCalls = 0;
             long first = loop * _frameCount;
             var from = new Vector3[_joints.Length];
             var to = new Vector3[_joints.Length];
             Pose(first - 1, from);
             Pose(first, to);
+            // Hoppet görs av ContinueJump, högst MaxMovePerSubStep per delsteg.
+            for (int i = 0; i < _joints.Length; i++) _jumpLeft[i] += to[i] - from[i];
+        }
+
+        /// <summary>
+        /// Flyttar varje led en bit av det som är kvar av hoppet till det nya varvet, en gång per delsteg: högst
+        /// <see cref="MaxMovePerSubStep"/>, så att ett långt hopp sprids över några delsteg i stället för att göras på ett.
+        /// Positionen och förra positionen flyttas lika mycket, så att hoppet i sig inte blir en hastighet, och
+        /// <see cref="SettleAfterJump"/> tar efter delsteget bort den hastighet som de andra constraints annars ger.
+        /// </summary>
+        private void ContinueJump()
+        {
+            double now = _simulation.Time;
+            if (now == _jumpedAt) return;
+            float max = MaxMovePerSubStep > 0f ? MaxMovePerSubStep : float.PositiveInfinity;
+            bool any = false;
             for (int i = 0; i < _joints.Length; i++)
             {
-                if (_joints[i].InverseMass <= 0f) continue;
-                _beforeJump[i] = _joints[i].Position - _joints[i].PreviousPosition;
-                Vector3 jump = to[i] - from[i];
-                _joints[i].Position += jump;
-                _joints[i].PreviousPosition += jump;
+                if (_jumpLeft[i] == Vector3.Zero) continue;
+                if (_joints[i].InverseMass <= 0f) { _jumpLeft[i] = Vector3.Zero; continue; }
+                if (!any)
+                {
+                    any = true;
+                    _jumpedAt = now;
+                    _settleCalls = 0;
+                    for (int k = 0; k < _joints.Length; k++) _beforeJump[k] = _joints[k].Position - _joints[k].PreviousPosition;
+                }
+                Vector3 piece = Clamp(_jumpLeft[i], max);
+                _jumpLeft[i] -= piece;
+                if (_jumpLeft[i].LengthSquared() < 1e-12f) _jumpLeft[i] = Vector3.Zero;
+                _joints[i].Position += piece;
+                _joints[i].PreviousPosition += piece;
             }
         }
 
@@ -325,7 +487,23 @@ namespace VerletMotionCore
 
         private sealed class Settle(MotionConstraint drive) : Constraint(drive.A, drive.B)
         {
-            public override void Solve() => drive.SettleAfterJump();
+            public override void Solve() => drive.EndOfIteration();
+        }
+
+        // Hur många gånger EndOfIteration har anropats i delsteget, och i vilket delsteg.
+        private int _endCalls;
+        private double _endAt = double.NaN;
+
+        /// <summary>
+        /// Sist i varje varv av constraints. Efter det sista varvet i delsteget: först <see cref="SettleAfterJump"/>, om
+        /// lederna hoppade i delsteget, och sedan <see cref="LimitSpeed"/>.
+        /// </summary>
+        private void EndOfIteration()
+        {
+            double now = _simulation.Time;
+            if (now != _endAt) { _endAt = now; _endCalls = 0; }
+            SettleAfterJump();
+            if (++_endCalls == Math.Max(1, _simulation.SolverIterations)) LimitSpeed();
         }
 
         /// <summary>
@@ -398,12 +576,12 @@ namespace VerletMotionCore
             int frame = FrameOf(played);
             var current = Offsets(frame);
             var turn = Turn(loop);
-            for (int i = 0; i < pose.Length; i++) pose[i] = Vector3.Transform(current[i], turn);
+            for (int i = 0; i < pose.Length; i++) pose[i] = InPlane(Vector3.Transform(current[i], turn));
         }
 
-        /// <summary>Vridningen för ett varv kring den lodräta axeln.</summary>
+        /// <summary>Vridningen för ett varv kring den lodräta axeln, plus styrningens vridning, se <see cref="Steer"/>.</summary>
         private Quaternion Turn(long loop) =>
-            Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(loop * (double)_turnPerLoop % (2 * Math.PI)));
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(loop * (double)_turnPerLoop % (2 * Math.PI)) + _steer);
 
         /// <summary>Var ett varvs bildruta 0 har sin rot i sidled, räknat från första varvets: varvens steg i rad.</summary>
         private Vector3 LoopStart(long loop)
@@ -452,6 +630,7 @@ namespace VerletMotionCore
             _loop = LoopOf(played);
             _walkedAt = double.NaN;
             _dampedAt = double.NaN;
+            Array.Clear(_jumpLeft);
         }
 
         /// <summary>
@@ -465,6 +644,9 @@ namespace VerletMotionCore
             _loop = null;
             _walkedAt = double.NaN;
             _dampedAt = double.NaN;
+            _steeredAt = double.NaN;
+            _endAt = double.NaN;
+            Array.Clear(_jumpLeft);
         }
 
         /// <summary>Rotens plats i sidled i en bildruta i filen, i meter, räknat från bildruta 0.</summary>

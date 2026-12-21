@@ -15,8 +15,6 @@ namespace VerletEditor
 
         internal SceneVerlet? _pendingFirst;   // för inuti och utanför: den yttre, t.ex. skålen
 
-        internal SceneVerlet? _pendingJoint;   // för vinkel: ledpunkten, den andra som klickades
-
         internal int _pendingAdded;            // hur många constraints som lagts till mot den yttre
 
         /// <summary>Börjar lägga till en constraint: användaren klickar sedan på två Verlets. Esc avbryter.</summary>
@@ -24,27 +22,27 @@ namespace VerletEditor
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
-            if (_owner.Scene.Verlets.Count < (type == SceneConstraintType.Angle ? 3 : 2))
+            // Vinkel: exakt tre Verlets måste vara markerade, och den som markerades i mitten är ledpunkten.
+            // Annars visas ett felmeddelande och ingen constraint skapas.
+            if (type == SceneConstraintType.Angle)
             {
-                _owner.SetStatusMessage(type == SceneConstraintType.Angle
-                    ? "Det behövs minst tre Verlets för en vinkel."
-                    : "Det behövs minst två Verlets för en constraint.");
-                return;
-            }
-
-            // Vinkel med tre markerade Verlets: den som markerades i mitten är ledpunkten, direkt.
-            if (type == SceneConstraintType.Angle && _owner.Selection._selectedVerlets.Count == 3)
-            {
-                if (_owner.Adding.Rules.TryAddAngle(_owner.Selection._selectedVerlets[0], _owner.Selection._selectedVerlets[1], _owner.Selection._selectedVerlets[2], out var problem) is { } added)
+                var selected = _owner.Selection._selectedVerlets;
+                if (selected.Count != 3)
+                {
+                    _owner.ReportError($"Markera exakt tre Verlets för en vinkel, inte {selected.Count}: en ändpunkt, ledpunkten och den andra ändpunkten, i den ordningen. Ingen vinkel skapades.");
+                    return;
+                }
+                if (_owner.Adding.Rules.TryAddAngle(selected[0], selected[1], selected[2], out var problem) is { } added)
                     _owner.Selection.Selected = added;
                 else
                     _owner.ReportError(problem!);
                 _owner.Invalidate();
                 return;
             }
-            if (type == SceneConstraintType.Angle && _owner.Selection._selectedVerlets.Count > 3)
+
+            if (_owner.Scene.Verlets.Count < 2)
             {
-                _owner.ReportError($"Markera exakt tre Verlets för en vinkel, inte {_owner.Selection._selectedVerlets.Count}: en ändpunkt, ledpunkten och den andra ändpunkten, i den ordningen.");
+                _owner.SetStatusMessage("Det behövs minst två Verlets för en constraint.");
                 return;
             }
 
@@ -84,7 +82,6 @@ namespace VerletEditor
             {
                 SceneConstraintType.Distance => "Add constraint fast avstånd: klicka på första Verleten. Esc avbryter.",
                 SceneConstraintType.Inside => "Add constraint inuti: klicka på en Verlet, och sedan på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc avbryter.",
-                SceneConstraintType.Angle => "Add constraint vinkel: klicka på den första ändpunkten, sedan på ledpunkten och sist på den andra ändpunkten. Esc avbryter.",
                 _ => $"Add constraint {SceneView.NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter."
             });
             _owner.Focus();
@@ -127,59 +124,9 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
-        /// <summary>
-        /// Ett klick medan en vinkel läggs till: först den ena ändpunkten, sedan ledpunkten och sist den
-        /// andra ändpunkten. Efter det tredje klicket läggs vinkeln till och markeras.
-        /// </summary>
-        private void PickForAngle(SceneVerlet verlet)
-        {
-            if (_pendingFirst == null)
-            {
-                _pendingFirst = verlet;
-                _owner.SetStatusMessage($"Verlet {verlet.Id} är den första ändpunkten: klicka på ledpunkten. Esc avbryter.");
-            }
-            else if (_pendingJoint == null)
-            {
-                if (ReferenceEquals(verlet, _pendingFirst))
-                {
-                    _owner.SetStatusMessage($"Verlet {verlet.Id} är redan vald. Klicka på ledpunkten, eller Esc.");
-                    return;
-                }
-                _pendingJoint = verlet;
-                _owner.SetStatusMessage($"Verlet {verlet.Id} är ledpunkten: klicka på den andra ändpunkten. Esc avbryter.");
-            }
-            else
-            {
-                if (ReferenceEquals(verlet, _pendingFirst) || ReferenceEquals(verlet, _pendingJoint))
-                {
-                    _owner.SetStatusMessage($"Verlet {verlet.Id} är redan vald. Klicka på den andra ändpunkten, eller Esc.");
-                    return;
-                }
-                if (_owner.Adding.Rules.TryAddAngle(_pendingFirst, _pendingJoint, verlet, out var problem) is { } added)
-                {
-                    string message = _owner.StatusMessage;
-                    _pendingConstraint = null;
-                    _pendingFirst = null;
-                    _pendingJoint = null;
-                    _owner.Selection.Selected = added;
-                    _owner.SetStatusMessage(message);
-                }
-                else
-                {
-                    _owner.ReportError(problem! + " Klicka på en annan ändpunkt, eller Esc.");
-                }
-            }
-            _owner.Invalidate();
-        }
-
         internal void PickForConstraint(SceneVerlet verlet, SceneConstraintType type)
         {
             if (_owner.Scene == null) return;
-            if (type == SceneConstraintType.Angle)
-            {
-                PickForAngle(verlet);
-                return;
-            }
             if (_pendingFirst == null)
             {
                 _pendingFirst = verlet;

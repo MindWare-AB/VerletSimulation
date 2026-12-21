@@ -33,6 +33,9 @@ namespace VerletCore
         /// <summary>Rörelsen (MotionConstraint): vit, så att den inte förväxlas med någon av de andra.</summary>
         public static readonly Color Motion = Color.FromArgb(255, 255, 255);
 
+        /// <summary>Hastighetspilen från mitten av en Verlet med inre Verlets, och dess text med x, y och z: svart.</summary>
+        public static readonly Color Velocity = Color.FromArgb(0, 0, 0);
+
         /// <summary>Axlarna x, y och z i editorns hörn: röd, grön och blå.</summary>
         public static readonly Color AxisX = Color.FromArgb(255, 0, 0), AxisY = Color.FromArgb(0, 255, 0), AxisZ = Color.FromArgb(0, 0, 255);
 

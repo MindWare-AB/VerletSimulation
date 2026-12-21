@@ -196,6 +196,79 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        // ---- Flytta in i en annan Verlet ----
+
+        /// <summary>
+        /// Varför <paramref name="verlet"/> inte kan läggas in i <paramref name="target"/>, eller null om den kan det.
+        /// Den kan inte läggas i sig själv eller i någon av sina egna inre Verlets, på någon nivå, eftersom den då skulle
+        /// innehålla sig själv. En Verlet inuti en låst Verlet kan inte flyttas, en låst Verlet tar inte emot något, och
+        /// inte heller en omslutande Verlet runt en kropp, som vid Paste.
+        /// </summary>
+        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet target)
+        {
+            if (_owner.Scene == null) return "Det finns ingen scen.";
+            if (ReferenceEquals(verlet, target) || verlet.Id == target.Id)
+                return $"Verlet {verlet.Id} kan inte läggas i sig själv.";
+            if (_owner.Composites.DescendantsOf([verlet]).Any(v => v.Id == target.Id))
+                return $"Verlet {target.Id} ligger inuti Verlet {verlet.Id}, så Verlet {verlet.Id} kan inte läggas i den.";
+            if (verlet.Parent == target.Id)
+                return $"Verlet {verlet.Id} ligger redan i Verlet {target.Id}.";
+            if (_owner.Locks.MoveBlocked(verlet) is { } blocked) return blocked;
+            if (_owner.Locks.IsLocked(target))
+                return $"Verlet {target.Id} är låst och tar inte emot något. Lås upp den med Verlet > Unlock.";
+            if (target.Enclosing)
+                return $"Verlet {target.Id} omsluter en kropp och tar inte emot något mer.";
+            return null;
+        }
+
+        /// <summary>
+        /// Lägger <paramref name="verlet"/>, med allt den innehåller, in som en inre Verlet i <paramref name="target"/>,
+        /// som när man drar den till en annan Verlet i trädet. Den får <paramref name="target"/> som förälder och en
+        /// constraint inuti mot den, som vid Paste. Constraints inuti eller utanför mellan de två tas bort först, liksom
+        /// constrainten inuti mot den förra föräldern, som den inte längre ligger i. Andra constraints, t.ex. fast avstånd
+        /// till Verlets utanför, finns kvar. Den flyttas sedan, med sina inre Verlets och utan att vridas, till en ledig
+        /// plats i <paramref name="target"/>, se <see cref="FreeSpotForBody"/>. Den flyttade markeras. Returnerar varför
+        /// det inte gick, se <see cref="MoveIntoProblem"/>, eller null.
+        /// </summary>
+        public string? MoveInto(SceneVerlet verlet, SceneVerlet target)
+        {
+            if (MoveIntoProblem(verlet, target) is { } problem)
+            {
+                _owner.SetStatusMessage(problem);
+                return problem;
+            }
+            var scene = _owner.Scene!;
+            _owner.Adding.CancelPending();
+
+            int? oldParent = verlet.Parent;
+            bool Between(SceneConstraint c, int a, int b) => (c.A == a && c.B == b) || (c.A == b && c.B == a);
+            int removed = scene.Constraints.RemoveAll(c =>
+                (c.Type is SceneConstraintType.Inside or SceneConstraintType.Outside && Between(c, verlet.Id, target.Id)) ||
+                (c.Type == SceneConstraintType.Inside && oldParent is int p && c.A == verlet.Id && c.B == p));
+
+            var moved = _owner.Composites.WithDescendants([verlet]);
+            var (spot, free) = FreeSpotForBody(verlet.Position, verlet.Radius, target);
+            var shift = spot - verlet.Position;
+            foreach (var v in moved) v.Position += shift;
+
+            verlet.Parent = target.Id;
+            scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = verlet.Id, B = target.Id });
+
+            string note = verlet.Radius > target.Radius
+                ? $" Verlet {target.Id} är för liten ({target.Radius:0.###} m mot {verlet.Radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större."
+                : !free ? $" Det fanns ingen ledig plats i Verlet {target.Id}, så Verlet {verlet.Id} ligger i dess mitt." : "";
+            string from = oldParent is int old ? $" från Verlet {old}" : "";
+            _owner.SetStatusMessage($"Verlet {verlet.Id} flyttades{from} in i Verlet {target.Id}, med {moved.Count - 1} inre Verlets." +
+                                    (removed > 0 ? $" {removed} constraints inuti eller utanför togs bort." : "") + note);
+
+            _owner.Composites.ResetCompositePositions();
+            _owner.Selection.SetSelection([verlet], [], verlet);
+            _owner.Viewport.GrowToFit();
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+            return null;
+        }
+
         /// <summary>
         /// Gör en kopia av varje markerad Verlet, med nytt id och samma egenskaper, förskjuten i vyns plan
         /// med den största radien bland dem, så att kopiorna syns bredvid originalen. Kopiorna får också

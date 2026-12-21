@@ -40,14 +40,13 @@ namespace VerletEditor
             Vector2.Distance(_owner.Viewport.ToPlane(at), _owner.Viewport.PlaneOf(verlet.Position));
 
         /// <summary>
-        /// Förra klicket på en Verlet: var det var, vilka Verlets som innehöll punkten, vilken av dem som
-        /// valdes och om det var ett Ctrl-klick. Ett nytt likadant klick på samma punkt går vidare till
-        /// nästa större Verlet.
+        /// Förra klicket: var det var, allt som låg under punkten (se SceneHitTester.ObjectsAt), vilket av det som
+        /// valdes och om det var ett Ctrl-klick. Ett nytt likadant klick på samma punkt går vidare till nästa.
         /// </summary>
-        private (Point at, List<SceneVerlet> candidates, int index, bool ctrl)? _clickCycle;
+        private (Point at, List<object> candidates, int index, bool ctrl)? _clickCycle;
 
-        /// <summary>Den större Verlet som ett klick växlar till när musknappen släpps, om musen inte flyttats.</summary>
-        private SceneVerlet? _pendingCycle;
+        /// <summary>Det som ett klick växlar till när musknappen släpps, om musen inte flyttats.</summary>
+        private object? _pendingCycle;
 
         private Point _mouseDownAt;
 
@@ -81,17 +80,14 @@ namespace VerletEditor
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
 
         /// <summary>
-        /// Vilken Verlet ett klick på en Verlet ska gälla: den minsta som innehåller punkten, eller, om
-        /// förra klicket var likadant och på samma punkt, nästa större, och efter den största den minsta igen.
-        /// Ger också den Verlet som förra klicket gällde, om det här klicket går vidare från den.
+        /// Vad ett klick ska gälla: det första under punkten, en constraint vars streck klicket är på och annars den
+        /// innersta Verleten, eller, om förra klicket var likadant och på samma punkt, nästa, och efter det sista det
+        /// första igen. Ger också det som förra klicket gällde, om det här klicket går vidare från det.
         /// </summary>
-        private SceneVerlet CycleClick(Point at, SceneVerlet hit, bool ctrl, out SceneVerlet? previous)
+        private object CycleClick(Point at, List<object> candidates, bool ctrl, out object? previous)
         {
             previous = null;
-            var candidates = _owner.HitTester.VerletsContaining(at);
-            int index = candidates.IndexOf(hit);
-            if (index < 0) { _clickCycle = null; return hit; }
-
+            int index = 0;
             if (_clickCycle is { } last && last.ctrl == ctrl &&
                 SceneHitTester.Distance(new PointF(last.at.X, last.at.Y), at) <= SamePointPixels &&
                 last.candidates.SequenceEqual(candidates))
@@ -157,32 +153,30 @@ namespace VerletEditor
                 return;
             }
 
-            var hit = _owner.HitTester.HitTest(e.Location);
+            // Allt under pekaren, i klickordning: constraint-streck som klicket är på först, sedan Verlets inifrån och ut.
+            var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
             _dragMoved = false;
 
-            // Där ingen Verlet finns vrider ett drag vyn, se SceneViewport.RotateBy. Ett klick på en tom plats utan att
-            // musen dras avmarkerar, som förut, men först när knappen släpps, så att markeringen behålls när vyn vrids.
+            // Där ingen Verlet finns, och på ett constraint-streck, vrider ett drag vyn, se SceneViewport.RotateBy. Ett
+            // klick på en tom plats utan att musen dras avmarkerar, men först när knappen släpps, så att markeringen
+            // behålls när vyn vrids.
             _rotate = null;
             _rotated = false;
             _clearOnClick = false;
-            if (hit is not SceneVerlet)
+            _mouseDownAt = e.Location;
+            if (candidates.Count == 0)
             {
                 _rotate = (e.Location, RotationPivot());
-                _mouseDownAt = e.Location;
                 _clickCycle = null;
-                if (hit == null)
-                {
-                    _clearOnClick = !ctrl;
-                    return;
-                }
+                _clearOnClick = !ctrl;
+                return;
             }
 
-            // Ett klick på en punkt som ligger inuti flera Verlets gäller den minsta, och ett nytt klick
-            // på samma punkt nästa större. Ctrl-klick följer samma regler.
-            SceneVerlet? previous = null;
-            if (hit is SceneVerlet clickedVerlet) hit = CycleClick(e.Location, clickedVerlet, ctrl, out previous);
-            else _clickCycle = null;
+            // Det första under punkten markeras, och ett nytt klick på samma punkt går vidare till nästa, även från en
+            // constraint till Verleten den ligger i. Ctrl-klick följer samma regler.
+            var hit = CycleClick(e.Location, candidates, ctrl, out var previous);
+            if (hit is not SceneVerlet) _rotate = (e.Location, RotationPivot());
 
             if (ctrl)
             {
@@ -199,16 +193,17 @@ namespace VerletEditor
             // utan att musen flyttats: trycker man på samma punkt för att dra det markerade dras det i stället.
             _mouseDownAt = e.Location;
             _pendingCycle = null;
-            if (previous != null && !ReferenceEquals(previous, hit) && hit is SceneVerlet next)
+            if (previous != null && !ReferenceEquals(previous, hit))
             {
-                if (_owner.Selection._selectedVerlets.Contains(previous))
+                if (previous is SceneVerlet previousVerlet && _owner.Selection._selectedVerlets.Contains(previousVerlet))
                 {
-                    _pendingCycle = next;
+                    _pendingCycle = hit;
+                    _rotate = null; // ett drag flyttar det markerade, inte vyn
                     var startPlane = _owner.Viewport.ToPlane(e.Location);
                     _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
                     return;
                 }
-                _owner.Selection.Selected = next;
+                _owner.Selection.Selected = hit;
             }
             // Ett klick på en Verlet som redan är markerad behåller hela markeringen, så att alla kan dras.
             else if (!(hit is SceneVerlet clicked && _owner.Selection._selectedVerlets.Contains(clicked)))

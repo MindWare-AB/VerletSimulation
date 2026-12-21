@@ -59,51 +59,66 @@ namespace VerletEditor
             return hits.FirstOrDefault(h => !hits.Any(other => Encloses(h, other))) ?? hits.FirstOrDefault();
         }
 
+        /// <summary>Det som ett klick markerar: det första i <see cref="ObjectsAt"/>, eller null på en tom plats.</summary>
+        internal object? HitTest(Point screen) => ObjectsAt(screen).FirstOrDefault();
+
         /// <summary>
-        /// Det som ett klick markerar. Först synliga constraint-streck, även där de går över Verlets, så att
-        /// en constraint mellan två Verlets som nuddar varandra går att markera. Nära ändarna, alltså nära
-        /// Verletens mitt, går Verleten före, så att den fortfarande går att markera och dra. Sedan den
-        /// innersta och minsta Verlet som innehåller punkten, även en inre Verlet i en sammansatt Verlet, så att ett
-        /// klick på en behållares yta utanför de inre markerar behållaren; ett nytt klick på samma punkt går vidare
-        /// till nästa nivå utåt, se CycleClick.
+        /// Allt som ligger under punkten, i den ordning som klick på samma ställe markerar det, se CycleClick:
+        /// <list type="number">
+        /// <item>Constraints vars streck eller vinkelbåge punkten ligger på eller nära, det närmaste först. Alla synliga
+        /// constraints räknas, även inside-streck inuti en omslutande eller sammansatt Verlet och constraints mellan
+        /// lederna i en kropp, så att ett klick på strecket markerar constrainten och inte Verleten som strecket ligger i.</item>
+        /// <item>Verlets som innehåller punkten, den innersta och minsta först och sedan utåt. Ligger punkten alldeles vid
+        /// den innersta Verletens mitt kommer den Verleten allra först, före alla streck.</item>
+        /// <item>Constraints där punkten ligger alldeles vid en ände, alltså vid en Verlets mitt. Där går Verleten före,
+        /// så att en led där många streck möts fortfarande markeras och dras med ett klick; nästa klick tar strecket.</item>
+        /// </list>
         /// </summary>
-        internal object? HitTest(Point screen)
+        internal List<object> ObjectsAt(Point screen)
         {
-            if (_owner.Scene == null) return null;
-            var inner = _owner.Composites.InnerIds();
+            if (_owner.Scene == null) return [];
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             float tolerance = MathF.Max(HandlePixels * 0.75f, _owner.Renderer.LineWidth * 2f);
-            // Constraints inuti en sammansatt Verlet kan inte markeras, bara den sammansatta själv.
             var visible = _owner.Scene.Constraints
-                .Where(c => !SceneComposites.IsInternal(c, inner) && (_owner.Selection.IsSelectedConstraint(c) || _owner.Renderer.IsVisible(c)))
-                .Reverse().ToList();
+                .Where(c => _owner.Selection.IsSelectedConstraint(c) || _owner.Renderer.IsVisible(c));
 
-            var composites = _owner.Composites.CompositeIds();
-            // Innanför ringen på en sammansatt Verlet är det den som träffas, så att den alltid går att dra,
-            // även där dess egna constraints ritas.
-            bool InsideComposite(SceneVerlet v) => composites.Contains(v.Id) && Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v);
-
-            // Alla constraints, även inuti, träffas på strecket mellan mittpunkterna.
+            var onLine = new List<(SceneConstraint c, float distance)>();
+            var atEnd = new List<(SceneConstraint c, float distance)>();
             foreach (var c in visible)
             {
-                // Vinkel: på bågen vid ledpunkten.
+                // Vinkel: på bågen vid ledpunkten. Är bågen liten i vyn ligger den nära ledens mitt, och där går leden före.
                 if (c.Type == SceneConstraintType.Angle)
                 {
-                    if (_owner.Renderer.ArcOf(c, byId) is { } arc && SceneRenderer.OnArc(arc, screen, tolerance) &&
-                        !(byId.TryGetValue(c.Joint!.Value, out var joint) && InsideComposite(joint)))
-                        return c;
+                    if (_owner.Renderer.ArcOf(c, byId) is { } arc && SceneRenderer.OnArc(arc, screen, tolerance))
+                    {
+                        bool nearJoint = c.Joint is int jointId && byId.TryGetValue(jointId, out var joint) &&
+                            Distance(_owner.Viewport.ToScreen(joint), screen) <= EndZone(joint, tolerance);
+                        (nearJoint ? atEnd : onLine).Add((c, 0f));
+                    }
                     continue;
                 }
+                // Övriga: på strecket mellan mittpunkterna.
                 if (!byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) continue;
                 PointF a = _owner.Viewport.ToScreen(va), b = _owner.Viewport.ToScreen(vb);
-                if (DistanceToSegment(screen, a, b) > tolerance) continue;
-                if (Distance(a, screen) <= EndZone(va, tolerance) || Distance(b, screen) <= EndZone(vb, tolerance)) continue;
-                if (InsideComposite(va) || InsideComposite(vb)) continue;
-                return c;
+                float distance = DistanceToSegment(screen, a, b);
+                if (distance > tolerance) continue;
+                bool nearEnd = Distance(a, screen) <= EndZone(va, tolerance) || Distance(b, screen) <= EndZone(vb, tolerance);
+                (nearEnd ? atEnd : onLine).Add((c, distance));
             }
 
-            // Sedan den innersta och minsta Verlet som innehåller punkten, även en inre Verlet, en behållare eller en sammansatt.
-            return VerletsContaining(screen).FirstOrDefault();
+            var verlets = VerletsContaining(screen);
+            var result = new List<object>();
+            // Alldeles vid mitten av den innersta Verleten går den före alla streck, även ett streck mellan andra Verlets
+            // som råkar gå där, så att en led alltid kan tas tag i och dras.
+            if (verlets.Count > 0 && Distance(_owner.Viewport.ToScreen(verlets[0]), screen) <= EndZone(verlets[0], tolerance))
+            {
+                result.Add(verlets[0]);
+                verlets.RemoveAt(0);
+            }
+            result.AddRange(onLine.OrderBy(h => h.distance).Select(h => h.c));
+            result.AddRange(verlets);
+            result.AddRange(atEnd.OrderBy(h => h.distance).Select(h => h.c));
+            return result;
         }
 
         /// <summary>
@@ -145,8 +160,13 @@ namespace VerletEditor
                 .ToList();
         }
 
-        /// <summary>Området runt en Verlets mitt där ett klick på ett constraint-streck tar Verleten i stället.</summary>
-        private float EndZone(SceneVerlet verlet, float tolerance) => MathF.Max(2f * tolerance, _owner.Viewport.ScreenRadius(verlet) * 0.4f);
+        /// <summary>
+        /// Området runt en Verlets mitt där ett klick på ett constraint-streck tar Verleten före strecket. Det är litet,
+        /// högst tre gånger träffavståndet, även för en stor Verlet, så att ett inside-streck som går till en stor
+        /// omslutande Verlets mitt går att klicka på nästan hela vägen.
+        /// </summary>
+        private float EndZone(SceneVerlet verlet, float tolerance) =>
+            MathF.Max(2f * tolerance, MathF.Min(_owner.Viewport.ScreenRadius(verlet) * 0.4f, 3f * tolerance));
 
         internal static float Distance(PointF a, Point b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 

@@ -29,10 +29,28 @@ namespace VerletEditor
         // Rullningslisternas upplösning: hela det område man kan rulla över motsvarar så många steg.
         private const int ScrollResolution = 10000;
 
+        // Zoomreglaget i statusraden: en TrackBar i en ToolStripControlHost. De skapas här och inte i
+        // InitializeComponent, eftersom Visual Studios designer inte kan spara en ToolStripControlHost och gör om den
+        // till en TrackBar direkt i statusraden, som inte går att bygga.
+        private readonly TrackBar zoomTrackBar;
+        private readonly ToolStripControlHost zoomHost;
+
         /// <param name="scenePath">En scenfil att öppna från start, eller null för en tom scen.</param>
         public EditorForm(string? scenePath = null)
         {
             InitializeComponent();
+
+            zoomTrackBar = new TrackBar { AutoSize = false, Name = "zoomTrackBar", Size = new Size(160, 22), TickStyle = TickStyle.None };
+            zoomHost = new ToolStripControlHost(zoomTrackBar)
+            {
+                AutoSize = false,
+                Name = "zoomHost",
+                Size = new Size(160, 22),
+                ToolTipText = "Zoom: förstorar och förminskar vyn"
+            };
+            statusStrip.Items.Add(zoomHost);
+            // Bakgrunden sätts här och inte i designern, som annars skriver in färgen som ett fast värde.
+            sceneView.BackColor = VerletCore.ColorScheme.Background;
 
             sceneView.NewVerletFactory = () => _newVerlet.CopyProperties();
             sceneView.SelectionChanged += (_, _) => UpdatePanel();
@@ -43,9 +61,11 @@ namespace VerletEditor
                 MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ViewChanged += (_, _) => UpdateViewControls();
 
+            // View > Center: vyn som vid start, utan rotation, med zoom 1 och origo mitt i vyn.
+            centerViewMenuItem.Click += (_, _) => sceneView.ResetView();
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
-            testRestPoseMenuItem.Click += (_, _) => TestRestPose();
+            restPoseMenuItem.Click += (_, _) => RestPose();
             // Test > Iterate, Step och Reset View simulerar editorns scen i huvudfönstret; se EditorForm.SceneTest.cs.
             testStepMenuItem.CheckedChanged += (_, _) => ToggleSceneTestStep();
             testResetViewMenuItem.Click += (_, _) => ResetSceneTest();
@@ -109,18 +129,18 @@ namespace VerletEditor
             sceneView.IterateTolerance = dialog.Tolerance;
         }
 
-        // ---- Test ----
+        // ---- Rörelser ----
         //
         // Test > Iterate, Step och Reset View simulerar editorns scen direkt i huvudfönstret; se EditorForm.SceneTest.cs.
         // Det finns inga separata testfönster.
 
         /// <summary>
-        /// Test > Rest Pose: läser in kroppen i skelettets (asf) viloställning, där alla vinklar är noll, i huvudfönstret,
+        /// File > Rest Pose: läser in kroppen i skelettets (asf) viloställning, där alla vinklar är noll, i huvudfönstret,
         /// som File > Import Motion men utan rörelse, så att det syns om skelettet i sig står rakt. Kroppen läggs i en ny
         /// omslutande Verlet, inuti den markerade Verleten om en är markerad; se <see cref="SceneView.AddSkeleton"/>.
         /// Scenens sparade rörelse ändras inte.
         /// </summary>
-        private void TestRestPose()
+        private void RestPose()
         {
             string? asf = AskForMotionFile("asf", "Viloställning: välj skelettet (asf)", FindMotionDataFolder() ?? "");
             if (asf == null) return;
@@ -547,7 +567,7 @@ namespace VerletEditor
         {
             if (!_dirty) return true;
             var answer = MessageBox.Show(this, "Scenen har ändringar som inte är sparade. Vill du spara dem?",
-                                         "VerletEditor", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                                         "Verlet Editor", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             return answer switch
             {
                 DialogResult.Yes => Save(),
@@ -565,7 +585,7 @@ namespace VerletEditor
         private void UpdateTitleAndStatus()
         {
             string name = _path != null ? Path.GetFileName(_path) : "Namnlös";
-            Text = $"VerletEditor – {name}{(_dirty ? " *" : "")}";
+            Text = $"Verlet Editor – {name}{(_dirty ? " *" : "")}";
 
             int pinnedCount = _scene.Verlets.Count(v => v.Pinned);
             string counts = $"{_scene.Verlets.Count} Verlets ({pinnedCount} pinned)   ·   {_scene.Constraints.Count} constraints";
@@ -664,7 +684,7 @@ namespace VerletEditor
                 .Select(o => o switch
                 {
                     SceneVerlet v => (object)new VerletProperties(v, (verlet, oldRadius) => sceneView.ScaleContents(verlet, verlet.Radius / oldRadius)),
-                    SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf),
+                    SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
                     SceneConstraint c => new ConstraintProperties(c, TryChangeType, several),
                     _ => o
                 })
