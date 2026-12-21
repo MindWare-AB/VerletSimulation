@@ -76,15 +76,21 @@ namespace VerletEditor
             showInsideMenuItem = new ToolStripMenuItem();
             showOutsideMenuItem = new ToolStripMenuItem();
             showAngleMenuItem = new ToolStripMenuItem();
+            mainSplit = new LiveSplitContainer();
             viewPanel = new Panel();
             hScrollBar = new HScrollBar();
             vScrollBar = new VScrollBar();
             sceneView = new SceneView();
             propertyGrid = new PropertyGrid();
+            propertyHeading = new Label();
             rightSplit = new SplitContainer();
             verletTree = new TreeView();
             menuStrip.SuspendLayout();
             statusStrip.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)mainSplit).BeginInit();
+            mainSplit.Panel1.SuspendLayout();
+            mainSplit.Panel2.SuspendLayout();
+            mainSplit.SuspendLayout();
             viewPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)rightSplit).BeginInit();
             rightSplit.Panel1.SuspendLayout();
@@ -372,15 +378,29 @@ namespace VerletEditor
             showAngleMenuItem.Name = "showAngleMenuItem";
             showAngleMenuItem.Text = "Show &Angle";
             //
+            // mainSplit
+            //
+            mainSplit.Dock = DockStyle.Fill;
+            mainSplit.FixedPanel = FixedPanel.Panel2;
+            mainSplit.Location = new Point(0, 24);
+            mainSplit.Name = "mainSplit";
+            mainSplit.Panel1.Controls.Add(viewPanel);
+            mainSplit.Panel1MinSize = 100;
+            mainSplit.Panel2.Controls.Add(rightSplit);
+            mainSplit.Panel2MinSize = 150;
+            mainSplit.Size = new Size(1400, 704);
+            mainSplit.SplitterDistance = 1096;
+            mainSplit.TabIndex = 1;
+            //
             // viewPanel
             //
             viewPanel.Controls.Add(sceneView);
             viewPanel.Controls.Add(vScrollBar);
             viewPanel.Controls.Add(hScrollBar);
             viewPanel.Dock = DockStyle.Fill;
-            viewPanel.Location = new Point(0, 24);
+            viewPanel.Location = new Point(0, 0);
             viewPanel.Name = "viewPanel";
-            viewPanel.Size = new Size(1100, 704);
+            viewPanel.Size = new Size(1096, 704);
             viewPanel.TabIndex = 1;
             //
             // hScrollBar
@@ -391,7 +411,7 @@ namespace VerletEditor
             //
             // vScrollBar
             //
-            vScrollBar.Dock = DockStyle.Right;
+            vScrollBar.Dock = DockStyle.Left;
             vScrollBar.Name = "vScrollBar";
             vScrollBar.TabIndex = 2;
             //
@@ -411,6 +431,18 @@ namespace VerletEditor
             propertyGrid.TabIndex = 0;
             propertyGrid.ToolbarVisible = false;
             //
+            // propertyHeading
+            //
+            propertyHeading.AutoSize = true;
+            propertyHeading.Dock = DockStyle.Top;
+            propertyHeading.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            propertyHeading.Location = new Point(0, 0);
+            propertyHeading.Name = "propertyHeading";
+            propertyHeading.Padding = new Padding(4, 4, 4, 4);
+            propertyHeading.Size = new Size(8, 28);
+            propertyHeading.TabIndex = 1;
+            propertyHeading.Visible = false;
+            //
             // verletTree
             //
             verletTree.Dock = DockStyle.Fill;
@@ -422,11 +454,12 @@ namespace VerletEditor
             //
             // rightSplit
             //
-            rightSplit.Dock = DockStyle.Right;
-            rightSplit.Location = new Point(1100, 24);
+            rightSplit.Dock = DockStyle.Fill;
+            rightSplit.Location = new Point(0, 0);
             rightSplit.Name = "rightSplit";
             rightSplit.Orientation = Orientation.Horizontal;
             rightSplit.Panel1.Controls.Add(propertyGrid);
+            rightSplit.Panel1.Controls.Add(propertyHeading);
             rightSplit.Panel2.Controls.Add(verletTree);
             rightSplit.Size = new Size(300, 704);
             rightSplit.SplitterDistance = 420;
@@ -437,8 +470,7 @@ namespace VerletEditor
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1400, 750);
-            Controls.Add(viewPanel);
-            Controls.Add(rightSplit);
+            Controls.Add(mainSplit);
             Controls.Add(statusStrip);
             Controls.Add(menuStrip);
             MainMenuStrip = menuStrip;
@@ -451,6 +483,10 @@ namespace VerletEditor
             statusStrip.ResumeLayout(false);
             statusStrip.PerformLayout();
             viewPanel.ResumeLayout(false);
+            mainSplit.Panel1.ResumeLayout(false);
+            mainSplit.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)mainSplit).EndInit();
+            mainSplit.ResumeLayout(false);
             rightSplit.Panel1.ResumeLayout(false);
             rightSplit.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)rightSplit).EndInit();
@@ -509,11 +545,13 @@ namespace VerletEditor
         private ToolStripMenuItem showInsideMenuItem;
         private ToolStripMenuItem showOutsideMenuItem;
         private ToolStripMenuItem showAngleMenuItem;
+        private LiveSplitContainer mainSplit;
         private Panel viewPanel;
         private HScrollBar hScrollBar;
         private VScrollBar vScrollBar;
         private SceneView sceneView;
         private PropertyGrid propertyGrid;
+        private Label propertyHeading;
         private SplitContainer rightSplit;
         private TreeView verletTree;
     }

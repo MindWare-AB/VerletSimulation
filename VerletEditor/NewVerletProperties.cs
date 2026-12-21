@@ -11,8 +11,11 @@ namespace VerletEditor
     /// Det som egenskapsfönstret visar när inget är markerat: egenskaperna för nästa nya Verlet, som
     /// Verlet > Add placerar. Positionen får den där man klickar, och Id får den när den läggs till.
     /// </summary>
-    public class NewVerletProperties(SceneVerlet verlet)
+    public class NewVerletProperties(SceneVerlet verlet) : ConditionalProperties
     {
+        // Massan döljs när nästa nya Verlet ska vara fäst, som för en markerad Verlet; se VerletProperties.
+        protected override bool IsShown(string propertyName) => !(propertyName == nameof(Mass) && verlet.Pinned);
+
         [Category("Ny Verlet"), DisplayName("Radie (m)")]
         [Description("Radien för nästa nya Verlet. Måste vara större än 0.")]
         public float Radius
@@ -36,7 +39,7 @@ namespace VerletEditor
             set => verlet.Color = value;
         }
 
-        [Category("Ny Verlet"), DisplayName("Pinned")]
+        [Category("Ny Verlet"), DisplayName("Pinned"), RefreshProperties(RefreshProperties.All)] // Mass döljs eller visas
         [Description("Om nästa nya Verlet ska vara fäst (pinned): den påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig.")]
         public bool Pinned
         {

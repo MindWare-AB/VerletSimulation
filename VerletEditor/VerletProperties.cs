@@ -2,9 +2,12 @@ using System.ComponentModel;
 
 namespace VerletEditor
 {
-    public class VerletProperties
+    public class VerletProperties : ConditionalProperties
     {
         private readonly SceneVerlet _verlet;
+
+        // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs.
+        protected override bool IsShown(string propertyName) => !(propertyName == nameof(Mass) && _verlet.Pinned);
 
         // Anropas med Verleten och dess förra radie när radien har ändrats, så att det som ligger inuti kan skalas.
         private readonly Action<SceneVerlet, float>? _radiusChanged;
@@ -15,9 +18,7 @@ namespace VerletEditor
             _radiusChanged = radiusChanged;
         }
 
-        [Category("Verlet"), DisplayName("Id"), ReadOnly(true)]
-        [Description("Verletens nummer i scenen. Constraints pekar ut Verlets med det.")]
-        public int Id => _verlet.Id;
+        // Id visas inte bland egenskaperna utan som rubrik ovanför fönstret, "Verlet 12"; se EditorForm.UpdatePropertyHeading.
 
         [Category("Egenskaper"), DisplayName("Radie (m)")]
         [Description("Klotets radie i meter. Måste vara större än 0.")]
@@ -34,7 +35,7 @@ namespace VerletEditor
         }
 
         [Category("Egenskaper"), DisplayName("Massa (kg)")]
-        [Description("Massa i kilogram. Måste vara större än 0. Används inte för en tung Verlet.")]
+        [Description("Massa i kilogram. Måste vara större än 0. Visas inte när Verleten är fäst (Pinned), eftersom den då är oändligt tung; värdet finns kvar och visas igen när Pinned stängs av.")]
         public float Mass
         {
             get => _verlet.Mass;
@@ -48,7 +49,7 @@ namespace VerletEditor
             set => _verlet.Color = value;
         }
 
-        [Category("Egenskaper"), DisplayName("Pinned")]
+        [Category("Egenskaper"), DisplayName("Pinned"), RefreshProperties(RefreshProperties.All)] // Mass döljs eller visas
         [Description("En fäst (pinned) Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. Den ritas som en blå ring utan fyllning, och en Verlet som inte är fäst fylls med ljusare blått inom den blå ringen; gult när den är markerad. Hette förut Heavy; äldre scenfiler med \"heavy\" läses fortfarande in.")]
         public bool Pinned
         {

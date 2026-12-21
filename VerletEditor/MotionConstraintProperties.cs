@@ -15,8 +15,21 @@ namespace VerletEditor
     /// </summary>
     public readonly record struct MotionEnergy(float SceneKinetic, float? BodyKinetic, float? BodyPotential);
 
-    public class MotionConstraintProperties
+    public class MotionConstraintProperties : ConditionalProperties
     {
+        /// <summary>
+        /// Aktuell bildruta och energin visas bara medan ett test pågår, eftersom de annars är tomma. Uppgifterna från
+        /// rörelsefilen visas bara när filen finns inläst.
+        /// </summary>
+        protected override bool IsShown(string propertyName) => propertyName switch
+        {
+            nameof(CurrentFrame) => _currentFrame() != null,
+            nameof(SceneKineticEnergy) => _energy() != null,
+            nameof(BodyKineticEnergy) or nameof(BodyPotentialEnergy) or nameof(BodyMechanicalEnergy) => _energy() is { BodyKinetic: not null },
+            nameof(Source) or nameof(MotionFile) or nameof(SkeletonFile) or nameof(Frames) or nameof(FrameRate) or nameof(Heading) => Motion != null,
+            _ => true
+        };
+
         private readonly SceneConstraint _constraint;
         private readonly Action<SceneConstraint, float> _scaleBody;
         private readonly Func<int?> _currentFrame;
@@ -53,10 +66,6 @@ namespace VerletEditor
         public double? BodyMechanicalEnergy => _energy() is { BodyKinetic: float k, BodyPotential: float p } ? Joule(k + p) : null;
 
         private SceneMotion? Motion => MotionConstraints.MotionOf(_constraint);
-
-        [Category("Rörelse"), DisplayName("Typ"), ReadOnly(true)]
-        [Description("Rörelsen för en kropp. Den kan inte bytas till en annan typ; ta bort den med Delete.")]
-        public SceneConstraintType Type => _constraint.Type;
 
         [Category("Rörelse"), DisplayName("Omslutande Verlet (id)"), ReadOnly(true)]
         [Description("Kroppens omslutande Verlet, som rörelsen hör till.")]

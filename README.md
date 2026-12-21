@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.5
+## Nytt i version 4.6
 
-I VerletEditor: dra och släpp i trädvyn för att lägga en Verlet i en annan, en svart hastighetspil på Verlets med inre Verlets, gubben vrids mot pilen när han går, och gränser för fart och förflyttning som stoppar den okontrollerade farten med walk.json. Energin visas i egenskapsfönstret.
+I VerletEditor: en flyttbar avskiljare mellan ritfönstret och egenskapsfönstret, som kommer ihåg sitt läge, den lodräta rullisten till vänster, en tooltip på zoomreglaget som alltid går att dra i, rubriker i egenskapsfönstret ("Verlet 12", "Fixed", "Angle") och bara de egenskaper som betyder något för det markerade. En fäst Verlet visar ingen massa, eftersom den är oändligt tung.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

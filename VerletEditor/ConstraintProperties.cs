@@ -3,37 +3,35 @@ using System.ComponentModel;
 namespace VerletEditor
 {
     /// <summary>
-    /// Det som egenskapsfönstret visar för en markerad constraint. Typen ändras genom
-    /// <paramref name="changeType"/>, som gör samma kontroller som panelen och returnerar ett
-    /// felmeddelande om ändringen inte går, annars null.
+    /// Det som egenskapsfönstret visar för en markerad constraint. Typen visas inte bland egenskaperna utan som rubrik
+    /// ovanför fönstret, se EditorForm.UpdatePropertyHeading.
     /// </summary>
-    public class ConstraintProperties
+    public class ConstraintProperties : ConditionalProperties
     {
         private readonly SceneConstraint _constraint;
-        private readonly Func<SceneConstraint, SceneConstraintType, string?> _changeType;
         private readonly bool _oneOfSeveral;
+
+        /// <summary>
+        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet. Inside och Outside har
+        /// inget mer. Angle har ledpunkten och minsta och största böjning, och vridningen bara om vinkeln har en, vilket
+        /// bara vinklar i en kropp från en rörelsefil har.
+        /// </summary>
+        protected override bool IsShown(string propertyName) => propertyName switch
+        {
+            nameof(Distance) => _constraint.Type == SceneConstraintType.Distance,
+            nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
+            nameof(MinTwist) or nameof(MaxTwist) or nameof(TwistReference) => _constraint.Type == SceneConstraintType.Angle && _constraint.Twist != null,
+            _ => true
+        };
 
         /// <param name="oneOfSeveral">
         /// Sant när flera constraints visas tillsammans. Ett nytt avstånd gäller då de som är fast
         /// avstånd, och de andra hoppas över i stället för att avvisa ändringen för alla.
         /// </param>
-        public ConstraintProperties(SceneConstraint constraint, Func<SceneConstraint, SceneConstraintType, string?> changeType, bool oneOfSeveral = false)
+        public ConstraintProperties(SceneConstraint constraint, bool oneOfSeveral = false)
         {
             _constraint = constraint;
-            _changeType = changeType;
             _oneOfSeveral = oneOfSeveral;
-        }
-
-        [Category("Constraint"), DisplayName("Typ")]
-        [Description("Distance: fast avstånd. Inside: A ska vara inuti B. Outside: A och B får inte överlappa. Angle: vinkeln vid ledpunkten mellan A och B hålls mellan minsta och största vinkel; en vinkel kan inte bytas till en annan typ eller tvärtom.")]
-        public SceneConstraintType Type
-        {
-            get => _constraint.Type;
-            set
-            {
-                if (value == _constraint.Type) return;
-                if (_changeType(_constraint, value) is { } problem) throw new InvalidOperationException(problem);
-            }
         }
 
         [Category("Constraint"), DisplayName("A (Verlet-id)"), ReadOnly(true)]

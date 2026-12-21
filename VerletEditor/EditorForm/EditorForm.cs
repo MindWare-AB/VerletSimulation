@@ -15,6 +15,9 @@ namespace VerletEditor
         private string? _path;
         private bool _dirty;
 
+        // Inställningar som sparas mellan körningar, t.ex. avskiljarens läge; se RestoreSplitter och OnFormClosed.
+        private readonly EditorSettings _settings = EditorSettings.Load();
+
         // Rörelserna för kropparna i scenen är constraints av typen Motion, se MotionConstraints och AddMotionConstraint.
 
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
@@ -46,9 +49,26 @@ namespace VerletEditor
                 AutoSize = false,
                 Name = "zoomHost",
                 Size = new Size(160, 22),
-                ToolTipText = "Zoom: förstorar och förminskar vyn"
+                // Ingen ToolTipText här: statusradens egen tooltip för platsen kunde visas ovanpå reglaget. Texten
+                // sitter i stället som en vanlig tooltip på själva reglaget, se zoomToolTip nedan.
+                AutoToolTip = false
             };
             statusStrip.Items.Add(zoomHost);
+            components ??= new System.ComponentModel.Container(); // tas bort med formuläret, se Dispose
+            // ShowAlways: utan den visas tooltipen bara när editorn är det aktiva fönstret, och inte om man nyss har
+            // klickat i ett annat fönster.
+            var zoomToolTip = new ToolTip(components) { ShowAlways = true };
+            zoomToolTip.SetToolTip(zoomTrackBar, "Zoom: dra åt höger för att förstora vyn och åt vänster för att förminska den.");
+            // Ett klick döljer en tooltip tills pekaren har lämnat kontrollen; startas den om när knappen släpps visas
+            // den igen medan pekaren står kvar på reglaget.
+            zoomTrackBar.MouseUp += (_, _) => { zoomToolTip.Active = false; zoomToolTip.Active = true; };
+            // Statustexten får en fast bredd, det som blir över när zoomtexten och reglaget har fått sin plats, och
+            // kortas av med "…" (FitStatusLabel). Med Spring räknade statusraden med hela textens bredd, så att en
+            // lång text kunde knuffa ut reglaget eller hamna över det, och då gick det inte att dra i.
+            statusLabel.Spring = false;
+            statusLabel.AutoSize = false;
+            statusStrip.SizeChanged += (_, _) => FitStatusLabel();
+            zoomTrackBar.BringToFront(); // reglaget överst bland statusradens kontroller
             // Bakgrunden sätts här och inte i designern, som annars skriver in färgen som ett fast värde.
             sceneView.BackColor = VerletCore.ColorScheme.Background;
 
@@ -224,7 +244,12 @@ namespace VerletEditor
                 SetScrollBar(vScrollBar, sceneView.ViewCenter.Y, visible.Height);
                 zoomTrackBar.Value = Math.Clamp((int)MathF.Round(MathF.Log2(sceneView.Zoom) * ZoomTicksPerDoubling),
                                                 zoomTrackBar.Minimum, zoomTrackBar.Maximum);
-                zoomLabel.Text = $"Zoom {sceneView.Zoom * 100f:0} %";
+                string zoomText = $"Zoom {sceneView.Zoom * 100f:0} %";
+                if (zoomLabel.Text != zoomText)
+                {
+                    zoomLabel.Text = zoomText;
+                    FitStatusLabel(); // zoomtexten kan ha blivit bredare eller smalare
+                }
             }
             finally
             {
@@ -582,6 +607,34 @@ namespace VerletEditor
             if (!e.Cancel && !ConfirmDiscard()) e.Cancel = true;
         }
 
+        // I OnLoad och inte i konstruktorn, eftersom formuläret skalas om för skärmens DPI först efter konstruktorn,
+        // och den sparade bredden är i skärmpixlar.
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            RestoreSplitter();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            base.OnFormClosed(e);
+            _settings.PropertyPanelWidth = mainSplit.Panel2.Width;
+            _settings.Save();
+        }
+
+        /// <summary>
+        /// Avskiljaren mellan ritfönstret och egenskapsfönstret får tillbaka sitt läge från förra körningen. Den högra
+        /// kolumnen har fast bredd (FixedPanel.Panel2), så det är dess bredd som sparas och inte avskiljarens avstånd
+        /// från vänsterkanten, som ändras när fönstret maximeras.
+        /// </summary>
+        private void RestoreSplitter()
+        {
+            if (_settings.PropertyPanelWidth is not int width) return;
+            int max = mainSplit.Width - mainSplit.SplitterWidth - mainSplit.Panel2MinSize;
+            if (max < mainSplit.Panel1MinSize) return;
+            mainSplit.SplitterDistance = Math.Clamp(mainSplit.Width - mainSplit.SplitterWidth - width, mainSplit.Panel1MinSize, max);
+        }
+
         private void UpdateTitleAndStatus()
         {
             string name = _path != null ? Path.GetFileName(_path) : "Namnlös";
@@ -589,9 +642,53 @@ namespace VerletEditor
 
             int pinnedCount = _scene.Verlets.Count(v => v.Pinned);
             string counts = $"{_scene.Verlets.Count} Verlets ({pinnedCount} pinned)   ·   {_scene.Constraints.Count} constraints";
-            statusLabel.Text = sceneView.StatusMessage.Length > 0 ? $"{counts}   ·   {sceneView.StatusMessage}" : counts;
+            _statusText = sceneView.StatusMessage.Length > 0 ? $"{counts}   ·   {sceneView.StatusMessage}" : counts;
             // Ett långt meddelande får inte plats i statusraden; hela texten syns när muspekaren hålls över den.
-            statusLabel.ToolTipText = statusLabel.Text.Replace("   ·   ", "\n").Replace(". ", ".\n");
+            statusLabel.ToolTipText = _statusText.Replace("   ·   ", "\n").Replace(". ", ".\n");
+            FitStatusLabel();
+        }
+
+        // Hela statustexten; statusLabel visar den avkortad till sin bredd.
+        private string _statusText = "";
+
+        /// <summary>
+        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, zoomtexten och zoomreglaget,
+        /// har fått sin plats, och kortar av texten med "…" om den inte får plats. Statustexten kan därför aldrig
+        /// knuffa undan eller täcka reglaget.
+        /// </summary>
+        private void FitStatusLabel()
+        {
+            int others = 0;
+            // Den önskade bredden och inte den nuvarande, som kan vara gammal, och även för delar som statusraden har
+            // gömt för att de inte fick plats.
+            foreach (ToolStripItem item in statusStrip.Items)
+            {
+                if (item == statusLabel) continue;
+                int itemWidth = item.AutoSize ? item.GetPreferredSize(Size.Empty).Width : item.Width;
+                others += itemWidth + item.Margin.Horizontal;
+            }
+            int grip = statusStrip.SizingGrip ? statusStrip.SizeGripBounds.Width : 0;
+            int width = Math.Max(0, statusStrip.DisplayRectangle.Width - grip - others - statusLabel.Margin.Horizontal - 2);
+
+            statusLabel.Size = new Size(width, statusLabel.Height);
+            statusLabel.Text = Ellipsize(_statusText, statusLabel.Font, width - statusLabel.Padding.Horizontal - 8);
+        }
+
+        /// <summary>Texten som den är om den får plats på bredden, annars så lång början av den som får plats, följd av "…".</summary>
+        private static string Ellipsize(string text, Font font, int width)
+        {
+            static int Measure(string s, Font f) => TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
+            if (Measure(text, font) <= width) return text;
+
+            // Den längsta början som får plats tillsammans med "…".
+            int lo = 0, hi = text.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (Measure(text[..mid].TrimEnd() + "…", font) <= width) lo = mid;
+                else hi = mid - 1;
+            }
+            return lo == 0 ? "" : text[..lo].TrimEnd() + "…";
         }
 
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
@@ -622,42 +719,44 @@ namespace VerletEditor
             UpdateTitleAndStatus();
         }
 
-        /// <summary>
-        /// Byter typ på en constraint, om det går ihop med de andra constraints mellan samma Verlets.
-        /// Returnerar ett felmeddelande om det inte går, annars null. Används av
-        /// egenskapsfönstret.
-        /// </summary>
-        private string? TryChangeType(SceneConstraint constraint, SceneConstraintType type)
-        {
-            var a = _scene.Find(constraint.A);
-            var b = _scene.Find(constraint.B);
-            if (a == null || b == null) return "Constrainten pekar på en Verlet som inte finns.";
-            if (type == constraint.Type) return null;
-            if (type == SceneConstraintType.Motion || constraint.Type == SceneConstraintType.Motion)
-                return "En rörelse hör till en kropp och kan inte bytas till en annan typ, eller tvärtom. En rörelse läggs till med File > Import Motion.";
-            if (type == SceneConstraintType.Angle || constraint.Type == SceneConstraintType.Angle)
-                return "En vinkel gäller tre Verlets och kan inte bytas till en constraint mellan två, eller tvärtom. Lägg till en ny med Constraint > Add.";
-
-            string? problem =
-                _scene.Constraints.Any(c => c != constraint && c.Type == type && c.Connects(a.Id, b.Id))
-                    ? $"Verlet {a.Id} och {b.Id} har redan en constraint {SceneView.NameOf(type)}."
-                : type == SceneConstraintType.Inside && a.Radius >= b.Radius
-                    ? $"Verlet {a.Id} får inte plats inuti Verlet {b.Id}."
-                : type == SceneConstraintType.Outside && _scene.Constraints.Any(c => c != constraint && c.Type == SceneConstraintType.Inside && c.Connects(a.Id, b.Id))
-                    ? $"Verlet {a.Id} och {b.Id} har en constraint inuti och kan inte samtidigt vara utanför varandra."
-                : null;
-            if (problem != null) return problem;
-
-            if (type == SceneConstraintType.Inside)
-                _scene.Constraints.RemoveAll(c => c != constraint && c.Type == SceneConstraintType.Outside && c.Connects(a.Id, b.Id));
-            constraint.Type = type;
-            constraint.Distance = type == SceneConstraintType.Distance
-                ? MathF.Max(0.01f, System.Numerics.Vector3.Distance(a.Position, b.Position))
-                : null;
-            return null;
-        }
-
         // ---- Egenskapsfönstret ----
+
+        /// <summary>Rubriken för en constrainttyp överst i egenskapsfönstret, med samma namn som i menyerna.</summary>
+        private static string HeadingOf(SceneConstraintType type) => type switch
+        {
+            SceneConstraintType.Distance => "Fixed",
+            SceneConstraintType.Inside => "Inside",
+            SceneConstraintType.Outside => "Outside",
+            SceneConstraintType.Angle => "Angle",
+            _ => "Motion"
+        };
+
+        /// <summary>
+        /// Rubriken överst i egenskapsfönstret. För Verlets "Verlet" och id, t.ex. "Verlet 12", eller hur många när de
+        /// är flera; id visas här i stället för som en rad bland egenskaperna. För constraints typen, t.ex. "Fixed"
+        /// eller "Angle", och hur många när de är flera; inte heller typen är en rad bland egenskaperna. Rubriken döljs
+        /// när inget är markerat, och när både Verlets och constraints är markerade, eftersom fönstret då är tomt.
+        /// </summary>
+        private void UpdatePropertyHeading()
+        {
+            var verlets = sceneView.SelectedVerlets;
+            var constraints = sceneView.SelectedConstraints;
+            if (verlets.Count > 0 && constraints.Count == 0)
+            {
+                propertyHeading.Text = verlets.Count == 1 ? $"Verlet {verlets.First().Id}" : $"Verlets ({verlets.Count} markerade)";
+                propertyHeading.Visible = true;
+                return;
+            }
+            if (constraints.Count == 0 || verlets.Count > 0)
+            {
+                propertyHeading.Visible = false;
+                return;
+            }
+            var types = constraints.Select(c => c.Type).Distinct().ToList();
+            string name = types.Count == 1 ? HeadingOf(types[0]) : "Flera typer";
+            propertyHeading.Text = constraints.Count == 1 ? name : $"{name} ({constraints.Count} markerade)";
+            propertyHeading.Visible = true;
+        }
 
         // Det egenskapsfönstret visar just nu, för att bara byta objekt när markeringen ändras.
         private object[]? _gridSelection;
@@ -671,6 +770,7 @@ namespace VerletEditor
         private void UpdatePropertyGrid()
         {
             object[] selection = [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints];
+            UpdatePropertyHeading();
 
             if (_gridSelection != null && selection.SequenceEqual(_gridSelection))
             {
@@ -685,7 +785,7 @@ namespace VerletEditor
                 {
                     SceneVerlet v => (object)new VerletProperties(v, (verlet, oldRadius) => sceneView.ScaleContents(verlet, verlet.Radius / oldRadius)),
                     SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
-                    SceneConstraint c => new ConstraintProperties(c, TryChangeType, several),
+                    SceneConstraint c => new ConstraintProperties(c, several),
                     _ => o
                 })
                 .ToArray();
