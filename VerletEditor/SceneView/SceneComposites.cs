@@ -55,8 +55,40 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Skalar allt inuti <paramref name="verlet"/>, på alla nivåer, med <paramref name="factor"/>, när dess radie har
-        /// ändrats lika mycket: varje inre Verlets position räknat från dess mitt, och dess radie, och längden i varje
+        /// Den radie <paramref name="verlet"/> får när <paramref name="radius"/> väljs: minst så stor att dess närmaste
+        /// inre Verlets ryms, med mittpunkten där den är. Rymdes de inte redan före ändringen kan den bara göras större.
+        /// </summary>
+        internal float AllowedRadius(SceneVerlet verlet, float radius)
+        {
+            float needed = NeededRadius(verlet);
+            return MathF.Max(radius, MathF.Min(needed, verlet.Radius));
+        }
+
+        /// <summary>Den minsta radie som rymmer de närmaste inre i <paramref name="verlet"/>, eller 0 utan inre.</summary>
+        private float NeededRadius(SceneVerlet verlet) => _owner.Scene == null ? 0f
+            : _owner.Scene.Verlets.Where(v => v.Parent == verlet.Id)
+                .Select(v => Vector3.Distance(verlet.Position, v.Position) + v.Radius).DefaultIfEmpty(0f).Max();
+
+        /// <summary>
+        /// Ändrar radien för bara <paramref name="verlet"/>, se <see cref="AllowedRadius"/>. Dess inre Verlets behåller sin
+        /// storlek och sina positioner. En omslutande Verlet minns den valda radien (<see cref="SceneVerlet.MinRadius"/>),
+        /// så att <see cref="FitEnclosing"/> inte krymper den igen; görs den så liten som möjligt glöms den.
+        /// </summary>
+        internal void SetRadius(SceneVerlet verlet, float radius)
+        {
+            radius = AllowedRadius(verlet, radius);
+            verlet.Radius = radius;
+            if (verlet.Enclosing)
+            {
+                float needed = NeededRadius(verlet);
+                verlet.MinRadius = needed > 0f && radius > needed * (1f + 1e-5f) ? radius : null;
+            }
+            SyncComposites(); // en omslutande Verlet utanför får sin storlek efter den nya radien
+        }
+
+        /// <summary>
+        /// Skalar allt inuti <paramref name="verlet"/>, på alla nivåer, med <paramref name="factor"/>, när skalfaktorn för en
+        /// kropps rörelse har ändrats och dess radie har skalats lika mycket: varje inre Verlets position räknat från dess mitt, och dess radie, och längden i varje
         /// constraint för fast avstånd mellan två inre Verlets, och skalan i en rörelse för en kropp som ligger inuti. Vinklar ändras inte av en skalning, och constraints mot
         /// Verlets utanför ändras inte. Sedan får de omslutande Verlets sin storlek efter de skalade inre, och de
         /// sammansatta Verletarnas positioner glöms, så att de inte tas för ett drag. Gör ingenting utan inre Verlets.
@@ -66,11 +98,13 @@ namespace VerletEditor
             if (_owner.Scene == null || !(factor > 0f) || !float.IsFinite(factor) || factor == 1f) return;
             var inner = DescendantsOf([verlet]);
             if (inner.Count == 0) return;
+            verlet.MinRadius *= factor;
             var center = verlet.Position;
             foreach (var v in inner)
             {
                 v.Position = center + (v.Position - center) * factor;
                 v.Radius *= factor;
+                v.MinRadius *= factor;
             }
             var ids = inner.Select(v => v.Id).ToHashSet();
             foreach (var c in _owner.Scene.Constraints)
@@ -118,7 +152,8 @@ namespace VerletEditor
 
         /// <summary>
         /// Håller varje omslutande Verlet (<see cref="SceneVerlet.Enclosing"/>) så liten som möjligt: den minsta
-        /// ringen som helt omsluter dess inre Verlets, med radierna medräknade, som har en constraint inuti mot den.
+        /// ringen som helt omsluter dess inre Verlets, med radierna medräknade, som har en constraint inuti mot den. Har
+        /// en större radie valts för den (<see cref="SceneVerlet.MinRadius"/>) behåller den den radien.
         /// De innersta räknas först, så att en omslutande Verlet inuti en annan har sin nya storlek när den yttre
         /// räknas. Dess inre flyttas inte: positionen sparas som den senaste, så att <see cref="SyncComposites"/>
         /// inte tar den nya mittpunkten för ett drag. Anropas efter varje flytt, så att ringen följer kroppen när den
@@ -140,7 +175,7 @@ namespace VerletEditor
                 var (center, radius) = SceneRoot.Enclosing(children[enclosing.Id]);
                 if (radius <= 0f) continue;
                 enclosing.Position = center;
-                enclosing.Radius = radius;
+                enclosing.Radius = MathF.Max(radius, enclosing.MinRadius ?? 0f);
                 _compositePositions[enclosing] = center;
             }
         }

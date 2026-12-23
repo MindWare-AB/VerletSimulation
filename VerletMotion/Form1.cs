@@ -296,7 +296,7 @@ public partial class Form1 : Form
     // ---- Body-menyn ----
 
     /// <summary>
-    /// Body > Add: väljer en scenfil, som walk.json eller Human.json, i en fildialog som startar i MotionData,
+    /// Body > Add: väljer en scenfil, som Body1.json, i en fildialog som startar i MotionData,
     /// och lägger kroppen ur rörelsen i den i skålen med <see cref="AddBody"/>.
     /// </summary>
     private void AddBodyMenuItem_Click(object? sender, EventArgs e)

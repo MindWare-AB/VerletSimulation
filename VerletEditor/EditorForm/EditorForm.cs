@@ -54,6 +54,7 @@ namespace VerletEditor
                 AutoToolTip = false
             };
             statusStrip.Items.Add(zoomHost);
+            InitMousePosition(); // musens position i pixlar och meter, före zoomtexten; se EditorForm.MousePosition.cs
             components ??= new System.ComponentModel.Container(); // tas bort med formuläret, se Dispose
             // ShowAlways: utan den visas tooltipen bara när editorn är det aktiva fönstret, och inte om man nyss har
             // klickat i ett annat fönster.
@@ -79,8 +80,12 @@ namespace VerletEditor
             statusStrip.ShowItemToolTips = true; // hela statustexten som tooltip, se UpdateTitleAndStatus
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            sceneView.ViewChanged += (_, _) => UpdateViewControls();
+            sceneView.ViewChanged += (_, _) => { UpdateViewControls(); UpdateMousePosition(); };
 
+            InitViewUndo(); // View > Undo; se EditorForm.ViewUndo.cs
+            shortcutsMenuItem.Click += (_, _) => ShowShortcuts(); // Help > Keys and Mouse; se EditorForm.Help.cs
+            // View > Origo: de markerade Verletarnas mittpunkt till origo, mitt i vyn.
+            originViewMenuItem.Click += (_, _) => sceneView.MoveSelectedToOrigin();
             // View > Center: vyn som vid start, utan rotation, med zoom 1 och origo mitt i vyn.
             centerViewMenuItem.Click += (_, _) => sceneView.ResetView();
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
@@ -131,6 +136,7 @@ namespace VerletEditor
             removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true);
             verletMenu.DropDownOpening += (_, _) => UpdateMenus();
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
+            viewMenu.DropDownOpening += (_, _) => UpdateMenus();
 
             int zoomTicks = (int)MathF.Round(MathF.Log2(SceneView.MaxZoom) * ZoomTicksPerDoubling);
             zoomTrackBar.Minimum = -zoomTicks;
@@ -304,6 +310,13 @@ namespace VerletEditor
             UpdateVisibleTypes();
 
             sceneView.Scene = scene;
+            // Vyn som den var när scenen sparades; en ny scen eller en äldre fil visas som vanligt, hela scenen.
+            if (scene.Camera is { } camera)
+            {
+                sceneView.Camera = camera;
+                UpdateViewMenuChecks();
+            }
+            ClearViewUndo(); // den förra scenens vyer går inte att ångra till
             UpdatePanel();
             UpdateTitleAndStatus();
 
@@ -569,7 +582,8 @@ namespace VerletEditor
         {
             try
             {
-                // Rörelserna är constraints i scenen och sparas med den.
+                // Rörelserna är constraints i scenen och sparas med den, liksom vyns zoom, position och vridning.
+                _scene.Camera = sceneView.Camera;
                 SceneRoot.SaveWithRoot(_scene, path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -652,7 +666,7 @@ namespace VerletEditor
         private string _statusText = "";
 
         /// <summary>
-        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, zoomtexten och zoomreglaget,
+        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, musens position, zoomtexten och zoomreglaget,
         /// har fått sin plats, och kortar av texten med "…" om den inte får plats. Statustexten kan därför aldrig
         /// knuffa undan eller täcka reglaget.
         /// </summary>
@@ -694,6 +708,8 @@ namespace VerletEditor
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
         private void UpdateMenus()
         {
+            undoViewMenuItem.Enabled = _viewUndo.Count > 0;
+            originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             selectAllVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
@@ -783,7 +799,7 @@ namespace VerletEditor
             propertyGrid.SelectedObjects = selection
                 .Select(o => o switch
                 {
-                    SceneVerlet v => (object)new VerletProperties(v, (verlet, oldRadius) => sceneView.ScaleContents(verlet, verlet.Radius / oldRadius)),
+                    SceneVerlet v => (object)new VerletProperties(v, sceneView.SetRadius),
                     SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
                     SceneConstraint c => new ConstraintProperties(c, several),
                     _ => o
@@ -795,7 +811,7 @@ namespace VerletEditor
 
         /// <summary>
         /// En ny skalfaktor för en rörelse i egenskapsfönstret: kroppens omslutande Verlet och allt inuti den skalas med
-        /// <paramref name="factor"/>, som när dess radie ändras, och därmed rörelsens skala; se SceneComposites.ScaleContents.
+        /// <paramref name="factor"/>, och därmed rörelsens skala; se SceneComposites.ScaleContents.
         /// </summary>
         private void ScaleBodyOf(SceneConstraint motion, float factor)
         {

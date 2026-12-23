@@ -103,6 +103,21 @@ namespace VerletEditor
 
         /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
         /// <summary>
+        /// Användaren har klickat på en kropp med en rörelse, utan Ctrl, Shift eller Alt och utan att dra: kroppens rörelse,
+        /// se SceneHitTester.MotionAt.
+        /// </summary>
+        public event EventHandler<SceneConstraint>? BodyClicked;
+
+        internal void RaiseBodyClicked(SceneConstraint motion) => BodyClicked?.Invoke(this, motion);
+
+        /// <summary>
+        /// Om scenen simuleras just nu. Då räknas musen som dragen först när den har flyttats några pixlar, så att ett
+        /// klick på något som rör sig inte blir ett drag, som stannar testet.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Func<bool> TestRunning { get; set; } = () => false;
+
+        /// <summary>
         /// Användaren börjar ändra scenen med musen: dra Verlets eller ändra en radie med Shift + drag. Skickas vid
         /// den första flytten, innan något har ändrats, så att ett test i huvudfönstret hinner stanna.
         /// </summary>
@@ -125,7 +140,18 @@ namespace VerletEditor
         public void ClearSelection() => Selection.SetSelection([], [], null);
 
         /// <summary>
-        /// Skalar allt inuti <paramref name="verlet"/> med <paramref name="factor"/> när dess radie har ändrats, t.ex. i
+        /// Ändrar radien för bara <paramref name="verlet"/>, t.ex. i egenskapsfönstret, och säger till om den blev större än
+        /// den valda för att de inre ska rymmas; se SceneComposites.SetRadius.
+        /// </summary>
+        public void SetRadius(SceneVerlet verlet, float radius)
+        {
+            Composites.SetRadius(verlet, radius);
+            if (verlet.Radius > radius)
+                SetStatusMessage($"Verlet {verlet.Id} kan inte bli mindre än {verlet.Radius:0.###} m, så att dess inre Verlets ryms.");
+        }
+
+        /// <summary>
+        /// Skalar allt inuti <paramref name="verlet"/> med <paramref name="factor"/> när skalfaktorn för dess rörelse har ändrats i
         /// egenskapsfönstret; se SceneComposites.ScaleContents.
         /// </summary>
         public void ScaleContents(SceneVerlet verlet, float factor) => Composites.ScaleContents(verlet, factor);
@@ -227,6 +253,13 @@ namespace VerletEditor
 
         // ---- Publika medlemmar, vidare till delarna ----
 
+        /// <summary>
+        /// Punkten i scenen, i meter, under en punkt i vyn, med vyns zoom, mitt och vridning. Djupet mot betraktaren går
+        /// inte att läsa ur en 2D-punkt, så punkten ligger i planet genom origo som är vänt mot betraktaren: z = 0 från
+        /// sidan och y = 0 ovanifrån.
+        /// </summary>
+        public Vector3 WorldAt(Point at) => Viewport.WithPlane(Vector3.Zero, Viewport.ToPlane(at));
+
         /// <inheritdoc cref="SceneViewport.View"/>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -264,6 +297,15 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneViewport.ContentExtent"/>
         [Browsable(false)]
         public float ContentExtent => Viewport.ContentExtent;
+
+        /// <inheritdoc cref="SceneViewport.Camera"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public SceneCamera Camera
+        {
+            get => Viewport.Camera;
+            set => Viewport.Camera = value;
+        }
 
         /// <inheritdoc cref="SceneViewport.FitToScene"/>
         public void FitToScene(bool resetZoom = true) => Viewport.FitToScene(resetZoom);
@@ -333,6 +375,12 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneEditing.DeleteSelected"/>
         public void DeleteSelected(bool verlets = true, bool constraints = true) => Editing.DeleteSelected(verlets, constraints);
+
+        /// <inheritdoc cref="SceneEditing.MoveBack"/>
+        public void MoveBack(IReadOnlyDictionary<int, (Vector3 before, Vector3 after)> moves) => Editing.MoveBack(moves);
+
+        /// <inheritdoc cref="SceneEditing.MoveSelectedToOrigin"/>
+        public void MoveSelectedToOrigin() => Editing.MoveSelectedToOrigin();
 
         /// <inheritdoc cref="SceneEditing.DuplicateSelected"/>
         public void DuplicateSelected() => Editing.DuplicateSelected();

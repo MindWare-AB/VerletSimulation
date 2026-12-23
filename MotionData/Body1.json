@@ -1,12 +1,21 @@
 {
   "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 16,
+    "halfExtent": 64.87842,
+    "centerX": 0,
+    "centerY": 0,
+    "yaw": 0,
+    "pitch": 0
+  },
   "verlets": [
     {
-      "id": 35,
-      "x": -0.056465387,
-      "y": 0.08983803,
-      "z": 0,
-      "radius": 4,
+      "id": 68,
+      "x": 0.22565746,
+      "y": 26.41602,
+      "z": 0.9826283,
+      "radius": 30,
       "mass": 3,
       "color": "#BEC8E1",
       "pinned": false,
@@ -14,1340 +23,1323 @@
     },
     {
       "id": 1,
-      "x": -0.056465387,
-      "y": 0.08983803,
-      "z": 0,
-      "radius": 4,
+      "x": 0.22565746,
+      "y": 26.41602,
+      "z": 0.9826283,
+      "radius": 30,
       "mass": 3,
       "color": "#4696E6",
       "pinned": true,
       "transparent": false,
-      "parent": 35,
+      "parent": 68,
       "showGrid": true
     },
     {
-      "id": 2,
-      "x": -0.117182165,
-      "y": 0.24786495,
-      "z": 0,
+      "id": 36,
+      "x": 0.11464578,
+      "y": 1.1331966,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 3,
-      "x": -0.08682099,
-      "y": 0.15268347,
-      "z": 0,
+      "id": 37,
+      "x": 0.09193772,
+      "y": 1.0351415,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 4,
-      "x": -0.07177141,
-      "y": 0.13983634,
-      "z": 0,
+      "id": 38,
+      "x": 0.07747394,
+      "y": 1.0229449,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 5,
-      "x": -0.12245408,
-      "y": 0.37402412,
-      "z": 0,
+      "id": 39,
+      "x": 0.10951024,
+      "y": 1.2591579,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 6,
-      "x": -0.2767338,
-      "y": -0.18737647,
-      "z": 0,
+      "id": 40,
+      "x": 0.29273766,
+      "y": 0.70202535,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 7,
-      "x": 0.15066943,
-      "y": -0.19618404,
-      "z": 0,
+      "id": 41,
+      "x": -0.1968359,
+      "y": 0.72774214,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 8,
-      "x": -0.13734189,
-      "y": 0.49717292,
-      "z": 0,
+      "id": 42,
+      "x": 0.11807513,
+      "y": 1.382715,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 9,
-      "x": -0.47982314,
-      "y": -0.5510307,
-      "z": 0,
+      "id": 43,
+      "x": 0.32692045,
+      "y": 0.28707048,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 10,
-      "x": 0.1756309,
-      "y": -0.5976976,
-      "z": 0,
+      "id": 44,
+      "x": -0.3035125,
+      "y": 0.34024692,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 11,
-      "x": -0.14390257,
-      "y": 0.6218258,
-      "z": 0,
+      "id": 45,
+      "x": 0.14046276,
+      "y": 1.5053337,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 12,
-      "x": -0.3934169,
-      "y": -0.6224877,
-      "z": 0,
+      "id": 46,
+      "x": 0.42773283,
+      "y": 0.23858473,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 13,
-      "x": 0.292793,
-      "y": -0.616535,
-      "z": 0,
+      "id": 47,
+      "x": -0.1907219,
+      "y": 0.30482265,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 14,
-      "x": -0.15972808,
-      "y": 0.70269203,
-      "z": 0,
+      "id": 48,
+      "x": 0.16216403,
+      "y": 1.584969,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 15,
-      "x": -0.11286917,
-      "y": 0.6835841,
-      "z": 0,
+      "id": 49,
+      "x": 0.1863423,
+      "y": 1.5571845,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 16,
-      "x": -0.1501334,
-      "y": 0.6650753,
-      "z": 0,
+      "id": 50,
+      "x": 0.1454891,
+      "y": 1.5486448,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 17,
-      "x": -0.33741382,
-      "y": -0.6262017,
-      "z": 0,
+      "id": 51,
+      "x": 0.44995856,
+      "y": 0.18701476,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 18,
-      "x": 0.3450254,
-      "y": -0.5881429,
-      "z": 0,
+      "id": 52,
+      "x": -0.16672558,
+      "y": 0.25061342,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 19,
-      "x": -0.17489567,
-      "y": 0.78631186,
-      "z": 0,
+      "id": 53,
+      "x": 0.17285806,
+      "y": 1.6692686,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 20,
-      "x": 0.017273635,
-      "y": 0.4380649,
-      "z": 0,
+      "id": 54,
+      "x": -0.033984005,
+      "y": 1.3876703,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 21,
-      "x": -0.24086216,
-      "y": 0.3852274,
-      "z": 0,
+      "id": 55,
+      "x": 0.26021177,
+      "y": 1.2776592,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 22,
-      "x": -0.1638749,
-      "y": 0.8704835,
-      "z": 0,
+      "id": 56,
+      "x": 0.15135854,
+      "y": 1.7513926,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 23,
-      "x": 0.19117448,
-      "y": 0.3778276,
-      "z": 0,
+      "id": 57,
+      "x": -0.17567986,
+      "y": 1.270253,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 24,
-      "x": -0.24151352,
-      "y": 0.19745299,
-      "z": 0,
+      "id": 58,
+      "x": 0.27397364,
+      "y": 1.0903292,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 25,
-      "x": 0.27812514,
-      "y": 0.3477088,
-      "z": 0,
+      "id": 59,
+      "x": -0.24677318,
+      "y": 1.211875,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 26,
-      "x": -0.24183932,
-      "y": 0.10356591,
-      "z": 0,
+      "id": 60,
+      "x": 0.28069538,
+      "y": 0.99663687,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 27,
-      "x": 0.3204517,
-      "y": 0.35993764,
-      "z": 0,
+      "id": 61,
+      "x": -0.29090947,
+      "y": 1.2128007,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 28,
-      "x": 0.31451795,
-      "y": 0.3615335,
-      "z": 0,
+      "id": 62,
+      "x": -0.28577322,
+      "y": 1.2130888,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 29,
-      "x": -0.24832752,
-      "y": 0.07766739,
-      "z": 0,
+      "id": 63,
+      "x": 0.28869742,
+      "y": 0.9711605,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 30,
-      "x": -0.24428299,
-      "y": 0.063921966,
-      "z": 0,
+      "id": 64,
+      "x": 0.2902841,
+      "y": 0.9580932,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 31,
-      "x": 0.35402367,
-      "y": 0.3677326,
-      "z": 0,
+      "id": 65,
+      "x": -0.3253588,
+      "y": 1.2118998,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 32,
-      "x": -0.25465766,
-      "y": 0.054934062,
-      "z": 0,
+      "id": 66,
+      "x": 0.29797,
+      "y": 0.9494596,
+      "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
       "transparent": false,
-      "parent": 33
+      "parent": 67
     },
     {
-      "id": 33,
-      "x": -0.056465417,
-      "y": 0.08983803,
-      "z": 0,
-      "radius": 0.82800025,
+      "id": 67,
+      "x": 0.21332407,
+      "y": 0.95253384,
+      "z": 1.0450557,
+      "radius": 0.84125865,
       "mass": 70,
       "color": "#BEC8E1",
       "pinned": false,
       "transparent": false,
       "parent": 1,
       "enclosing": true
-    },
-    {
-      "id": 34,
-      "x": 1.1846949,
-      "y": -2.6021814,
-      "z": -0.6580736,
-      "radius": 1,
-      "mass": 3,
-      "color": "#4696E6",
-      "pinned": true,
-      "transparent": false,
-      "parent": 1
     }
   ],
   "constraints": [
     {
       "type": "distance",
-      "a": 2,
-      "b": 3,
+      "a": 36,
+      "b": 37,
       "distance": 0.09990652
     },
     {
       "type": "distance",
-      "a": 3,
-      "b": 6,
+      "a": 37,
+      "b": 40,
       "distance": 0.38949665
     },
     {
       "type": "distance",
-      "a": 6,
-      "b": 9,
-      "distance": 0.41652095
+      "a": 40,
+      "b": 43,
+      "distance": 0.41652098
     },
     {
       "type": "distance",
-      "a": 9,
-      "b": 12,
-      "distance": 0.11212557
+      "a": 43,
+      "b": 46,
+      "distance": 0.11212555
     },
     {
       "type": "distance",
-      "a": 12,
-      "b": 17,
+      "a": 46,
+      "b": 51,
       "distance": 0.05612611
     },
     {
       "type": "distance",
-      "a": 2,
-      "b": 4,
+      "a": 36,
+      "b": 38,
       "distance": 0.11718495
     },
     {
       "type": "distance",
-      "a": 4,
-      "b": 7,
+      "a": 38,
+      "b": 41,
       "distance": 0.40297595
     },
     {
       "type": "distance",
-      "a": 7,
-      "b": 10,
-      "distance": 0.40228876
+      "a": 41,
+      "b": 44,
+      "distance": 0.4022888
     },
     {
       "type": "distance",
-      "a": 10,
-      "b": 13,
+      "a": 44,
+      "b": 47,
       "distance": 0.11866679
     },
     {
       "type": "distance",
-      "a": 13,
-      "b": 18,
-      "distance": 0.059450276
+      "a": 47,
+      "b": 52,
+      "distance": 0.059450265
     },
     {
       "type": "distance",
-      "a": 2,
-      "b": 5,
+      "a": 36,
+      "b": 39,
       "distance": 0.1262693
     },
     {
       "type": "distance",
-      "a": 5,
-      "b": 8,
+      "a": 39,
+      "b": 42,
       "distance": 0.124045454
     },
     {
       "type": "distance",
-      "a": 8,
-      "b": 11,
+      "a": 42,
+      "b": 45,
       "distance": 0.124825396
     },
     {
       "type": "distance",
-      "a": 11,
-      "b": 14,
+      "a": 45,
+      "b": 48,
       "distance": 0.082400195
     },
     {
       "type": "distance",
-      "a": 14,
-      "b": 19,
+      "a": 48,
+      "b": 53,
       "distance": 0.0849843
     },
     {
       "type": "distance",
-      "a": 19,
-      "b": 22,
+      "a": 53,
+      "b": 56,
       "distance": 0.084890075
     },
     {
       "type": "distance",
-      "a": 11,
-      "b": 15,
+      "a": 45,
+      "b": 49,
       "distance": 0.06911698
     },
     {
       "type": "distance",
-      "a": 15,
-      "b": 20,
+      "a": 49,
+      "b": 54,
       "distance": 0.27787912
     },
     {
       "type": "distance",
-      "a": 20,
-      "b": 23,
+      "a": 54,
+      "b": 57,
       "distance": 0.18403813
     },
     {
       "type": "distance",
-      "a": 23,
-      "b": 25,
+      "a": 57,
+      "b": 59,
       "distance": 0.09201935
     },
     {
       "type": "distance",
-      "a": 25,
-      "b": 27,
+      "a": 59,
+      "b": 61,
       "distance": 0.044057723
     },
     {
       "type": "distance",
-      "a": 27,
-      "b": 31,
+      "a": 61,
+      "b": 65,
       "distance": 0.034465026
     },
     {
       "type": "distance",
-      "a": 25,
-      "b": 28,
+      "a": 59,
+      "b": 62,
       "distance": 0.03893018
     },
     {
       "type": "distance",
-      "a": 11,
-      "b": 16,
+      "a": 45,
+      "b": 50,
       "distance": 0.043696012
     },
     {
       "type": "distance",
-      "a": 16,
-      "b": 21,
+      "a": 50,
+      "b": 55,
       "distance": 0.29418793
     },
     {
       "type": "distance",
-      "a": 21,
-      "b": 24,
+      "a": 55,
+      "b": 58,
       "distance": 0.18777555
     },
     {
       "type": "distance",
-      "a": 24,
-      "b": 26,
+      "a": 58,
+      "b": 60,
       "distance": 0.09388766
     },
     {
       "type": "distance",
-      "a": 26,
-      "b": 29,
+      "a": 60,
+      "b": 63,
       "distance": 0.026698874
     },
     {
       "type": "distance",
-      "a": 29,
-      "b": 32,
+      "a": 63,
+      "b": 66,
       "distance": 0.023598198
     },
     {
       "type": "distance",
-      "a": 26,
-      "b": 30,
+      "a": 60,
+      "b": 64,
       "distance": 0.039719187
     },
     {
       "type": "distance",
-      "a": 3,
-      "b": 4,
+      "a": 37,
+      "b": 38,
       "distance": 0.01978733
     },
     {
       "type": "distance",
-      "a": 4,
-      "b": 16,
+      "a": 38,
+      "b": 50,
       "distance": 0.5310523
     },
     {
       "type": "distance",
-      "a": 16,
-      "b": 15,
+      "a": 50,
+      "b": 49,
       "distance": 0.041607667
     },
     {
       "type": "distance",
-      "a": 15,
-      "b": 3,
+      "a": 49,
+      "b": 37,
       "distance": 0.5315392
     },
     {
       "type": "distance",
-      "a": 3,
-      "b": 16,
+      "a": 37,
+      "b": 50,
       "distance": 0.5162885
     },
     {
       "type": "distance",
-      "a": 4,
-      "b": 15,
+      "a": 38,
+      "b": 49,
       "distance": 0.54529864
     },
     {
       "type": "angle",
-      "a": 3,
-      "b": 4,
-      "joint": 2,
+      "a": 37,
+      "b": 38,
+      "joint": 36,
       "minAngle": 0,
       "maxAngle": 16.8,
       "twist": {
         "min": 89.9,
         "max": 90.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 3,
-      "b": 5,
-      "joint": 2,
+      "a": 37,
+      "b": 39,
+      "joint": 36,
       "minAngle": 151.5,
       "maxAngle": 169.3,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 4,
-      "b": 5,
-      "joint": 2,
+      "a": 38,
+      "b": 39,
+      "joint": 36,
       "minAngle": 152.2,
       "maxAngle": 169.3,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 2,
-      "b": 6,
-      "joint": 3,
+      "a": 36,
+      "b": 40,
+      "joint": 37,
       "minAngle": 129.3,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 3,
-      "b": 9,
-      "joint": 6,
+      "a": 37,
+      "b": 43,
+      "joint": 40,
       "minAngle": 108.7,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 6,
-      "b": 12,
-      "joint": 9,
+      "a": 40,
+      "b": 46,
+      "joint": 43,
       "minAngle": 87.7,
       "maxAngle": 120.2,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 9,
-      "b": 17,
-      "joint": 12,
+      "a": 43,
+      "b": 51,
+      "joint": 46,
       "minAngle": 139,
       "maxAngle": 175.3,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 2,
-      "b": 7,
-      "joint": 4,
+      "a": 36,
+      "b": 41,
+      "joint": 38,
       "minAngle": 133.7,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 4,
-      "b": 10,
-      "joint": 7,
+      "a": 38,
+      "b": 44,
+      "joint": 41,
       "minAngle": 110.6,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 7,
-      "b": 13,
-      "joint": 10,
+      "a": 41,
+      "b": 47,
+      "joint": 44,
       "minAngle": 83.4,
       "maxAngle": 129.2,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 10,
-      "b": 18,
-      "joint": 13,
+      "a": 44,
+      "b": 52,
+      "joint": 47,
       "minAngle": 131,
       "maxAngle": 164.1,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 2,
-      "b": 8,
-      "joint": 5,
+      "a": 36,
+      "b": 42,
+      "joint": 39,
       "minAngle": 173.7,
       "maxAngle": 176.9,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 5,
-      "b": 11,
-      "joint": 8,
+      "a": 39,
+      "b": 45,
+      "joint": 42,
       "minAngle": 173.4,
       "maxAngle": 179.3,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 8,
-      "b": 14,
-      "joint": 11,
+      "a": 42,
+      "b": 48,
+      "joint": 45,
       "minAngle": 170.5,
       "maxAngle": 175.1,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 8,
-      "b": 15,
-      "joint": 11,
+      "a": 42,
+      "b": 49,
+      "joint": 45,
       "minAngle": 147.9,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 8,
-      "b": 16,
-      "joint": 11,
+      "a": 42,
+      "b": 50,
+      "joint": 45,
       "minAngle": 144.9,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 14,
-      "b": 15,
-      "joint": 11,
+      "a": 48,
+      "b": 49,
+      "joint": 45,
       "minAngle": 0.1,
       "maxAngle": 40.5,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 14,
-      "b": 16,
-      "joint": 11,
+      "a": 48,
+      "b": 50,
+      "joint": 45,
       "minAngle": 0.4,
       "maxAngle": 43.4,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 15,
-      "b": 16,
-      "joint": 11,
+      "a": 49,
+      "b": 50,
+      "joint": 45,
       "minAngle": 0,
       "maxAngle": 45.4,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 11,
-      "b": 19,
-      "joint": 14,
+      "a": 45,
+      "b": 53,
+      "joint": 48,
       "minAngle": 172,
       "maxAngle": 180,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 14,
-      "b": 22,
-      "joint": 19,
+      "a": 48,
+      "b": 56,
+      "joint": 53,
       "minAngle": 158.1,
       "maxAngle": 163.2,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 11,
-      "b": 20,
-      "joint": 15,
+      "a": 45,
+      "b": 54,
+      "joint": 49,
       "minAngle": 0,
       "maxAngle": 54.7,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 15,
-      "b": 23,
-      "joint": 20,
+      "a": 49,
+      "b": 57,
+      "joint": 54,
       "minAngle": 135.1,
       "maxAngle": 177.8,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 20,
-      "b": 25,
-      "joint": 23,
+      "a": 54,
+      "b": 59,
+      "joint": 57,
       "minAngle": 179.9,
       "maxAngle": 180
     },
     {
       "type": "angle",
-      "a": 23,
-      "b": 27,
-      "joint": 25,
+      "a": 57,
+      "b": 61,
+      "joint": 59,
       "minAngle": 139.5,
       "maxAngle": 170.7,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 23,
-      "b": 28,
-      "joint": 25,
+      "a": 57,
+      "b": 62,
+      "joint": 59,
       "minAngle": 138.9,
       "maxAngle": 178.4,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 27,
-      "b": 28,
-      "joint": 25,
+      "a": 61,
+      "b": 62,
+      "joint": 59,
       "minAngle": 0,
       "maxAngle": 9.5,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 25,
-      "b": 31,
-      "joint": 27,
+      "a": 59,
+      "b": 65,
+      "joint": 61,
       "minAngle": 174.7,
       "maxAngle": 177.3,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 11,
-      "b": 21,
-      "joint": 16,
+      "a": 45,
+      "b": 55,
+      "joint": 50,
       "minAngle": 0.1,
       "maxAngle": 40.7,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 16,
-      "b": 24,
-      "joint": 21,
+      "a": 50,
+      "b": 58,
+      "joint": 55,
       "minAngle": 130.9,
       "maxAngle": 169.8,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 21,
-      "b": 26,
-      "joint": 24,
+      "a": 55,
+      "b": 60,
+      "joint": 58,
       "minAngle": 179.9,
       "maxAngle": 180
     },
     {
       "type": "angle",
-      "a": 24,
-      "b": 29,
-      "joint": 26,
+      "a": 58,
+      "b": 63,
+      "joint": 60,
       "minAngle": 141.3,
       "maxAngle": 179.9,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 24,
-      "b": 30,
-      "joint": 26,
+      "a": 58,
+      "b": 64,
+      "joint": 60,
       "minAngle": 148.2,
       "maxAngle": 177.5,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 29,
-      "b": 30,
-      "joint": 26,
+      "a": 63,
+      "b": 64,
+      "joint": 60,
       "minAngle": 0,
       "maxAngle": 12.7,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "angle",
-      "a": 26,
-      "b": 32,
-      "joint": 29,
+      "a": 60,
+      "b": 66,
+      "joint": 63,
       "minAngle": 174.3,
       "maxAngle": 179.2,
       "twist": {
         "min": 89.9,
         "max": 270.1,
-        "origin": 2,
-        "left": 3,
-        "right": 4,
+        "origin": 36,
+        "left": 37,
+        "right": 38,
         "axis": "z"
       }
     },
     {
       "type": "inside",
-      "a": 2,
-      "b": 33
+      "a": 36,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 3,
-      "b": 33
+      "a": 37,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 4,
-      "b": 33
+      "a": 38,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 5,
-      "b": 33
+      "a": 39,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 6,
-      "b": 33
+      "a": 40,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 7,
-      "b": 33
+      "a": 41,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 8,
-      "b": 33
+      "a": 42,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 9,
-      "b": 33
+      "a": 43,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 10,
-      "b": 33
+      "a": 44,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 11,
-      "b": 33
+      "a": 45,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 12,
-      "b": 33
+      "a": 46,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 13,
-      "b": 33
+      "a": 47,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 14,
-      "b": 33
+      "a": 48,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 15,
-      "b": 33
+      "a": 49,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 16,
-      "b": 33
+      "a": 50,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 17,
-      "b": 33
+      "a": 51,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 18,
-      "b": 33
+      "a": 52,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 19,
-      "b": 33
+      "a": 53,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 20,
-      "b": 33
+      "a": 54,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 21,
-      "b": 33
+      "a": 55,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 22,
-      "b": 33
+      "a": 56,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 23,
-      "b": 33
+      "a": 57,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 24,
-      "b": 33
+      "a": 58,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 25,
-      "b": 33
+      "a": 59,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 26,
-      "b": 33
+      "a": 60,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 27,
-      "b": 33
+      "a": 61,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 28,
-      "b": 33
+      "a": 62,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 29,
-      "b": 33
+      "a": 63,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 30,
-      "b": 33
+      "a": 64,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 31,
-      "b": 33
+      "a": 65,
+      "b": 67
     },
     {
       "type": "inside",
-      "a": 32,
-      "b": 33
-    },
-    {
-      "type": "inside",
-      "a": 33,
-      "b": 1
+      "a": 66,
+      "b": 67
     },
     {
       "type": "motion",
-      "a": 33,
-      "b": 2,
+      "a": 67,
+      "b": 36,
       "motion": {
         "source": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu",
         "skeletonFile": "07.asf",
@@ -2369,37 +2361,37 @@
         ]
       },
       "joints": {
-        "root": 2,
-        "lhipjoint": 3,
-        "rhipjoint": 4,
-        "lowerback": 5,
-        "lfemur": 6,
-        "rfemur": 7,
-        "upperback": 8,
-        "ltibia": 9,
-        "rtibia": 10,
-        "thorax": 11,
-        "lfoot": 12,
-        "rfoot": 13,
-        "lowerneck": 14,
-        "lclavicle": 15,
-        "rclavicle": 16,
-        "ltoes": 17,
-        "rtoes": 18,
-        "upperneck": 19,
-        "lhumerus": 20,
-        "rhumerus": 21,
-        "head": 22,
-        "lradius": 23,
-        "rradius": 24,
-        "lwrist": 25,
-        "rwrist": 26,
-        "lhand": 27,
-        "lthumb": 28,
-        "rhand": 29,
-        "rthumb": 30,
-        "lfingers": 31,
-        "rfingers": 32
+        "root": 36,
+        "lhipjoint": 37,
+        "rhipjoint": 38,
+        "lowerback": 39,
+        "lfemur": 40,
+        "rfemur": 41,
+        "upperback": 42,
+        "ltibia": 43,
+        "rtibia": 44,
+        "thorax": 45,
+        "lfoot": 46,
+        "rfoot": 47,
+        "lowerneck": 48,
+        "lclavicle": 49,
+        "rclavicle": 50,
+        "ltoes": 51,
+        "rtoes": 52,
+        "upperneck": 53,
+        "lhumerus": 54,
+        "rhumerus": 55,
+        "head": 56,
+        "lradius": 57,
+        "rradius": 58,
+        "lwrist": 59,
+        "rwrist": 60,
+        "lhand": 61,
+        "lthumb": 62,
+        "rhand": 63,
+        "rthumb": 64,
+        "lfingers": 65,
+        "rfingers": 66
       },
       "scale": 0.0564444437623024,
       "strength": 0.05,
@@ -2407,18 +2399,13 @@
     },
     {
       "type": "inside",
-      "a": 34,
+      "a": 67,
       "b": 1
-    },
-    {
-      "type": "outside",
-      "a": 34,
-      "b": 33
     },
     {
       "type": "inside",
       "a": 1,
-      "b": 35
+      "b": 68
     }
   ]
 }

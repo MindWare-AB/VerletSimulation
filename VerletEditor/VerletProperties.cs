@@ -9,28 +9,27 @@ namespace VerletEditor
         // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs.
         protected override bool IsShown(string propertyName) => !(propertyName == nameof(Mass) && _verlet.Pinned);
 
-        // Anropas med Verleten och dess förra radie när radien har ändrats, så att det som ligger inuti kan skalas.
-        private readonly Action<SceneVerlet, float>? _radiusChanged;
+        // Ändrar radien i editorn: bara Verletens egen, inte det som ligger inuti, se SceneComposites.SetRadius.
+        private readonly Action<SceneVerlet, float>? _setRadius;
 
-        public VerletProperties(SceneVerlet verlet, Action<SceneVerlet, float>? radiusChanged = null)
+        public VerletProperties(SceneVerlet verlet, Action<SceneVerlet, float>? setRadius = null)
         {
             _verlet = verlet;
-            _radiusChanged = radiusChanged;
+            _setRadius = setRadius;
         }
 
         // Id visas inte bland egenskaperna utan som rubrik ovanför fönstret, "Verlet 12"; se EditorForm.UpdatePropertyHeading.
 
         [Category("Egenskaper"), DisplayName("Radie (m)")]
-        [Description("Klotets radie i meter. Måste vara större än 0.")]
+        [Description("Klotets radie i meter. Måste vara större än 0. Inre Verlets ändras inte, så den kan inte bli mindre än att de ryms.")]
         public float Radius
         {
             get => _verlet.Radius;
             set
             {
-                float old = _verlet.Radius;
-                _verlet.Radius = value > 0f ? value : throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
-                // Allt inuti skalas lika mycket, se SceneComposites.ScaleContents.
-                _radiusChanged?.Invoke(_verlet, old);
+                if (!(value > 0f)) throw new ArgumentOutOfRangeException(nameof(value), "Radien måste vara större än 0.");
+                if (_setRadius != null) _setRadius(_verlet, value);
+                else _verlet.Radius = value;
             }
         }
 

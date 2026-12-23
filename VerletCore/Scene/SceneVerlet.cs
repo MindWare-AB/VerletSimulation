@@ -71,6 +71,14 @@ namespace VerletCore
         public bool Enclosing { get; set; }
 
         /// <summary>
+        /// Den radie som har valts för en omslutande Verlet (<see cref="Enclosing"/>) i VerletEditor, eller null. Annars är
+        /// den så liten som möjligt runt sina inre; med en vald radie är den minst så stor, och växer bara när de inre
+        /// kräver det. Skrivs bara när den är satt.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? MinRadius { get; set; }
+
+        /// <summary>
         /// En låst Verlet, och alla Verlets inuti den, kan inte flyttas, ändras i storlek eller tas bort i VerletEditor;
         /// den yttersta låsta kan bara flyttas som helhet. Simuleringen bryr sig inte om fältet. Skrivs bara när det är
         /// true; saknas det är det false.
@@ -93,6 +101,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Transparent = Transparent, Enclosing = Enclosing, Locked = Locked, ShowGrid = ShowGrid };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Transparent = Transparent, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid };
     }
 }

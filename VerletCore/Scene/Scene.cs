@@ -22,6 +22,11 @@ namespace VerletCore
         public static readonly Color DefaultContainerColor = Color.FromArgb(45, 55, 80);
 
         public int Version { get; set; } = CurrentVersion;
+
+        /// <summary>Editorns vy när scenen sparades, eller null, t.ex. i en äldre fil. Skrivs bara när den finns.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SceneCamera? Camera { get; set; }
+
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
 

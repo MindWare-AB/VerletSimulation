@@ -1,0 +1,98 @@
+namespace VerletEditor
+{
+    /// <summary>
+    /// Help > Keys and Mouse: beskriver vad musen och tangentkombinationerna gör. Fönstret hindrar inte editorn, så att
+    /// det kan ligga framme medan man provar. Ändras en tangent i editorn ska texten här ändras också.
+    /// </summary>
+    public class ShortcutsDialog : Form
+    {
+        private static readonly (string heading, (string keys, string text)[] rows)[] Sections =
+        [
+            ("Musen i vyn",
+            [
+                ("Klick", "Markerar. Ett nytt klick på samma ställe går vidare till nästa som ligger där."),
+                ("Klick på en gubbe under testet", "Stänger av gubbens rörelse, så att den ramlar ihop. F7 ställer tillbaka."),
+                ("Ctrl + klick", "Lägger till i markeringen eller tar bort ur den."),
+                ("Alt + klick", "Markerar gubbens rörelse."),
+                ("Ctrl + Alt + klick", "Lägger till gubbens rörelse i markeringen eller tar bort den."),
+                ("Drag på en Verlet", "Flyttar de markerade Verletarna."),
+                ("Drag på en tom plats", "Vrider världen."),
+                ("Alt + drag", "Vrider alltid världen, även när en Verlet fyller hela vyn."),
+                ("Shift + drag", "Ändrar storleken på den markerade Verleten."),
+            ]),
+            ("Tangenter i vyn",
+            [
+                ("Delete", "Tar bort det markerade."),
+                ("Esc", "Avbryter ett pågående tillägg och avmarkerar allt."),
+                ("Enter", "Avslutar när en constraint läggs till."),
+                ("Ctrl + A", "Markerar alla Verlets."),
+                ("Ctrl + Shift + A", "Markerar alla constraints."),
+                ("Ctrl + X, Ctrl + V", "Klipper ut det markerade och klistrar in det."),
+            ]),
+            ("Menyernas kortkommandon",
+            [
+                ("Ctrl + N, Ctrl + O, Ctrl + S", "Ny scen, öppna och spara."),
+                ("Ctrl + B", "Lägger till en Verlet där du klickar."),
+                ("Ctrl + D", "Gör en kopia av de markerade Verletarna."),
+                ("Ctrl + Shift + I", "Importerar en sparad scen som en sammansatt Verlet."),
+                ("Ctrl + I", "Flyttar Verletarna tills alla constraints är uppfyllda."),
+                ("Ctrl + 1, Ctrl + 2", "Visar scenen ovanifrån eller från sidan."),
+                ("F5", "Startar testet (Test > Iterate)."),
+                ("Insert", "Slår på eller av Step, så att F5 tar ett steg i taget."),
+                ("F7", "Stoppar testet och ställer tillbaka scenen (Reset View)."),
+                ("F1", "Visar det här fönstret."),
+            ]),
+        ];
+
+        public ShortcutsDialog()
+        {
+            Text = "Keys and Mouse";
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MinimizeBox = false;
+            MaximizeBox = false;
+            ShowInTaskbar = false;
+            AutoScaleMode = AutoScaleMode.None;
+            Font = SystemFonts.MessageBoxFont ?? Font;
+
+            int Px(int logical) => LogicalToDeviceUnits(logical);
+            var bold = new Font(Font, FontStyle.Bold);
+            Disposed += (_, _) => bold.Dispose();
+
+            var grid = new TableLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2,
+                Padding = new Padding(Px(16), Px(8), Px(16), Px(12)),
+            };
+            int row = 0;
+            foreach (var (heading, rows) in Sections)
+            {
+                var title = new Label { Text = heading, Font = bold, AutoSize = true, Margin = new Padding(0, Px(10), 0, Px(4)) };
+                grid.Controls.Add(title, 0, row++);
+                grid.SetColumnSpan(title, 2);
+                foreach (var (keys, text) in rows)
+                {
+                    grid.Controls.Add(new Label { Text = keys, AutoSize = true, Margin = new Padding(0, Px(1), Px(20), Px(1)) }, 0, row);
+                    grid.Controls.Add(new Label { Text = text, AutoSize = true, Margin = new Padding(0, Px(1), 0, Px(1)) }, 1, row++);
+                }
+            }
+
+            var close = new Button { Text = "Stäng", AutoSize = true, MinimumSize = new Size(Px(80), 0), Anchor = AnchorStyles.Right, Margin = new Padding(0, Px(12), 0, 0) };
+            close.Click += (_, _) => Close();
+            grid.Controls.Add(close, 1, row);
+            Controls.Add(grid);
+            CancelButton = close; // Esc stänger
+
+            // Får inte allt plats på höjden rullas innehållet.
+            var size = grid.PreferredSize;
+            int highest = (Screen.PrimaryScreen?.WorkingArea.Height ?? size.Height) - Px(60);
+            if (size.Height > highest)
+            {
+                AutoScroll = true;
+                size = new Size(size.Width + SystemInformation.VerticalScrollBarWidth, highest);
+            }
+            ClientSize = size;
+        }
+    }
+}

@@ -4,13 +4,29 @@ namespace VerletCore
 {
     /// <summary>
     /// Alla färger som Verlets och constraints ritas med, på ett enda ställe: exakta, rena färger, helt ogenomskinliga,
-    /// utan blandning eller nyanser. VerletEditor ritar bara med dem, utan kantutjämning, och simuleringens vy tar
+    /// utan blandning eller nyanser, utom ringen runt en Verlet, som får en nyans av blått efter djupet. VerletEditor ritar bara med dem, utan kantutjämning, och simuleringens vy tar
     /// constraint-färgerna härifrån via <see cref="ConstraintStyle"/>. Ändra en färg här, inte där den används.
     /// </summary>
     public static class ColorScheme
     {
-        /// <summary>Ringen runt en Verlet: blå.</summary>
+        /// <summary>Ringen runt en Verlet: blå, mitt på djupet i scenen, se <see cref="VerletAt"/>.</summary>
         public static readonly Color Verlet = Color.FromArgb(0, 0, 255);
+
+        /// <summary>Ringen runt den Verlet som är närmast betraktaren, mörkblå, och runt den som är längst bort, ljusblå.</summary>
+        public static readonly Color VerletNear = Color.FromArgb(0, 0, 80), VerletFar = Color.FromArgb(70, 130, 255);
+
+        /// <summary>
+        /// Ringens nyans för ett djup från -1, längst bort, till 1, närmast betraktaren: från <see cref="VerletFar"/> via
+        /// <see cref="Verlet"/> i mitten till <see cref="VerletNear"/>.
+        /// </summary>
+        public static Color VerletAt(float depth)
+        {
+            depth = float.IsFinite(depth) ? Math.Clamp(depth, -1f, 1f) : 0f;
+            var to = depth < 0f ? VerletFar : VerletNear;
+            float t = MathF.Abs(depth);
+            int Mix(int a, int b) => (int)MathF.Round(a + (b - a) * t);
+            return Color.FromArgb(Mix(Verlet.R, to.R), Mix(Verlet.G, to.G), Mix(Verlet.B, to.B));
+        }
 
         /// <summary>Fyllningen i en Verlet som inte är fäst (Pinned false): ljusare blå. En fäst Verlet fylls inte.</summary>
         public static readonly Color VerletFill = Color.FromArgb(120, 160, 255);
@@ -21,11 +37,11 @@ namespace VerletCore
         /// <summary>Fast avstånd (fixed, SceneConstraintType.Distance): röd.</summary>
         public static readonly Color Distance = Color.FromArgb(255, 0, 0);
 
-        /// <summary>Utanför (outside): grön.</summary>
-        public static readonly Color Outside = Color.FromArgb(0, 255, 0);
+        /// <summary>Utanför (outside): magenta.</summary>
+        public static readonly Color Outside = Color.FromArgb(255, 0, 255);
 
-        /// <summary>Inuti (inside): magenta.</summary>
-        public static readonly Color Inside = Color.FromArgb(255, 0, 255);
+        /// <summary>Inuti (inside): grön.</summary>
+        public static readonly Color Inside = Color.FromArgb(0, 255, 0);
 
         /// <summary>Vinkel (angle), ritad som en båge vid leden mellan de två grannarna: cyan.</summary>
         public static readonly Color Angle = Color.FromArgb(0, 255, 255);

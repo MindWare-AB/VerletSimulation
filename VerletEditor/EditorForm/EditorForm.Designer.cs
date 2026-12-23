@@ -65,8 +65,12 @@ namespace VerletEditor
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
             testStepMenuItem = new ToolStripMenuItem();
+            helpMenu = new ToolStripMenuItem();
+            shortcutsMenuItem = new ToolStripMenuItem();
             testIterateMenuItem = new ToolStripMenuItem();
             testResetViewMenuItem = new ToolStripMenuItem();
+            undoViewMenuItem = new ToolStripMenuItem();
+            originViewMenuItem = new ToolStripMenuItem();
             centerViewMenuItem = new ToolStripMenuItem();
             centerSeparator = new ToolStripSeparator();
             topViewMenuItem = new ToolStripMenuItem();
@@ -100,7 +104,7 @@ namespace VerletEditor
             //
             // menuStrip
             //
-            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, verletMenu, constraintMenu, viewMenu, testMenu });
+            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, verletMenu, constraintMenu, viewMenu, testMenu, helpMenu });
             menuStrip.Location = new Point(0, 0);
             menuStrip.Name = "menuStrip";
             menuStrip.Size = new Size(1100, 24);
@@ -221,7 +225,7 @@ namespace VerletEditor
             // addDistanceMenuItem
             //
             addDistanceMenuItem.Name = "addDistanceMenuItem";
-            addDistanceMenuItem.Text = "Fixed &Distance";
+            addDistanceMenuItem.Text = "&Fixed";
             //
             // addInsideMenuItem
             //
@@ -288,7 +292,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -297,6 +301,18 @@ namespace VerletEditor
             testMenu.DropDownItems.AddRange(new ToolStripItem[] { testIterateMenuItem, testStepMenuItem, testResetViewMenuItem });
             testMenu.Name = "testMenu";
             testMenu.Text = "&Test";
+            //
+            // helpMenu
+            //
+            helpMenu.DropDownItems.AddRange(new ToolStripItem[] { shortcutsMenuItem });
+            helpMenu.Name = "helpMenu";
+            helpMenu.Text = "&Help";
+            //
+            // shortcutsMenuItem
+            //
+            shortcutsMenuItem.Name = "shortcutsMenuItem";
+            shortcutsMenuItem.ShortcutKeys = Keys.F1;
+            shortcutsMenuItem.Text = "&Keys and Mouse";
             //
             // testStepMenuItem
             //
@@ -317,6 +333,18 @@ namespace VerletEditor
             testResetViewMenuItem.Name = "testResetViewMenuItem";
             testResetViewMenuItem.ShortcutKeys = Keys.F7;
             testResetViewMenuItem.Text = "Reset &View";
+            //
+            // undoViewMenuItem
+            //
+            undoViewMenuItem.Name = "undoViewMenuItem";
+            undoViewMenuItem.Text = "&Undo";
+            undoViewMenuItem.ToolTipText = "Ångrar den senaste förflyttningen, av vyn eller av Verlets. Radier och constraints ändras inte";
+            //
+            // originViewMenuItem
+            //
+            originViewMenuItem.Name = "originViewMenuItem";
+            originViewMenuItem.Text = "&Origo";
+            originViewMenuItem.ToolTipText = "Flyttar de markerade Verletarna, med allt inuti, så att deras mittpunkt hamnar i origo, mitt i vyn. För flera är det medelvärdet av deras mittpunkter";
             //
             // centerViewMenuItem
             //
@@ -533,9 +561,13 @@ namespace VerletEditor
         private ToolStripStatusLabel zoomLabel;
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
+        private ToolStripMenuItem helpMenu;
+        private ToolStripMenuItem shortcutsMenuItem;
         private ToolStripMenuItem testStepMenuItem;
         private ToolStripMenuItem testIterateMenuItem;
         private ToolStripMenuItem testResetViewMenuItem;
+        private ToolStripMenuItem undoViewMenuItem;
+        private ToolStripMenuItem originViewMenuItem;
         private ToolStripMenuItem centerViewMenuItem;
         private ToolStripSeparator centerSeparator;
         private ToolStripMenuItem topViewMenuItem;

@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.6
+## Nytt i version 4.7
 
-I VerletEditor: en flyttbar avskiljare mellan ritfönstret och egenskapsfönstret, som kommer ihåg sitt läge, den lodräta rullisten till vänster, en tooltip på zoomreglaget som alltid går att dra i, rubriker i egenskapsfönstret ("Verlet 12", "Fixed", "Angle") och bara de egenskaper som betyder något för det markerade. En fäst Verlet visar ingen massa, eftersom den är oändligt tung.
+I VerletEditor: ett klick på en gubbe under testet får den att ramla ihop, medan de andra går vidare. Gubben vänder efter sin verkliga fart, Alt + drag vrider alltid världen, Shift + drag ändrar storleken, och Help > Keys and Mouse (F1) beskriver tangenterna. View har fått Origo och Undo, zoom och position sparas med scenen, och ringarnas blå nyans visar djupet.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

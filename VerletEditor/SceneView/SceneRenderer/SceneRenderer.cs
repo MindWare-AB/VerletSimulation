@@ -29,6 +29,7 @@ namespace VerletEditor
             var containers = _owner.Scene.ContainerIds();
             containers.ExceptWith(composites); // en sammansatt Verlet ritas som en ring, inte som en behållare
             float width = LineWidth;
+            MeasureDepth(composites, containers);
 
             // Först det som inte ingår i en sammansatt Verlet, sedan de inre, så att det en sammansatt
             // Verlet innehåller syns ovanpå det som ligger bakom den. Sist ringarna runt de sammansatta.
@@ -42,7 +43,7 @@ namespace VerletEditor
             // en Verlet som omslöt Verlets som inte hör ihop, t.ex. en fristående Verlet och en importerad kropp.
 
             // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg, även inuti, som
-            // går från den inre Verletens mitt till den yttres mitt i magenta. Att en Verlet är markerad påverkar inte dess
+            // går från den inre Verletens mitt till den yttres mitt i grönt. Att en Verlet är markerad påverkar inte dess
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
@@ -125,8 +126,35 @@ namespace VerletEditor
                 DrawRing(g, v, 1.5f * _owner.DeviceDpi / 96f);
         }
 
+        /// <summary>Så stor skillnad i djup, i meter, som minst behövs för hela skalan från mörkblå till ljusblå.</summary>
+        private const float MinimumDepthSpan = 1f;
+
+        // Mitten av djupet i scenen, mot betraktaren, och halva dess omfång; se MeasureDepth.
+        private float _middleDepth, _halfDepth = MinimumDepthSpan / 2f;
+
         /// <summary>
-        /// En Verlet med en blå ring, även när den är markerad, och klotrutnätet om det visas. En Verlet som inte är fäst
+        /// Mäter hur djup scenen är i den nuvarande vyn, från mitten av den bortersta Verleten till mitten av den närmaste,
+        /// så att ringarnas nyans visar djupet (<see cref="ColorScheme.VerletAt"/>). Står allt på samma djup blir allt
+        /// vanligt blått, och en liten skillnad syns lite, se <see cref="MinimumDepthSpan"/>. Behållare, som skålen, räknas
+        /// inte med, eftersom deras mitt kan ligga långt från det som är i dem.
+        /// </summary>
+        private void MeasureDepth(HashSet<int> composites, HashSet<int> containers)
+        {
+            float near = float.MinValue, far = float.MaxValue;
+            foreach (var v in _owner.Scene!.Verlets)
+            {
+                if (!v.Enclosing && (composites.Contains(v.Id) || containers.Contains(v.Id))) continue;
+                float depth = _owner.Viewport.NearDepth(v.Position);
+                near = MathF.Max(near, depth);
+                far = MathF.Min(far, depth);
+            }
+            if (near < far) near = far = 0f; // bara behållare
+            _middleDepth = (near + far) / 2f;
+            _halfDepth = MathF.Max(near - far, MinimumDepthSpan) / 2f;
+        }
+
+        /// <summary>
+        /// En Verlet med en blå ring, mörkare ju närmare betraktaren den är och ljusare ju längre bort, även när den är markerad, och klotrutnätet om det visas. En Verlet som inte är fäst
         /// (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill; en fäst (Pinned true) ritas bara som en ring
         /// utan fyllning. En markerad Verlet fylls gul, fäst eller inte, och behåller sin blå ring. En sammansatt Verlet
         /// ritas ovanpå det den innehåller (<paramref name="overContents"/>) och fylls därför inte gul, så att innehållet
@@ -153,9 +181,10 @@ namespace VerletEditor
                 float ri = MathF.Max(1f, r - width);
                 g.DrawEllipse(inner, c.X - ri, c.Y - ri, 2 * ri, 2 * ri);
             }
-            using var pen = new Pen(ColorScheme.Verlet, width);
+            var color = ColorScheme.VerletAt((_owner.Viewport.NearDepth(v.Position) - _middleDepth) / _halfDepth);
+            using var pen = new Pen(color, width);
             g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-            if (v.ShowGrid) DrawSphereGrid(g, v, ColorScheme.Verlet, back: true);
+            if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
         }
 
         /// <summary>
@@ -221,7 +250,7 @@ namespace VerletEditor
 
         // ---- Färgschemat ----
         // Alla färger står i VerletCore.ColorScheme, på ett ställe: exakta, rena färger utan genomskinlighet. Verlets är
-        // blå ringar, de som inte är fästa fyllda med ljusare blått, fast avstånd rött, utanför grönt, inuti magenta, vinkeln en cyan båge och rörelsen vit. Det som är
+        // blå ringar, de som inte är fästa fyllda med ljusare blått, fast avstånd rött, utanför magenta, inuti grönt, vinkeln en cyan båge och rörelsen vit. Det som är
         // markerat ritas gult så länge det är markerat; en markerad Verlet fylls gul och behåller sin blå ring. Verletens egen färg (SceneVerlet.Color) används inte i editorn.
 
         /// <summary>Typens färg, ur <see cref="ColorScheme"/>.</summary>

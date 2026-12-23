@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Shift + drag som ändrar radien och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
+    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Alt + drag som vrider vyn, Shift + drag som ändrar radien och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
     internal sealed class SceneMouseInput
     {
         private readonly SceneView _owner;
@@ -106,6 +106,32 @@ namespace VerletEditor
             _owner.Focus(); // så att Delete och Esc når kontrollen
             if (e.Button != MouseButtons.Left || _owner.Scene == null) return;
 
+            bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
+            bool shift = (Control.ModifierKeys & Keys.Shift) != 0;
+
+            bool alt = (Control.ModifierKeys & Keys.Alt) != 0;
+            _altClick = false;
+            _clickedBody = null;
+
+            // Alt + drag vrider alltid vyn, vad som än ligger under pekaren, så att det går även när en Verlet fyller
+            // hela vyn. Inget markeras, avmarkeras, placeras eller flyttas. Dras inte musen är det ett Alt-klick, som
+            // görs när knappen släpps, se AltClick.
+            if (alt && !ctrl)
+            {
+                _altClick = !_owner.Adding.Placement._placingVerlet && _owner.Adding.Picking._pendingConstraint == null;
+                _owner.SuppressMenuOnAltUp();
+                _drag = null;
+                _dragMoved = false;
+                _resize = null;
+                _resizeChanged = false;
+                _pendingCycle = null;
+                _rotated = false;
+                _clearOnClick = false;
+                _mouseDownAt = e.Location;
+                _rotate = (e.Location, RotationPivot());
+                return;
+            }
+
             if (_owner.Adding.Placement._placingVerlet)
             {
                 _owner.Adding.PlaceVerlet(e.Location);
@@ -119,14 +145,12 @@ namespace VerletEditor
                 return;
             }
 
-            bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
-
             // Shift + drag med en markerad Verlet ändrar dess radie: dras musen utåt från mitten blir den större,
             // inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkten ligger still, och
             // markeringen ändras inte.
             _resize = null;
             _resizeChanged = false;
-            if (!ctrl && (Control.ModifierKeys & Keys.Shift) != 0 && ResizeTarget() is { } target)
+            if (shift && !ctrl && ResizeTarget() is { } target)
             {
                 if (_owner.Locks.ResizeBlocked(target) is { } locked)
                 {
@@ -139,19 +163,20 @@ namespace VerletEditor
                 return;
             }
 
-            // Alt-klick på en kropp markerar dess rörelse (MotionConstraint), i stället för den constraint eller Verlet som
-            // ligger under pekaren; med Ctrl läggs den till i markeringen eller tas bort ur den. Inget dras.
-            if ((Control.ModifierKeys & Keys.Alt) != 0 && _owner.HitTester.MotionAt(e.Location) is { } motion)
+            // Ctrl + Alt-klick på en kropp lägger till dess rörelse (MotionConstraint) i markeringen eller tar bort den, i
+            // stället för den constraint eller Verlet som ligger under pekaren. Inget dras.
+            if (alt && _owner.HitTester.MotionAt(e.Location) is { } motion)
             {
                 _drag = null;
                 _dragMoved = false;
                 _clickCycle = null;
                 _pendingCycle = null;
-                if (ctrl) _owner.Selection.ToggleSelected(motion);
-                else _owner.Selection.Selected = motion;
+                _owner.Selection.ToggleSelected(motion);
                 _owner.SuppressMenuOnAltUp();
                 return;
             }
+
+            _clickedBody = ctrl || shift || alt ? null : _owner.HitTester.MotionAt(e.Location);
 
             // Allt under pekaren, i klickordning: constraint-streck som klicket är på först, sedan Verlets inifrån och ut.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
@@ -224,6 +249,32 @@ namespace VerletEditor
         private bool _rotated;
         private bool _clearOnClick;
 
+        /// <summary>
+        /// Rörelsen för kroppen som knappen trycktes på, utan tangenter: dras inte musen skickas SceneView.BodyClicked när
+        /// den släpps. Den tas när knappen trycks, eftersom kroppen kan ha gått vidare när den släpps.
+        /// </summary>
+        private SceneConstraint? _clickedBody;
+
+        /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>
+        private bool _altClick;
+
+        /// <summary>
+        /// Alt-klick på en kropp markerar dess rörelse (MotionConstraint), i stället för den constraint eller Verlet som
+        /// ligger under pekaren. Finns ingen rörelse där är det som ett vanligt klick.
+        /// </summary>
+        private void AltClick(Point at)
+        {
+            if (_owner.HitTester.MotionAt(at) is { } motion)
+            {
+                _clickCycle = null;
+                _owner.Selection.Selected = motion;
+                return;
+            }
+            var candidates = _owner.HitTester.ObjectsAt(at);
+            if (candidates.Count == 0) _clickCycle = null;
+            _owner.Selection.Selected = candidates.Count == 0 ? null : CycleClick(at, candidates, false, out _);
+        }
+
         /// <summary>Mitten av alla Verlets i scenen, som vyn vrids kring, så att scenen stannar kvar i bilden.</summary>
         private Vector3 RotationPivot()
         {
@@ -255,13 +306,11 @@ namespace VerletEditor
                 _owner.Cursor = Cursors.SizeNWSE;
                 if ((e.Button & MouseButtons.Left) == 0) return;
                 float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
+                radius = _owner.Composites.AllowedRadius(resize.verlet, radius);
                 if (radius == resize.verlet.Radius) return;
                 if (!_resizeChanged) _owner.RaiseDragStarted();
-                // Allt inuti skalas lika mycket som radien, se SceneComposites.ScaleContents; en omslutande Verlet får
-                // då samma radie av sin skalade kropp.
-                float factor = radius / resize.verlet.Radius;
-                resize.verlet.Radius = radius;
-                _owner.Composites.ScaleContents(resize.verlet, factor);
+                // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
+                _owner.Composites.SetRadius(resize.verlet, radius);
                 _resizeChanged = true;
                 _owner.Invalidate();
                 _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
@@ -281,6 +330,8 @@ namespace VerletEditor
             if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
             // En MouseMove utan att musen har flyttats, som kan komma direkt efter ett klick, är inget drag.
             if (!_dragMoved && e.Location == _mouseDownAt) return;
+            if (!_dragMoved && _owner.TestRunning() &&
+                SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
             if (!_dragMoved)
             {
                 if (_dragBlocked != null) { _owner.SetStatusMessage(_dragBlocked); _dragBlocked = null; }
@@ -300,12 +351,18 @@ namespace VerletEditor
         {
             if (e.Button != MouseButtons.Left) return;
 
+            if (_clickedBody is { } body && !_rotated && !_dragMoved &&
+                SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels)
+                _owner.RaiseBodyClicked(body);
+            _clickedBody = null;
+
             if (_rotate != null)
             {
                 _rotate = null;
                 if (_rotated) _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
+                else if (_altClick) AltClick(_mouseDownAt);
                 else if (_clearOnClick) _owner.Selection.Selected = null;
-                _rotated = _clearOnClick = false;
+                _rotated = _clearOnClick = _altClick = false;
                 return;
             }
 

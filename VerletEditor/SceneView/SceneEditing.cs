@@ -196,6 +196,70 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        // ---- Flytta till origo ----
+
+        /// <summary>
+        /// View > Origo: flyttar de markerade Verletarna, med allt de innehåller, så att deras mittpunkt hamnar i origo
+        /// (0, 0, 0), och lägger origo mitt i vyn. För flera är mittpunkten medelvärdet av deras mittpunkter, och alla
+        /// flyttas lika mycket. Zoomen och vridningen behålls. Ligger någon i en låst Verlet flyttas ingen.
+        /// </summary>
+        public void MoveSelectedToOrigin()
+        {
+            if (_owner.Scene == null) return;
+            var selected = _owner.Selection._selectedVerlets.ToList();
+            if (selected.Count == 0)
+            {
+                _owner.SetStatusMessage("Origo: markera en Verlet först.");
+                return;
+            }
+            // En markerad Verlet inuti en annan markerad följer med den, och flyttas inte en gång till.
+            var inner = selected.SelectMany(v => _owner.Composites.DescendantsOf([v])).Select(v => v.Id).ToHashSet();
+            var targets = selected.Where(v => !inner.Contains(v.Id)).ToList();
+            var locked = _owner.Locks.LockedIds();
+            if (targets.Select(v => _owner.Locks.MoveBlocked(v, locked)).FirstOrDefault(m => m != null) is { } blocked)
+            {
+                _owner.SetStatusMessage(blocked);
+                return;
+            }
+            _owner.Adding.CancelPending();
+            var middle = selected.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / selected.Count;
+            bool moved = middle.Length() > 1e-6f;
+            if (moved)
+            {
+                _owner.RaiseDragStarted(); // ett pågående test stannar innan något flyttas
+                foreach (var v in targets) v.Position -= middle;
+                _owner.Composites.SyncComposites(); // de inre följer med
+                _owner.Viewport.GrowToFit();
+            }
+            _owner.ViewCenter = Vector2.Zero;
+            string what = selected.Count == 1 ? $"Verlet {selected[0].Id}" : $"Mittpunkten för {selected.Count} Verlets";
+            _owner.SetStatusMessage(moved ? $"{what} flyttades till origo." : $"{what} ligger redan i origo.");
+            if (moved) _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
+        /// <summary>
+        /// View > Undo: flyttar tillbaka Verlets, efter id, från en förflyttning. Har en Verlet flyttats igen sedan dess,
+        /// t.ex. av ett test, flyttas den tillbaka lika långt. Verlets som inte finns längre hoppas över.
+        /// </summary>
+        public void MoveBack(IReadOnlyDictionary<int, (Vector3 before, Vector3 after)> moves)
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            _owner.RaiseDragStarted(); // ett pågående test stannar innan något flyttas
+            foreach (var v in _owner.Scene.Verlets)
+            {
+                if (!moves.TryGetValue(v.Id, out var move)) continue;
+                var (before, after) = move;
+                v.Position = v.Position == after ? before : v.Position + before - after;
+            }
+            _owner.Composites.ResetCompositePositions(); // alla är redan flyttade, så ringarna tar inte med sig sina inre
+            _owner.Viewport.GrowToFit();
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.RaiseSelectionChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
         // ---- Flytta in i en annan Verlet ----
 
         /// <summary>
@@ -226,8 +290,8 @@ namespace VerletEditor
         /// som när man drar den till en annan Verlet i trädet. Den får <paramref name="target"/> som förälder och en
         /// constraint inuti mot den, som vid Paste. Constraints inuti eller utanför mellan de två tas bort först, liksom
         /// constrainten inuti mot den förra föräldern, som den inte längre ligger i. Andra constraints, t.ex. fast avstånd
-        /// till Verlets utanför, finns kvar. Den flyttas sedan, med sina inre Verlets och utan att vridas, till en ledig
-        /// plats i <paramref name="target"/>, se <see cref="FreeSpotForBody"/>. Den flyttade markeras. Returnerar varför
+        /// till Verlets utanför, finns kvar. Den och dess inre Verlets behåller sina koordinater, även om den
+        /// då ligger utanför <paramref name="target"/>; statusraden säger det. Den flyttade markeras. Returnerar varför
         /// det inte gick, se <see cref="MoveIntoProblem"/>, eller null.
         /// </summary>
         public string? MoveInto(SceneVerlet verlet, SceneVerlet target)
@@ -247,16 +311,13 @@ namespace VerletEditor
                 (c.Type == SceneConstraintType.Inside && oldParent is int p && c.A == verlet.Id && c.B == p));
 
             var moved = _owner.Composites.WithDescendants([verlet]);
-            var (spot, free) = FreeSpotForBody(verlet.Position, verlet.Radius, target);
-            var shift = spot - verlet.Position;
-            foreach (var v in moved) v.Position += shift;
-
+            bool inside = Vector3.Distance(verlet.Position, target.Position) + verlet.Radius <= target.Radius + 1e-4f;
             verlet.Parent = target.Id;
             scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = verlet.Id, B = target.Id });
 
             string note = verlet.Radius > target.Radius
                 ? $" Verlet {target.Id} är för liten ({target.Radius:0.###} m mot {verlet.Radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större."
-                : !free ? $" Det fanns ingen ledig plats i Verlet {target.Id}, så Verlet {verlet.Id} ligger i dess mitt." : "";
+                : !inside ? $" Den ligger kvar där den var, helt eller delvis utanför Verlet {target.Id}, så constraint inuti är inte uppfylld än." : "";
             string from = oldParent is int old ? $" från Verlet {old}" : "";
             _owner.SetStatusMessage($"Verlet {verlet.Id} flyttades{from} in i Verlet {target.Id}, med {moved.Count - 1} inre Verlets." +
                                     (removed > 0 ? $" {removed} constraints inuti eller utanför togs bort." : "") + note);

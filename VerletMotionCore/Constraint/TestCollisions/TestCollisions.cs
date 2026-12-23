@@ -91,9 +91,10 @@ namespace VerletMotionCore
             // Sammansatta Verlets: ringen blir tung i simuleringen och följer sina inre.
             var pinnedInScene = scene.Verlets.Where(v => v.Pinned).Select(v => byId[v.Id]).ToHashSet();
             var enclosing = scene.Verlets.Where(v => v.Enclosing).Select(v => byId[v.Id]).ToHashSet();
+            var minRadius = scene.Verlets.Where(v => v.MinRadius != null).ToDictionary(v => byId[v.Id], v => v.MinRadius!.Value);
             var composites = childrenOf.Keys
                 .OrderByDescending(Depth)
-                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !pinnedInScene.Contains(d)).ToList(), pinnedInScene.Contains(ring), enclosing.Contains(ring)); })
+                .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !pinnedInScene.Contains(d)).ToList(), pinnedInScene.Contains(ring), enclosing.Contains(ring), minRadius.GetValueOrDefault(ring)); })
                 .ToList();
             foreach (var composite in composites) composite.Ring.IsPinned = true;
 
@@ -276,7 +277,7 @@ namespace VerletMotionCore
 
         /// <summary>
         /// Flyttar varje ring till den minsta sfären runt sina närmaste inre, de innersta först. En omslutande
-        /// Verlet får också den sfärens radie, så att hela kroppen alltid ligger inuti den, i varje ställning.
+        /// Verlet får också den sfärens radie, eller sin valda radie om den är större, så att hela kroppen alltid ligger inuti den, i varje ställning.
         /// </summary>
         private void FollowChildren()
         {
@@ -286,7 +287,7 @@ namespace VerletMotionCore
                 var (center, radius) = SceneRoot.Enclosing(composite.Children.Select(c => (c.Position, c.Radius)));
                 composite.Ring.Position = center;
                 composite.Ring.PreviousPosition = center;
-                if (composite.Enclosing && radius > 0f) composite.Ring.Radius = radius;
+                if (composite.Enclosing && radius > 0f) composite.Ring.Radius = MathF.Max(radius, composite.MinRadius);
             }
         }
 

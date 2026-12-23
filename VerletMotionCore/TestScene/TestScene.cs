@@ -11,8 +11,8 @@ namespace VerletMotionCore
     public static class TestScene
     {
         /// <summary>
-        /// Radien på skålen som läggs till när scenen saknar en: 32 meter, 16 gånger skålen i den första
-        /// MotionData/walk.json. Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
+        /// Radien på skålen som läggs till när scenen saknar en: 32 meter, 16 gånger skålen i en tidigare testscen.
+        /// Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
         /// </summary>
         public const float BowlRadius = 32f;
 
@@ -259,8 +259,8 @@ namespace VerletMotionCore
                 .ToList();
             var drive = new MotionConstraint(simulation, motion, root, driven) { Strength = strength };
             simulation.Constraints.Insert(0, drive);
-            // En rörelse i planet z = 0 hålls där, med en constraint sist i varje varv; se KeepInPlane.
-            if (motion.Planar) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)]));
+            // En rörelse i 2D hålls i planet där kroppen står, med en constraint sist i varje varv; se KeepInPlane.
+            if (motion.Planar) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)], root.Position.Z));
             // Sist: tar bort hastigheten som ett hopp till ett nytt varv annars ger lederna; se MotionConstraint.SettleAfterJump.
             simulation.Constraints.Add(drive.CreateSettle());
             return drive;
@@ -285,7 +285,37 @@ namespace VerletMotionCore
                 drive.Settings = constraint;
                 built.Add((constraint, drive));
             }
+            KeepObstaclesInPlane(simulation, scene, built);
             return built;
+        }
+
+        /// <summary>
+        /// En vanlig, rörlig Verlet med en constraint utanför mot en kropp som hålls i sitt plan, se <see cref="KeepInPlane"/>,
+        /// hålls också kvar på det djup, z, där den står. Annars rullade den undan på djupet när kroppen knuffade den, och
+        /// från sidan såg det ut som att kroppen gick rakt igenom den. Den flyttas inte till kroppens djup, och gäller inte
+        /// om den står så långt ifrån på djupet att de aldrig möts, eller om den har egna inre Verlets.
+        /// </summary>
+        private static void KeepObstaclesInPlane(Simulation simulation, Scene scene,
+                                                 List<(SceneConstraint Source, MotionConstraint Drive)> built)
+        {
+            var kept = new HashSet<int>();
+            foreach (var (source, drive) in built)
+            {
+                if (MotionConstraints.MotionOf(source) is not { Planar: true }) continue;
+                var body = source.Joints!.Values.Append(source.A).ToHashSet();
+                var joints = drive.Body.Select(b => b.Verlet).ToList();
+                foreach (var c in scene.Constraints.Where(c => c.Type == SceneConstraintType.Outside && body.Contains(c.A) != body.Contains(c.B)))
+                {
+                    int id = body.Contains(c.A) ? c.B : c.A;
+                    if (scene.Find(id) is not { Enclosing: false, Pinned: false } || scene.Verlets.Any(v => v.Parent == id)) continue;
+                    if (Find(simulation, scene, id) is not { } verlet) continue;
+                    // En led i en annan kropp hålls redan i den kroppens plan.
+                    if (built.Any(b => b.Drive.Body.Any(j => ReferenceEquals(j.Verlet, verlet)))) continue;
+                    float depth = MathF.Abs(verlet.Position.Z - joints[0].Position.Z);
+                    if (depth < verlet.Radius + joints.Max(j => j.Radius) && kept.Add(id))
+                        simulation.Constraints.Add(new KeepInPlane([verlet], verlet.Position.Z));
+                }
+            }
         }
 
         /// <summary>

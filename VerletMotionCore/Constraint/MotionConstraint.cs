@@ -120,7 +120,7 @@ namespace VerletMotionCore
 
         /// <summary>
         /// Den största fart som roten och lederna får ha, i m/s. Sist i varje delsteg, efter alla constraints, kortas
-        /// förflyttningen för en Verlet som går fortare, så att farten blir precis den här, i samma riktning; se
+        /// förflyttningen för en Verlet som går fortare till den här farten, utan att kroppens gemensamma hastighet ändras; se
         /// <see cref="LimitSpeed"/>. 0 eller mindre stänger av gränsen. 10 m/s räcker för att gå och för att falla
         /// från skålens kant till botten, men stoppar de stötar som annars kastade iväg kroppen.
         /// </summary>
@@ -141,7 +141,7 @@ namespace VerletMotionCore
 
         /// <summary>
         /// Om kroppen ska vända sin gångriktning mot hur den rör sig: i varje delsteg vrids rörelsen runt den lodräta
-        /// axeln mot den vågräta delen av kroppens hastighet, medelvärdet av rotens och ledernas, se
+        /// axeln mot den vågräta delen av kroppens verkliga hastighet, den som fysiken ger och de egna stegen tillsammans, se
         /// <see cref="SteerTowardsVelocity"/>. Av som standard; editorns Test > Iterate slår på den.
         /// </summary>
         public bool FollowVelocity { get; set; }
@@ -157,6 +157,18 @@ namespace VerletMotionCore
         /// den inte snurrar runt när den står still och hastighetens riktning bara är brus.
         /// </summary>
         public const float MinSteerSpeed = 0.05f;
+
+        /// <summary>
+        /// Tidskonstanten, i sekunder, för medelvärdet av hastigheten som kroppen vänder efter, så att en kort stöt, t.ex.
+        /// när en fot slår i eller ett nytt varv börjar, inte får den att vända.
+        /// </summary>
+        public const float VelocitySeconds = 0.3f;
+
+        /// <summary>
+        /// Den utjämnade vågräta hastigheten, i m/s, som kroppen vänder efter, eller null innan den första har mätts. Kan
+        /// sättas, tillsammans med <see cref="Steer"/>, när ett sparat läge ställs tillbaka.
+        /// </summary>
+        public Vector3? SteerVelocity { get; set; }
 
         private float _steer;                  // radianer, se Steer
         private double _steeredAt = double.NaN; // tiden för det delsteg som kroppen senast vände i
@@ -259,8 +271,32 @@ namespace VerletMotionCore
             if (!float.IsFinite(_loopStep.X) || !float.IsFinite(_loopStep.Z)) _loopStep = Vector3.Zero;
         }
 
+        /// <summary>
+        /// Om rörelsen är avstängd: då drar, flyttar, vänder och dämpar den inte kroppen, som bara följer fysiken och
+        /// faller ihop. Farten är fortfarande begränsad till <see cref="MaxSpeed"/>. Sätts till sant av
+        /// <see cref="Release"/>; kan sättas när ett sparat läge ställs tillbaka.
+        /// </summary>
+        public bool Released { get; set; }
+
+        /// <summary>
+        /// Stänger av rörelsen, se <see cref="Released"/>. Kroppen behåller sin verkliga fart: de egna stegen längs filens
+        /// väg, som annars inte syns i Verletarnas hastighet, blir en del av den, så att en gående kropp inte tvärstannar.
+        /// </summary>
+        public void Release()
+        {
+            if (Released) return;
+            Released = true;
+            Array.Clear(_jumpLeft);
+            float subStep = _simulation.SubStepLength;
+            if (_root.InverseMass <= 0f || !(subStep > 0f)) return;
+            Vector3 step = PathAt(_simulation.Time) - PathAt(_simulation.Time - subStep);
+            foreach (var verlet in _joints.Append(_root))
+                if (verlet.InverseMass > 0f) verlet.PreviousPosition -= step;
+        }
+
         public override void Solve()
         {
+            if (Released) return;
             Damp();
             float strength = Math.Clamp(Strength, 0f, 1f);
             if (strength <= 0f) return;
@@ -302,21 +338,36 @@ namespace VerletMotionCore
 
         /// <summary>
         /// Sist i varje delsteg, efter alla constraints: en Verlet i kroppen som går fortare än <see cref="MaxSpeed"/> får
-        /// sin förflyttning under delsteget kortad till den farten, i samma riktning, genom att förra positionen flyttas.
-        /// Positionen ändras inte, så inga constraints bryts.
+        /// sin förflyttning under delsteget kortad till den farten, genom att förra positionen flyttas. Positionen ändras inte,
+        /// så inga constraints bryts. Det som kortas bort fördelas på hela kroppen, så att dess gemensamma hastighet är
+        /// densamma: annars gav en arm eller fot som ryckte till en knuff åt hela kroppen, i Body1.json 1,3 m/s bakåt redan
+        /// i luften. Bara när kroppen som helhet går fortare än gränsen bromsas den.
         /// </summary>
         private void LimitSpeed()
         {
             float max = MaxSpeed;
             if (!(max > 0f)) return;
             float maxStep = max * _simulation.SubStepLength;
-            foreach (var verlet in _joints.Append(_root))
+            var moving = _joints.Append(_root).Where(v => v.InverseMass > 0f).ToArray();
+            if (!moving.Any(v => Vector3.DistanceSquared(v.Position, v.PreviousPosition) > maxStep * maxStep)) return;
+
+            var steps = Array.ConvertAll(moving, v => v.Position - v.PreviousPosition);
+            Vector3 common = Clamp(Momentum(out float mass) / mass, maxStep);
+            // Fördelningen kan föra en Verlet lite över gränsen igen, så det görs i några varv. Den görs sist, så att den
+            // gemensamma hastigheten alltid stämmer.
+            for (int round = 0; round < 8; round++)
             {
-                if (verlet.InverseMass <= 0f) continue;
-                Vector3 step = verlet.Position - verlet.PreviousPosition;
-                float length = step.Length();
-                if (length > maxStep) verlet.PreviousPosition = verlet.Position - step * (maxStep / length);
+                Vector3 sum = Vector3.Zero;
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    steps[i] = Clamp(steps[i], maxStep);
+                    sum += steps[i] * moving[i].Mass;
+                }
+                Vector3 missing = common - sum / mass;
+                for (int i = 0; i < steps.Length; i++) steps[i] += missing;
+                if (missing.Length() <= 1e-3f * maxStep) break;
             }
+            for (int i = 0; i < steps.Length; i++) moving[i].PreviousPosition = moving[i].Position - steps[i];
         }
 
         /// <summary>
@@ -346,8 +397,11 @@ namespace VerletMotionCore
 
         /// <summary>
         /// Vänder gångriktningen mot kroppens hastighet, en gång per delsteg, när <see cref="FollowVelocity"/> är på.
-        /// Hastigheten är medelvärdet av rotens och ledernas hastigheter (Verlet.Velocity, från förra delsteget), samma
-        /// som editorns svarta pil på kroppens omslutande Verlet, och bara dess vågräta del, x och z, räknas.
+        /// Hastigheten är den som kroppen verkligen rör sig med: medelvärdet av rotens och ledernas hastigheter
+        /// (Verlet.Velocity, från förra delsteget), som bara är det fysiken ger, plus de egna stegen längs filens väg, se
+        /// <see cref="Walk"/>. Utan stegen vände kroppen så fort sluttningen bromsade den det minsta, också mitt på skålens
+        /// botten, fast den fortfarande gick framåt. Bara den vågräta delen, x och z, räknas, utjämnad över
+        /// <see cref="VelocitySeconds"/>.
         /// Gångriktningen är riktningen för varvets steg längs filens väg, med varvets vridning och den nuvarande
         /// <see cref="Steer"/>. Vinkeln mellan dem minskas med 1 − exp(−delsteg / <see cref="SteerSeconds"/>), så att
         /// kroppen vänder mjukt. Under <see cref="MinSteerSpeed"/>, eller när filen inte går någonstans, ändras inget,
@@ -366,11 +420,25 @@ namespace VerletMotionCore
             Vector3 sum = _root.Velocity;
             foreach (var joint in _joints) sum += joint.Velocity;
             Vector3 velocity = Flat(sum / (_joints.Length + 1));
+            float subStep = _simulation.SubStepLength;
+            if (_root.InverseMass > 0f && subStep > 0f) velocity += Flat(PathAt(now) - PathAt(now - subStep)) / subStep;
+            if (SteerVelocity is { } smoothed)
+                velocity = Vector3.Lerp(smoothed, velocity, 1f - MathF.Exp(-subStep / VelocitySeconds));
+            SteerVelocity = velocity;
             if (!(velocity.Length() >= MinSteerSpeed)) return;
 
             float error = Wrap(MathF.Atan2(velocity.X, velocity.Z) - MathF.Atan2(walk.X, walk.Z));
             float share = 1f - MathF.Exp(-_simulation.SubStepLength / SteerSeconds);
             Steer = _steer + error * share;
+
+            // Stegen pekar nu åt ett annat håll. Farten från fysiken ändras lika mycket åt andra hållet, så att kroppens
+            // verkliga hastighet är densamma före och efter: en vändning ger ingen fart. Annars gick kroppen högre upp på
+            // sluttningen för varje vändning.
+            double rate = _motion.FrameRate > 0 ? _motion.FrameRate : 120;
+            Vector3 turned = Flat(Vector3.Transform(_loopStep, Turn(Loop)));
+            Vector3 change = InPlane(turned - walk) * (float)(rate / _frameCount) * subStep;
+            foreach (var verlet in _joints.Append(_root))
+                if (verlet.InverseMass > 0f) verlet.PreviousPosition += change;
         }
 
         /// <summary>
@@ -510,7 +578,7 @@ namespace VerletMotionCore
         /// Efter det sista varvet i det delsteg där lederna hoppade till ett nytt varv: varje led får tillbaka den
         /// förflyttning per delsteg, alltså den hastighet, den hade före hoppet. Den hoppade ställningen passar inte helt
         /// ihop med benen och vinklarna, eftersom lederna släpar efter sina mål, och de andra constraints flyttar dem
-        /// tillbaka upp till en decimeter i walk.json. De flyttar bara positionen, så utan det här blev flytten en
+        /// tillbaka upp till en decimeter. De flyttar bara positionen, så utan det här blev flytten en
         /// hastighet på upp till 90 m/s i ett delsteg vid varje nytt varv, som kroppen sedan studsade av.
         /// </summary>
         private void SettleAfterJump()

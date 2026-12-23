@@ -197,6 +197,33 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// Vyn med zoom, mitt och vridning, som sparas med scenen. Skalan vid zoom 1 ingår, eftersom den annars räknas
+        /// ur scenens storlek när filen öppnas, och samma zoom då kunde visa en annan storlek.
+        /// </summary>
+        internal SceneCamera Camera
+        {
+            get => new()
+            {
+                View = _view == EditorView.Top ? "top" : "side",
+                Zoom = _zoom, HalfExtent = _halfExtent, CenterX = _center.X, CenterY = _center.Y, Yaw = Yaw, Pitch = Pitch
+            };
+            set
+            {
+                if (!value.IsValid()) return;
+                _view = value.View == "top" ? EditorView.Top : EditorView.Side;
+                Yaw = Wrap(value.Yaw);
+                Pitch = Wrap(value.Pitch);
+                UpdateRotation();
+                GrowToFit();
+                _halfExtent = value.HalfExtent;
+                _zoom = Math.Clamp(value.Zoom, MinZoom, MaxZoom);
+                _center = new Vector2(value.CenterX, value.CenterY);
+                _owner.Invalidate();
+                _owner.RaiseViewChanged(EventArgs.Empty);
+            }
+        }
+
+        /// <summary>
         /// Räknar om hur långt scenen sträcker sig, så att rullningslisterna når allt, även det som flyttats
         /// utanför det som syns. Skalan ändras inte; det gör bara zoomen.
         /// </summary>
