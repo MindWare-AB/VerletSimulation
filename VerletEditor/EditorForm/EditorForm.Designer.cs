@@ -75,6 +75,7 @@ namespace VerletEditor
             centerSeparator = new ToolStripSeparator();
             topViewMenuItem = new ToolStripMenuItem();
             sideViewMenuItem = new ToolStripMenuItem();
+            undoViewSeparator = new ToolStripSeparator();
             viewSeparator = new ToolStripSeparator();
             showDistanceMenuItem = new ToolStripMenuItem();
             showInsideMenuItem = new ToolStripMenuItem();
@@ -292,7 +293,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -370,6 +371,11 @@ namespace VerletEditor
             sideViewMenuItem.ShortcutKeys = Keys.Control | Keys.D2;
             sideViewMenuItem.Text = "From &Side (x–y)";
             //
+            // undoViewSeparator
+            // 
+            undoViewSeparator.Name = "undoViewSeparator";
+            undoViewSeparator.Size = new Size(180, 6);
+            // 
             // viewSeparator
             //
             viewSeparator.Name = "viewSeparator";
@@ -380,7 +386,7 @@ namespace VerletEditor
             showDistanceMenuItem.CheckOnClick = true;
             showDistanceMenuItem.CheckState = CheckState.Checked;
             showDistanceMenuItem.Name = "showDistanceMenuItem";
-            showDistanceMenuItem.Text = "Show Fixed &Distance";
+            showDistanceMenuItem.Text = "Show &Fixed";
             //
             // showInsideMenuItem
             //
@@ -572,6 +578,7 @@ namespace VerletEditor
         private ToolStripSeparator centerSeparator;
         private ToolStripMenuItem topViewMenuItem;
         private ToolStripMenuItem sideViewMenuItem;
+        private ToolStripSeparator undoViewSeparator;
         private ToolStripSeparator viewSeparator;
         private ToolStripMenuItem showDistanceMenuItem;
         private ToolStripMenuItem showInsideMenuItem;
