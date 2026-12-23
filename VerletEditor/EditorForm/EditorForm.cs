@@ -96,6 +96,7 @@ namespace VerletEditor
             testResetViewMenuItem.Click += (_, _) => ResetSceneTest();
             testIterateMenuItem.Click += (_, _) => StartSceneTest();
             InitSceneTest();
+            show3DMenuItem.CheckedChanged += (_, _) => sceneView.Show3D = show3DMenuItem.Checked;
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();

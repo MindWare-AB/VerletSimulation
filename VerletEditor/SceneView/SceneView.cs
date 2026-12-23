@@ -35,6 +35,31 @@ namespace VerletEditor
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public HashSet<SceneConstraintType> VisibleConstraintTypes { get; } = [.. Enum.GetValues<SceneConstraintType>()];
 
+        /// <summary>
+        /// View > Show 3D: scenen ritas med belysta klot och cylindrar, se Scene3DRenderer, i stället för ringar och streck.
+        /// Vyn, musen och tangenterna är desamma.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool Show3D
+        {
+            get => _show3D;
+            set
+            {
+                if (value == _show3D) return;
+                _show3D = value;
+                Invalidate();
+            }
+        }
+
+        private bool _show3D;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _renderer?.Dispose();
+            base.Dispose(disposing);
+        }
+
         /// <summary>Skapar en ny Verlet med egenskaperna från panelen. Id och position sätts av SceneView.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -101,7 +126,6 @@ namespace VerletEditor
         /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
         public event EventHandler<string>? IterationFailed;
 
-        /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
         /// <summary>
         /// Användaren har klickat på en kropp med en rörelse, utan Ctrl, Shift eller Alt och utan att dra: kroppens rörelse,
         /// se SceneHitTester.MotionAt.
@@ -156,6 +180,7 @@ namespace VerletEditor
         /// </summary>
         public void ScaleContents(SceneVerlet verlet, float factor) => Composites.ScaleContents(verlet, factor);
 
+        /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
         public void OnEdited()
         {
             Composites.SyncComposites(); // en sammansatt Verlet som fått ny position tar med sig sina inre

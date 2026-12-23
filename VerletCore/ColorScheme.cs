@@ -58,6 +58,9 @@ namespace VerletCore
         /// <summary>Bakgrunden i editorns vy: mellangrå, så att den blå färgen syns tydligt utan att de ljusa färgerna försvinner.</summary>
         public static readonly Color Background = Color.FromArgb(140, 140, 140);
 
+        /// <summary>Insidan av en skål i View > Show 3D: ljusgrå, innan ljuset och rutmönstret.</summary>
+        public static readonly Color Bowl3D = Color.FromArgb(205, 208, 215);
+
         /// <summary>Färgen för en typ av constraint.</summary>
         public static Color ColorOf(SceneConstraintType type) => type switch
         {

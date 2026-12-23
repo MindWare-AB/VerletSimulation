@@ -130,6 +130,9 @@ namespace VerletEditor
         /// <summary>En punkt eller riktning i scenen uttryckt i skärmens axlar: x åt höger, y uppåt och z mot betraktaren.</summary>
         internal Vector3 ScreenAxes(Vector3 p) => Vector3.Transform(p, _toScreenAxes);
 
+        /// <summary>Tillbaka från skärmens axlar till scenen.</summary>
+        internal Vector3 FromScreenAxes(Vector3 p) => Vector3.Transform(p, _fromScreenAxes);
+
         /// <summary>Om kameran är vriden, så att scenen visas från ett annat håll än rakt ovanifrån eller från sidan.</summary>
         internal bool IsRotated => Yaw != 0f || Pitch != 0f;
 

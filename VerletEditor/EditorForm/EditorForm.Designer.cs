@@ -77,6 +77,7 @@ namespace VerletEditor
             sideViewMenuItem = new ToolStripMenuItem();
             undoViewSeparator = new ToolStripSeparator();
             viewSeparator = new ToolStripSeparator();
+            show3DMenuItem = new ToolStripMenuItem();
             showDistanceMenuItem = new ToolStripMenuItem();
             showInsideMenuItem = new ToolStripMenuItem();
             showOutsideMenuItem = new ToolStripMenuItem();
@@ -293,7 +294,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -380,6 +381,12 @@ namespace VerletEditor
             //
             viewSeparator.Name = "viewSeparator";
             //
+            // show3DMenuItem
+            // 
+            show3DMenuItem.CheckOnClick = true;
+            show3DMenuItem.Name = "show3DMenuItem";
+            show3DMenuItem.Text = "Show &3D";
+            // 
             // showDistanceMenuItem
             //
             showDistanceMenuItem.Checked = true;
@@ -580,6 +587,7 @@ namespace VerletEditor
         private ToolStripMenuItem sideViewMenuItem;
         private ToolStripSeparator undoViewSeparator;
         private ToolStripSeparator viewSeparator;
+        private ToolStripMenuItem show3DMenuItem;
         private ToolStripMenuItem showDistanceMenuItem;
         private ToolStripMenuItem showInsideMenuItem;
         private ToolStripMenuItem showOutsideMenuItem;

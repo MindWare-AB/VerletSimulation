@@ -5,11 +5,15 @@ using System.Numerics;
 namespace VerletEditor
 {
     /// <summary>Ritningen i SceneView: rutnätet, Verlets, constraints och markeringen.</summary>
-    internal sealed partial class SceneRenderer
+    internal sealed partial class SceneRenderer : IDisposable
     {
         private readonly SceneView _owner;
 
         internal SceneRenderer(SceneView owner) => _owner = owner;
+
+        private Scene3DRenderer? _scene3D; // View > Show 3D, skapas första gången det behövs
+
+        public void Dispose() => _scene3D?.Dispose();
 
         // ---- Ritning ----
 
@@ -20,6 +24,10 @@ namespace VerletEditor
             g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
             if (_owner.ClientSize.Width <= 0 || _owner.ClientSize.Height <= 0) return;
+
+            // Med View > Show 3D ritas Verlets och constraints som solida former; det som är text och tecken ritas ovanpå.
+            bool solid = _owner.Show3D && _owner.Scene != null;
+            if (solid) (_scene3D ??= new Scene3DRenderer(_owner)).Paint(g);
 
             DrawAxes(g);
             if (_owner.Scene == null) return;
@@ -33,10 +41,13 @@ namespace VerletEditor
 
             // Först det som inte ingår i en sammansatt Verlet, sedan de inre, så att det en sammansatt
             // Verlet innehåller syns ovanpå det som ligger bakom den. Sist ringarna runt de sammansatta.
-            DrawVerlets(g, _owner.Scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
-            DrawVerlets(g, _owner.Scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
-            foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
-                DrawRing(g, v, width * 1.5f, overContents: true);
+            if (!solid)
+            {
+                DrawVerlets(g, _owner.Scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
+                DrawVerlets(g, _owner.Scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
+                foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
+                    DrawRing(g, v, width * 1.5f, overContents: true);
+            }
 
             // Scenens egen ring, runt alla Verlets på översta nivån, ritas inte: den är ingen Verlet i den öppna
             // scenen, utan läggs bara till i filen när scenen sparas (SceneRoot.SaveWithRoot). Ritad såg den ut som
@@ -50,6 +61,7 @@ namespace VerletEditor
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
                 if (!selected && !IsVisible(constraint)) continue;
+                if (solid && constraint.Type != SceneConstraintType.Angle) continue; // ritad i 3D
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
                 using var pen = new Pen(selected ? ColorScheme.Selected : ColorOf(constraint.Type), selected ? width * 1.6f : width);
                 // Vinkel: en liten båge vid ledpunkten, mellan riktningarna mot ändpunkterna.
