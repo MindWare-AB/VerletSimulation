@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.7
+## Nytt i version 4.8
 
-I VerletEditor: ett klick på en gubbe under testet får den att ramla ihop, medan de andra går vidare. Gubben vänder efter sin verkliga fart, Alt + drag vrider alltid världen, Shift + drag ändrar storleken, och Help > Keys and Mouse (F1) beskriver tangenterna. View har fått Origo och Undo, zoom och position sparas med scenen, och ringarnas blå nyans visar djupet.
+I VerletEditor: View > Show 3D ritar Verlets som klot och fast avstånd som cylindrar, med ljus och skuggor, och zoomen går upp till 102 400 %.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

@@ -260,25 +260,26 @@ namespace VerletEditor
             }
 
             // En stråle längs −z mot en kon med spetsvinkeln av skillnaden i radie: en andragradsekvation, räknad från A.
+            // Dubbel precision: annars blir en lång och tunn tråd prickig vid stark zoom.
             Vector3 axis = s.B - s.A;
-            float length = axis.Length();
-            Vector3 u = axis / length;
-            float k = (s.RadiusB - s.RadiusA) / length, k1 = 1f + k * k;
-            float a = 1f - k1 * u.Z * u.Z;
-            if (a < 1e-5f) return; // rakt mot betraktaren: då döljs den av klotet i änden
+            double length = Math.Sqrt((double)axis.X * axis.X + (double)axis.Y * axis.Y + (double)axis.Z * axis.Z);
+            double ux = axis.X / length, uy = axis.Y / length, uz = axis.Z / length, radius = s.RadiusA;
+            double k = (s.RadiusB - s.RadiusA) / length, k1 = 1.0 + k * k;
+            double a = 1.0 - k1 * uz * uz;
+            if (a < 1e-5) return; // rakt mot betraktaren: då döljs den av klotet i änden
             for (int y = y0; y < y1; y++)
                 for (int x = x0; x < x1; x++)
                 {
-                    float px = (x + 0.5f - ax) / scale, py = (ay - y - 0.5f) / scale;
-                    float along = px * u.X + py * u.Y;
-                    float b = -(along * u.Z * k1 + s.RadiusA * k * u.Z);
-                    float c = px * px + py * py - along * along * k1 - 2f * s.RadiusA * k * along - s.RadiusA * s.RadiusA;
-                    float root = b * b - a * c;
-                    if (root < 0f) continue;
-                    float z = (-b + MathF.Sqrt(root)) / a;
-                    float h = along + z * u.Z;
-                    if (h < 0f || h > length) continue;
-                    z += s.A.Z;
+                    double px = (x + 0.5 - ax) / scale, py = (ay - y - 0.5) / scale;
+                    double along = px * ux + py * uy;
+                    double b = -(along * uz * k1 + radius * k * uz);
+                    double c = px * px + py * py - along * along * k1 - 2.0 * radius * k * along - radius * radius;
+                    double root = b * b - a * c;
+                    if (root < 0.0) continue;
+                    double depthFromA = (-b + Math.Sqrt(root)) / a;
+                    double h = along + depthFromA * uz;
+                    if (h < 0.0 || h > length) continue;
+                    float z = (float)(s.A.Z + depthFromA);
                     int p = y * width + x;
                     if (z > depth[p]) { depth[p] = z; if (hit != null) hit[p] = id; }
                 }
@@ -452,10 +453,10 @@ namespace VerletEditor
         /// <summary>Skärmens värde, 0–255, för linjärt ljus i steg från 0 till <see cref="GammaSteps"/>; se <see cref="Pack"/>.</summary>
         private static readonly byte[] Gamma = [.. Enumerable.Range(0, GammaSteps + 1).Select(i => (byte)(MathF.Sqrt(i / (float)GammaSteps) * 255f + 0.5f))];
 
-        /// <summary>Rutornas storlek i en skål: 1, 2 eller 5 gånger en tiopotens, ungefär en trettiondel av radien.</summary>
+        /// <summary>Rutornas storlek i en skål: 1, 2 eller 5 gånger en tiopotens. De växer med roten ur radien: 1 m vid 30 m och 0,2 m vid 2 m.</summary>
         private static float CellOf(float radius)
         {
-            float size = MathF.Max(radius / 30f, 1e-6f), power = MathF.Pow(10f, MathF.Floor(MathF.Log10(size) + 1e-4f)), rest = size / power;
+            float size = MathF.Max(0.18f * MathF.Sqrt(radius), 1e-6f), power = MathF.Pow(10f, MathF.Floor(MathF.Log10(size) + 1e-4f)), rest = size / power;
             return power * (rest < 1.5f ? 1f : rest < 3.5f ? 2f : rest < 7.5f ? 5f : 10f);
         }
 

@@ -30,7 +30,7 @@ namespace VerletEditor
         private const int ZoomTicksPerDoubling = 4;
 
         // Rullningslisternas upplösning: hela det område man kan rulla över motsvarar så många steg.
-        private const int ScrollResolution = 10000;
+        private const int ScrollResolution = 100_000_000;
 
         // Zoomreglaget i statusraden: en TrackBar i en ToolStripControlHost. De skapas här och inte i
         // InitializeComponent, eftersom Visual Studios designer inte kan spara en ToolStripControlHost och gör om den
@@ -139,9 +139,8 @@ namespace VerletEditor
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
             viewMenu.DropDownOpening += (_, _) => UpdateMenus();
 
-            int zoomTicks = (int)MathF.Round(MathF.Log2(SceneView.MaxZoom) * ZoomTicksPerDoubling);
-            zoomTrackBar.Minimum = -zoomTicks;
-            zoomTrackBar.Maximum = zoomTicks;
+            zoomTrackBar.Minimum = (int)MathF.Round(MathF.Log2(SceneView.MinZoom) * ZoomTicksPerDoubling);
+            zoomTrackBar.Maximum = (int)MathF.Round(MathF.Log2(SceneView.MaxZoom) * ZoomTicksPerDoubling);
 
             SetScene(new Scene(), null);
             if (scenePath != null) TryOpen(scenePath);
@@ -268,13 +267,13 @@ namespace VerletEditor
         {
             var (min, max) = ScrollRange(center, visible);
             float total = MathF.Max(1e-6f, max - min);
-            int large = Math.Clamp((int)MathF.Round(visible / total * ScrollResolution), 1, ScrollResolution);
+            int large = Math.Clamp((int)Math.Round((double)visible / total * ScrollResolution), 1, ScrollResolution);
             bar.Minimum = 0;
             bar.Maximum = ScrollResolution;
             bar.LargeChange = large;
             bar.SmallChange = Math.Max(1, large / 10);
             int highest = ScrollResolution - large + 1; // det största värde en rullningslist kan få
-            bar.Value = Math.Clamp((int)MathF.Round((center - visible / 2f - min) / total * ScrollResolution), 0, Math.Max(0, highest));
+            bar.Value = Math.Clamp((int)Math.Round(((double)center - visible / 2.0 - min) / total * ScrollResolution), 0, Math.Max(0, highest));
         }
 
         /// <summary>En rullningslist har flyttats: flytta vyns mitt. Inga Verlets flyttas.</summary>
@@ -289,7 +288,7 @@ namespace VerletEditor
             float FromScrollBar(ScrollBar bar, float current, float size)
             {
                 var (min, max) = ScrollRange(current, size);
-                return min + bar.Value / (float)ScrollResolution * (max - min) + size / 2f;
+                return (float)(min + bar.Value / (double)ScrollResolution * ((double)max - min) + size / 2.0);
             }
         }
 
