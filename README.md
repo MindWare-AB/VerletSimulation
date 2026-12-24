@@ -20,8 +20,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.13
+## Nytt i version 4.14
 
-Färre projekt: VerletCore har nu allt gemensamt, även fysiken, kropparna och rörelserna, och VerletMotion och VerletSimulation är ett enda program, VerletSimulation, där man växlar mellan kropparna och bollarna i menyn Simulation.
+Scenen Body2 är borttagen ur `Data/VerletData`. Sedan version 4.13 har VerletCore allt gemensamt, och VerletSimulation är det enda simuleringsprogrammet, med både kroppar och bollar.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
