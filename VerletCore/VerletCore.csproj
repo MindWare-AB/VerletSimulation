@@ -7,4 +7,11 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- De rekommenderade texturerna följer med i programmen, med ett ord som namn; se SceneTexture.Resources. Scenfilerna sparar namnet. -->
+    <EmbeddedResource Include="..\Data\TextureData\!head_side-1024.png" LogicalName="Textures/head" Link="Textures\head.png" />
+    <EmbeddedResource Include="..\Data\TextureData\!skin_joint-1024.png" LogicalName="Textures/joint" Link="Textures\joint.png" />
+    <EmbeddedResource Include="..\Data\TextureData\!skin_human_warm-1024.png" LogicalName="Textures/skin" Link="Textures\skin.png" />
+  </ItemGroup>
+
 </Project>

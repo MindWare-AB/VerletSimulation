@@ -28,7 +28,7 @@ namespace VerletEditor
             // Med View > Show 3D ritas Verlets och constraints som solida former; det som är text och tecken ritas ovanpå.
             bool solid = _owner.Show3D && _owner.Scene != null;
             if (_owner.Scene != null) FindEnclosed(_owner.Scene);
-            if (solid) (_scene3D ??= new Scene3DRenderer(_owner)).Paint(g);
+            if (solid) (_scene3D ??= new Scene3DRenderer(new EditorScene3D(_owner))).Paint(g);
 
             DrawAxes(g);
             if (_owner.Scene == null) return;

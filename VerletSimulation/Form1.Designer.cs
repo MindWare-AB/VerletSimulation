@@ -42,6 +42,7 @@ partial class Form1
         simulationMenu = new ToolStripMenuItem();
         bodiesMenuItem = new ToolStripMenuItem();
         ballsMenuItem = new ToolStripMenuItem();
+        statusStrip = new StatusStrip();
         menuStrip.SuspendLayout();
         SuspendLayout();
         //
@@ -130,6 +131,10 @@ partial class Form1
         simulationView.Dock = DockStyle.Fill;
         simulationView.Name = "simulationView";
         //
+        // statusStrip
+        //
+        statusStrip.Name = "statusStrip";
+        //
         // Form1
         //
         AutoScaleDimensions = new SizeF(7F, 15F);
@@ -137,6 +142,7 @@ partial class Form1
         ClientSize = new Size(1600, 900);
         Controls.Add(simulationView);
         Controls.Add(menuStrip);
+        Controls.Add(statusStrip);
         MainMenuStrip = menuStrip;
         Text = "VerletSimulation";
         menuStrip.ResumeLayout(false);
@@ -149,6 +155,7 @@ partial class Form1
 
     private SimulationView simulationView;
     private MenuStrip menuStrip;
+    private StatusStrip statusStrip;
     private ToolStripMenuItem fileMenu;
     private ToolStripMenuItem newMenuItem;
     private ToolStripMenuItem openMenuItem;

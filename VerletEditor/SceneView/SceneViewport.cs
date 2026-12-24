@@ -27,7 +27,7 @@ namespace VerletEditor
         internal float PixelsPerMeter => MathF.Max(1, MathF.Min(_owner.ClientSize.Width, _owner.ClientSize.Height)) / 2f / _halfExtent * _zoom;
 
         /// <summary>Minsta och största zoom, som faktor mot den som visar hela scenen.</summary>
-        public const float MinZoom = 1f / 16f, MaxZoom = 1024f;
+        public const float MinZoom = ViewStatusBar.MinZoom, MaxZoom = ViewStatusBar.MaxZoom;
 
         /// <summary>Zoomen: 1 visar hela scenen, större förstorar och mindre förminskar. Vyns mitt ligger kvar.</summary>
         public float Zoom
@@ -85,6 +85,9 @@ namespace VerletEditor
 
         /// <summary>Från scenen till skärmens axlar, med vridningen: x åt höger, y uppåt och z mot betraktaren.</summary>
         private Matrix4x4 _toScreenAxes = Matrix4x4.Identity;
+
+        /// <summary>Vridningen till skärmens axlar, för 3D-vyn; se <see cref="ScreenAxes"/>.</summary>
+        internal Matrix4x4 ScreenAxesMatrix => _toScreenAxes;
 
         /// <summary>Från skärmens axlar tillbaka till scenen: den transponerade, eftersom det är en ren vridning.</summary>
         private Matrix4x4 _fromScreenAxes = Matrix4x4.Identity;

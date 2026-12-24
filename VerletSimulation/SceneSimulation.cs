@@ -67,6 +67,16 @@ namespace VerletSimulation
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public string SceneName { get; private set; } = "";
 
+        /// <summary>Scenen som simuleras.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Scene Scene { get; private set; } = new();
+
+        /// <summary>Vyn som scenen ritas i, till statusradens zoom och musposition.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public SimulationView View => simulationView;
+
         /// <summary>En annan scen har laddats, se <see cref="SceneName"/>.</summary>
         public event EventHandler? SceneLoaded;
 
@@ -98,18 +108,16 @@ namespace VerletSimulation
             var simulation = new Simulation();
             simulation.Verlets.AddRange(built.Verlets);
             simulation.Constraints.AddRange(built.Constraints);
-            simulationView.Containers = built.Containers;
+            simulationView.Scene = scene;
             _simulation = simulation;
             _launchable = built.Verlets.Where(v => !v.IsPinned && !built.Containers.Contains(v)).ToList();
 
             // Kameran tittar snett ovanifrån på en sfär som rymmer alla Verlets.
             var (center, radius) = BoundingSphere(built.Verlets);
             var camera = simulationView.Camera;
-            camera.Target = center;
-            camera.MinDistance = radius * 0.25f;
-            camera.MaxDistance = radius * 10f;
-            camera.Distance = radius * 3f;
+            camera.ShowWhole(center, radius * 3f);
             simulationView.Simulation = simulation;
+            Scene = scene;
 
             _recentSteps.Clear();
             _clock.Restart();

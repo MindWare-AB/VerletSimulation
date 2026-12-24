@@ -72,8 +72,6 @@ namespace VerletEditor
             addAngleMenuItem = new ToolStripMenuItem();
             removeConstraintMenuItem = new ToolStripMenuItem();
             statusStrip = new StatusStrip();
-            statusLabel = new ToolStripStatusLabel();
-            zoomLabel = new ToolStripStatusLabel();
             viewMenu = new ToolStripMenuItem();
             testMenu = new ToolStripMenuItem();
             testStepMenuItem = new ToolStripMenuItem();
@@ -349,24 +347,10 @@ namespace VerletEditor
             //
             // statusStrip
             //
-            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, zoomLabel });
             statusStrip.Location = new Point(0, 728);
             statusStrip.Name = "statusStrip";
             statusStrip.Size = new Size(1100, 22);
             statusStrip.TabIndex = 3;
-            //
-            // statusLabel
-            //
-            statusLabel.Name = "statusLabel";
-            statusLabel.Spring = true;
-            statusLabel.Text = "";
-            statusLabel.TextAlign = ContentAlignment.MiddleLeft;
-            //
-            //
-            // zoomLabel
-            //
-            zoomLabel.Name = "zoomLabel";
-            zoomLabel.Text = "Zoom 100 %";
             //
             // viewMenu
             //
@@ -664,8 +648,6 @@ namespace VerletEditor
         private ToolStripMenuItem addAngleMenuItem;
         private ToolStripMenuItem removeConstraintMenuItem;
         private StatusStrip statusStrip;
-        private ToolStripStatusLabel statusLabel;
-        private ToolStripStatusLabel zoomLabel;
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem testMenu;
         private ToolStripMenuItem helpMenu;

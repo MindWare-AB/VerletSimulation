@@ -33,6 +33,18 @@ namespace VerletCore
         /// <summary>Rörelsefilen (amc) som kroppen lästes från, med fullständig sökväg, eller null i viloställningen.</summary>
         public string? MotionPath { get; init; }
 
+        /// <summary>Hur kroppen ska se ut, eller null för enfärgade leder som alla har radien <see cref="JointRadius"/>.</summary>
+        public BodyLook? Look { get; init; }
+
+        /// <summary>Radien på leden <paramref name="joint"/>.</summary>
+        public float RadiusOf(string joint) => Look?.RadiusOf(joint) ?? JointRadius;
+
+        /// <summary>
+        /// Kroppen ur rörelsen i en scenfil, som Human.json, med utseendet som den har där, eller null om filen inte har någon rörelse.
+        /// </summary>
+        public static MotionBody? ReadFrom(string scenePath) =>
+            SceneMotion.ReadFrom(scenePath) is { } motion ? FromMotion(motion) with { Look = BodyLook.ReadFrom(scenePath) } : null;
+
         /// <summary>
         /// Bygger kroppen ur rörelsens första bildruta, skalad till meter och ställd på y = 0 vid origo. Rörelsens
         /// Scale och Offset sätts så att de stämmer med kroppen. Ger InvalidDataException om skelettet inte har

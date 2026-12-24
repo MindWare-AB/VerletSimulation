@@ -2,21 +2,21 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace VerletEditor
+namespace VerletCore
 {
     /// <summary>
-    /// View > Show 3D: ritar scenen med solida, belysta former i stället för ringar och streck. Verlets är klot, och fast
-    /// avstånd är cylindrar vars tjocklek i varje ände bestäms av klotet där. Vyn är densamma som i 2D, med samma zoom,
+    /// 3D-vyn i VerletSimulation, och i VerletEditor med View > Show 3D: ritar scenen med solida, belysta former i stället för ringar och streck. Verlets är klot, och fast
+    /// avstånd är cylindrar vars tjocklek i varje ände bestäms av klotet där. Vyn, <see cref="IScene3DView"/>, är i editorn densamma som i 2D, med samma zoom,
     /// mitt och vridning och utan perspektiv, så att allt ligger på samma plats på skärmen och musen fungerar likadant.
     ///
     /// Bilden räknas ut på processorn, i tre steg: för varje pixel den form som är närmast (en djupbuffert), en
     /// skuggkarta sedd från ljuset, och sist färgen ur formens yta, ljuset och skuggan. Raderna delas på alla kärnor.
     /// Tar det för lång tid ritas en grövre bild medan något rör sig, och en skarp när det har stannat, se <see cref="Paint"/>.
     /// </summary>
-    internal sealed class Scene3DRenderer : IDisposable
+    public sealed class Scene3DRenderer : IDisposable
     {
         /// <summary>Cylinderns radie i varje ände, som andel av klotets radie där, så att klotet syns som en led.</summary>
-        internal const float CylinderShare = 0.7f;
+        public const float CylinderShare = 0.7f;
 
         /// <summary>Ett klot (B == A) eller en rak, avsmalnande cylinder från A till B, i skärmens axlar: z mot betraktaren.</summary>
         private readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false, Skin? Skin = null, Coat? Coat = null);
@@ -33,11 +33,11 @@ namespace VerletEditor
         /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
         private readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat);
 
-        private readonly SceneView _owner;
+        private readonly IScene3DView _owner;
         private readonly List<Solid> _solids = [];
         private readonly List<Shell> _bowls = [], _glass = [];
 
-        private int _width, _height; // bildens storlek; hälften av vyns när den är grov
+        private int _width, _height; // bildens storlek; hälften av vyns eller mindre när den är grov
         private int _fullWidth, _fullHeight;
         private int[] _pixels = []; // bilden som räknas: _screen, eller _small när den är grov
         private int[] _small = [];
@@ -51,18 +51,24 @@ namespace VerletEditor
         /// <summary>Så länge efter den senaste grova bilden, i millisekunder, räknas rörelsen som slut och den skarpa ritas.</summary>
         private const int SharpenMilliseconds = 200;
 
+        /// <summary>Så många pixlar, åt varje håll, får en pixel i den grova bilden högst bli. Minst 2.</summary>
+        public int MaxCoarseness { get; set; } = 2;
+
+        /// <summary>Så lång tid, i millisekunder, ska en grov bild ungefär ta, om <see cref="MaxCoarseness"/> räcker till.</summary>
+        private const double CoarseMilliseconds = 12;
+
         private readonly System.Windows.Forms.Timer _sharpen = new() { Interval = SharpenMilliseconds };
         private long _painted; // när den förra bilden blev klar, eller 0
         private double _sharpCost;
 
-        internal Scene3DRenderer(SceneView owner)
+        public Scene3DRenderer(IScene3DView owner)
         {
             _owner = owner;
             _sharpen.Tick += (_, _) =>
             {
                 _sharpen.Stop();
                 _painted = 0;
-                if (_owner.Show3D) _owner.Invalidate();
+                if (_owner.Shows3D) _owner.Invalidate();
             };
         }
 
@@ -72,9 +78,9 @@ namespace VerletEditor
 
         /// <summary>
         /// Ritar scenens klot, cylindrar och skålar över hela vyn. Kommer bilderna tätt, som under ett test eller när vyn
-        /// vrids, och en skarp bild tar för lång tid, räknas den i halva upplösningen; en stund efter den sista ritas en skarp.
+        /// vrids, och en skarp bild tar för lång tid, räknas den i halva upplösningen eller lägre; en stund efter den sista ritas en skarp.
         /// </summary>
-        internal void Paint(Graphics g)
+        public void Paint(Graphics g)
         {
             if (_owner.Scene is not { } scene) return;
             if (_painting)
@@ -102,24 +108,28 @@ namespace VerletEditor
             Resize(_owner.ClientSize.Width, _owner.ClientSize.Height);
             long started = Stopwatch.GetTimestamp();
             bool moving = _painted != 0 && Stopwatch.GetElapsedTime(_painted, started).TotalMilliseconds < SharpenMilliseconds;
-            int factor = moving && _sharpCost > SlowMilliseconds ? 2 : 1;
+            int factor = moving && _sharpCost > SlowMilliseconds
+                ? Math.Clamp((int)Math.Ceiling(Math.Sqrt(_sharpCost / CoarseMilliseconds)), 2, Math.Max(2, MaxCoarseness)) : 1;
             (_width, _height) = ((_fullWidth + factor - 1) / factor, (_fullHeight + factor - 1) / factor);
             _pixels = factor == 1 ? _screen : _small;
+            _toScreenAxes = _owner.ScreenAxes;
+            _fromScreenAxes = Matrix4x4.Transpose(_toScreenAxes);
+            _pixelsPerMeter = _owner.PixelsPerMeter;
             Collect(scene);
 
             // Vyn: pixeln (x, y) är punkten (x − ox, oy − y) / skala i skärmens axlar.
-            _scale = _owner.Viewport.PixelsPerMeter / factor;
-            var origin = _owner.Viewport.ToScreen(Vector3.Zero);
+            _scale = _pixelsPerMeter / factor;
+            var origin = _owner.OriginOnScreen;
             _originX = origin.X / factor;
             _originY = origin.Y / factor;
-            _light = Vector3.Normalize(_owner.Viewport.ScreenAxes(new Vector3(0.35f, 1f, 0.5f)));
+            _light = Vector3.Normalize(ToScreenAxes(new Vector3(0.35f, 1f, 0.5f)));
 
             BuildShadowMap();
             Bands(_height, (from, to) => { Trace(from, to); Shade(from, to); });
             Smooth();
             foreach (var shell in _glass.OrderBy(s => s.Center.Z)) DrawGlass(shell);
 
-            if (factor == 2) Enlarge();
+            if (factor > 1) Enlarge(factor);
             Show(g);
             if (factor == 1) _sharpCost = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             else
@@ -130,7 +140,13 @@ namespace VerletEditor
             _painted = Stopwatch.GetTimestamp();
         }
 
-        private float _scale, _originX, _originY;
+        private float _scale, _originX, _originY, _pixelsPerMeter;
+        private Matrix4x4 _toScreenAxes, _fromScreenAxes; // vyns vridning medan bilden ritas, och tillbaka
+
+        private Vector3 ToScreenAxes(Vector3 p) => Vector3.Transform(p, _toScreenAxes);
+
+        private Vector3 FromScreenAxes(Vector3 p) => Vector3.Transform(p, _fromScreenAxes);
+
         private Vector3 _light; // riktningen till ljuset, i skärmens axlar; ljuset står still i scenen, snett uppifrån
 
         private void Resize(int width, int height)
@@ -170,14 +186,16 @@ namespace VerletEditor
         private static extern int SetDIBitsToDevice(IntPtr hdc, int xDest, int yDest, uint width, uint height, int xSource, int ySource,
                                                     uint startScan, uint scanLines, int[] bits, ref BitmapInfo info, uint colorUse);
 
-        /// <summary>Gör varje pixel i den grova bilden till två gånger två pixlar i vyn.</summary>
-        private void Enlarge() => Bands(_height, (from, to) =>
+        /// <summary>Gör varje pixel i den grova bilden till <paramref name="factor"/> gånger så många pixlar åt varje håll i vyn.</summary>
+        private void Enlarge(int factor) => Bands(_height, (from, to) =>
         {
             for (int y = from; y < to; y++)
             {
-                int row = 2 * y * _fullWidth, source = y * _width;
-                for (int x = 0; x < _fullWidth; x++) _screen[row + x] = _small[source + (x >> 1)];
-                if (2 * y + 1 < _fullHeight) Array.Copy(_screen, row, _screen, row + _fullWidth, _fullWidth);
+                int row = factor * y * _fullWidth, x = 0;
+                for (int source = y * _width; x < _fullWidth; source++)
+                    for (int end = Math.Min(_fullWidth, x + factor), color = _small[source]; x < end; x++) _screen[row + x] = color;
+                for (int copy = 1; copy < factor && factor * y + copy < _fullHeight; copy++)
+                    Array.Copy(_screen, row, _screen, row + copy * _fullWidth, _fullWidth);
             }
         });
 
@@ -199,20 +217,20 @@ namespace VerletEditor
             _solids.Clear();
             _bowls.Clear();
             _glass.Clear();
-            var viewport = _owner.Viewport;
             var hollow = scene.ContainerIds();
-            hollow.UnionWith(_owner.Composites.CompositeIds());
-            hollow.UnionWith(scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id));
+            hollow.UnionWith(scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value));
+            hollow.UnionWith(scene.Verlets.Where(v => v.Enclosing || _owner.IsBowl(v)).Select(v => v.Id));
 
             var at = new Dictionary<int, Vector3>();
             var byId = new Dictionary<int, SceneVerlet>();
             foreach (var v in scene.Verlets) byId[v.Id] = v;
-            foreach (var v in scene.Verlets)
+            for (int i = 0; i < scene.Verlets.Count; i++)
             {
-                Vector3 position = at[v.Id] = viewport.ScreenAxes(v.Position);
-                bool selected = _owner.Selection.IsSelectedVerlet(v.Id);
-                var color = Linear(selected ? ColorScheme.Selected : v.Pinned ? ColorScheme.Verlet : ColorScheme.VerletFill);
-                bool grid = _owner.Renderer.HasGrid(v);
+                var v = scene.Verlets[i];
+                Vector3 position = at[v.Id] = ToScreenAxes(_owner.PositionOf(v, i));
+                bool selected = _owner.IsSelected(v);
+                var color = Linear(selected ? ColorScheme.Selected : _owner.ColorOf(v));
+                bool grid = _owner.HasGrid(v);
                 // Bilden går från pol till pol och ett helt antal gånger runt, så att den behåller sina proportioner vid ekvatorn.
                 var coat = v.Texture != null && SceneTexture.Get(v.Texture) is { } texture
                     ? new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected, TurnOf(v)) : null;
@@ -223,15 +241,15 @@ namespace VerletEditor
 
             Vector2 TurnOf(SceneVerlet v)
             {
-                float yaw = _owner.Facing.YawOf(v, byId);
+                float yaw = _owner.YawOf(v, byId);
                 return new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
             }
 
-            float thread = 0.75f * _owner.DeviceDpi / 96f / viewport.PixelsPerMeter;
+            float thread = 0.75f * _owner.DeviceDpi / 96f / _pixelsPerMeter;
             foreach (var c in scene.Constraints)
             {
-                bool selected = _owner.Selection.IsSelectedConstraint(c);
-                if (c.Type == SceneConstraintType.Angle || (!selected && !_owner.Renderer.IsVisible(c))) continue;
+                bool selected = _owner.IsSelected(c);
+                if (c.Type == SceneConstraintType.Angle || (!selected && !_owner.IsVisible(c))) continue;
                 if (!at.TryGetValue(c.A, out var a) || !at.TryGetValue(c.B, out var b) || Vector3.DistanceSquared(a, b) < 1e-12f) continue;
                 var color = Linear(selected ? ColorScheme.Selected : ColorScheme.ColorOf(c.Type));
                 bool cylinder = c.Type == SceneConstraintType.Distance;
@@ -252,8 +270,8 @@ namespace VerletEditor
         /// </summary>
         private Skin SkinOf(SceneTexture texture, Vector3 axis, float length, float radius, bool selected)
         {
-            var front = _owner.Viewport.ScreenAxes(Vector3.UnitZ);
-            if (MathF.Abs(Vector3.Dot(front, axis)) > 0.95f) front = _owner.Viewport.ScreenAxes(Vector3.UnitX);
+            var front = ToScreenAxes(Vector3.UnitZ);
+            if (MathF.Abs(Vector3.Dot(front, axis)) > 0.95f) front = ToScreenAxes(Vector3.UnitX);
             front = Vector3.Normalize(front - axis * Vector3.Dot(front, axis));
             float tile = 2f * MathF.PI * radius * texture.Height / texture.Width;
             return new Skin(texture, front, Vector3.Cross(front, axis), MathF.Max(1f, MathF.Round(length / tile)), selected);
@@ -457,7 +475,7 @@ namespace VerletEditor
             float facing = Vector3.Dot(normal, _light);
             float light = facing > 0f ? facing * LightAt(point, normal) : 0f;
             // Himmelsljus uppifrån, ett svagt ljus från betraktaren, och en blänkande punkt.
-            Vector3 up = _owner.Viewport.ScreenAxes(Vector3.UnitY);
+            Vector3 up = ToScreenAxes(Vector3.UnitY);
             float ambient = 0.2f + 0.12f * Vector3.Dot(normal, up) + 0.13f * MathF.Max(0f, normal.Z);
             float shine = MathF.Max(0f, Vector3.Dot(normal, Vector3.Normalize(_light + Vector3.UnitZ)));
             shine *= shine; shine *= shine; shine *= shine; shine *= shine; shine *= shine; // upphöjt till 32
@@ -471,7 +489,7 @@ namespace VerletEditor
         /// </summary>
         private Vector3 CoatAt(Coat coat, Vector3 normal, float radius, Vector3 selected, bool inside = false)
         {
-            Vector3 n = _owner.Viewport.FromScreenAxes(normal);
+            Vector3 n = FromScreenAxes(normal);
             n = new Vector3(n.X * coat.Turn.X - n.Z * coat.Turn.Y, n.Y, n.X * coat.Turn.Y + n.Z * coat.Turn.X);
             float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z);
             float around = MathF.Atan2(n.X, inside ? -n.Z : n.Z) / (2f * MathF.PI), down = MathF.Atan2(ring, n.Y) / MathF.PI;
@@ -506,8 +524,8 @@ namespace VerletEditor
         private float GridAt(Vector3 normal, float radius)
         {
             const float step = MathF.PI / 12f;
-            Vector3 n = _owner.Viewport.FromScreenAxes(normal);
-            float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z), half = 0.5f * _owner.DeviceDpi / 96f * _scale / _owner.Viewport.PixelsPerMeter;
+            Vector3 n = FromScreenAxes(normal);
+            float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z), half = 0.5f * _owner.DeviceDpi / 96f * _scale / _pixelsPerMeter;
             float latitude = MathF.Atan2(n.Y, ring) / step, longitude = MathF.Atan2(n.Z, n.X) / step;
             float latitudeGap = step * radius, longitudeGap = latitudeGap * ring; // pixlar mellan två linjer
             float a = Cover(latitude, latitudeGap), b = Cover(longitude, longitudeGap);
@@ -542,12 +560,12 @@ namespace VerletEditor
         private void ShadeBowl(in Shell bowl, int y, int from, int to)
         {
             float inverse = 1f / bowl.Radius, cell = 1f / CellOf(bowl.Radius), cellPixels = _scale / cell;
-            float half = 0.5f * _owner.DeviceDpi / 96f * _scale / _owner.Viewport.PixelsPerMeter, reach = (half + 0.5f) * (half + 0.5f);
+            float half = 0.5f * _owner.DeviceDpi / 96f * _scale / _pixelsPerMeter, reach = (half + 0.5f) * (half + 0.5f);
             float cx = bowl.Center.X, cz = bowl.Center.Z, py = (_originY - y - 0.5f) / _scale;
             float ny = (bowl.Center.Y - py) * inverse;
             float lx = _light.X, lz = _light.Z, lny = _light.Y * ny;
             // Scenens x och z ur skärmens axlar.
-            Vector3 ex = _owner.Viewport.FromScreenAxes(Vector3.UnitX), ey = _owner.Viewport.FromScreenAxes(Vector3.UnitY), ez = _owner.Viewport.FromScreenAxes(Vector3.UnitZ);
+            Vector3 ex = FromScreenAxes(Vector3.UnitX), ey = FromScreenAxes(Vector3.UnitY), ez = FromScreenAxes(Vector3.UnitZ);
             float xx = ex.X, xz = ez.X, xy = ey.X, x0 = xy * py, zx = ex.Z, zz = ez.Z, zy = ey.Z, z0 = zy * py;
             float red = bowl.Color.X, green = bowl.Color.Y, blue = bowl.Color.Z;
             // Var skuggkartan ligger, för att bara slå upp den där något kan kasta skugga.

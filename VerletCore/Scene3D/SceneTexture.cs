@@ -3,13 +3,13 @@ using System.Drawing.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace VerletEditor
+namespace VerletCore
 {
     /// <summary>
     /// En bild från en fil eller en resurs i programmet, som 3D-vyn lägger på en cylinder (SceneConstraint.Texture). Färgerna är i linjärt ljus, i flera
     /// storlekar, var och en hälften av den förra, så att bilden inte flimrar när den syns liten.
     /// </summary>
-    internal sealed class SceneTexture
+    public sealed class SceneTexture
     {
         /// <summary>Den längsta sidan, i pixlar; en större bild förminskas när den läses.</summary>
         private const int MaxSize = 1024;
@@ -18,8 +18,8 @@ namespace VerletEditor
 
         private readonly List<Level> _levels = [];
 
-        internal int Width => _levels[0].Width;
-        internal int Height => _levels[0].Height;
+        public int Width => _levels[0].Width;
+        public int Height => _levels[0].Height;
 
         // Lästa filer, med tiden då filen ändrades, så att en ändrad bild läses igen. Bilden är null när den inte gick att läsa.
         private static readonly Dictionary<string, (DateTime written, long checkedAt, SceneTexture? texture)> Cache = new(StringComparer.OrdinalIgnoreCase);
@@ -28,7 +28,7 @@ namespace VerletEditor
         /// Texturen i filen eller resursen, se <see cref="ITextured.Texture"/>, eller null om den saknas eller inte är en bild. Bara från fönstrets tråd. Om filen har ändrats
         /// kontrolleras högst en gång i sekunden, eftersom det här anropas för varje bild som ritas.
         /// </summary>
-        internal static SceneTexture? Get(string path)
+        public static SceneTexture? Get(string path)
         {
             long now = Environment.TickCount64;
             bool known = Cache.TryGetValue(path, out var entry);
@@ -41,13 +41,13 @@ namespace VerletEditor
             return entry.texture;
         }
 
-        /// <summary>Mappen som texturerna har bland programmets resurser, se VerletEditor.csproj.</summary>
+        /// <summary>Mappen som texturerna har bland programmets resurser, se VerletCore.csproj.</summary>
         private const string ResourceFolder = "Textures/";
 
         /// <summary>
         /// Namnen på texturerna som följer med programmet, skrivna som i <see cref="ITextured.Texture"/>: head, joint och skin.
         /// </summary>
-        internal static IReadOnlyList<string> Resources { get; } =
+        public static IReadOnlyList<string> Resources { get; } =
             [.. typeof(SceneTexture).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourceFolder))
                 .Select(n => n[ResourceFolder.Length..]).Order()];
 
@@ -87,7 +87,7 @@ namespace VerletEditor
             using (var wrap = new ImageAttributes())
             {
                 // Genomskinliga delar av bilden får constraintens vanliga färg.
-                g.Clear(VerletCore.ColorScheme.ColorOf(SceneConstraintType.Distance));
+                g.Clear(ColorScheme.ColorOf(SceneConstraintType.Distance));
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 wrap.SetWrapMode(WrapMode.TileFlipXY); // annars blandas kanterna med bakgrunden
@@ -125,7 +125,7 @@ namespace VerletEditor
         /// Färgen i en punkt, där bilden går från 0 till 1 åt båda hållen och sedan upprepas.
         /// <paramref name="pixelsPerPixel"/> är hur många av bildens pixlar som ryms i en pixel på skärmen.
         /// </summary>
-        internal Vector3 At(float u, float v, float pixelsPerPixel)
+        public Vector3 At(float u, float v, float pixelsPerPixel)
         {
             int index = pixelsPerPixel > 1f ? Math.Min(_levels.Count - 1, (int)(MathF.Log2(pixelsPerPixel) + 0.5f)) : 0;
             var (width, height, colors) = _levels[index];

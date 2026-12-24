@@ -5,14 +5,14 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// Dubbelbuffrad kontroll som ritar en Simulation i 3D med perspektiv från en Camera.
-    /// Verlets som andra Verlets ska vara inuti (t.ex. skålen) ritas som genomskinliga trådnät
-    /// och alla andra som skuggade klot, sorterade bakifrån och fram.
+    /// Dubbelbuffrad kontroll som alltid ritar en Simulation i 3D, med <see cref="Scene3DRenderer"/> som i VerletEditor, sedd
+    /// från en Camera. Texturer och vad som är skål, omslutande och fast avstånd kommer från <see cref="Scene"/>, och
+    /// positionerna från simuleringen.
     /// Musdrag med vänster knapp vrider kameran, scrollhjulet zoomar och ett klick
     /// utan drag skickar strålen genom muspekaren med RayClicked. Med Shift nedtryckt skickar ett drag i stället
     /// strålarna genom muspekarens förra och nya läge med ShiftDragged, och kameran står still. Fysiken ligger i Simulation.
     /// </summary>
-    public class SimulationView : UserControl
+    public class SimulationView : UserControl, IScene3DView
     {
         /// <summary>Simuleringen som ritas. Kan vara null, t.ex. i designern.</summary>
         [Browsable(false)]
@@ -23,37 +23,22 @@ namespace VerletCore
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Camera Camera { get; } = new();
 
-        /// <summary>
-        /// Verlets som andra Verlets ska vara inuti. De ritas som genomskinliga trådnät,
-        /// så att det som finns inuti syns; alla andra Verlets ritas som skuggade klot.
-        /// </summary>
+        /// <summary>Scenen som <see cref="Simulation"/> har byggts ur, med sina Verlets i samma ordning, eller null.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public IReadOnlySet<Verlet> Containers { get; set; } = new HashSet<Verlet>();
+        public Scene? Scene { get; set; }
 
-        /// <summary>
-        /// Verlets som ritas som en ring: klotets kontur, en cirkel i Verletens färg, utan fyllning och utan trådnät,
-        /// t.ex. den omslutande Verleten runt en kropp, så att den syns utan att dra streck tvärs över kroppen.
-        /// </summary>
+        /// <summary>Skålen, som visas som en skål också när den är tom, eller null.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public IReadOnlySet<Verlet> Rings { get; set; } = new HashSet<Verlet>();
+        public SceneVerlet? Bowl { get; set; }
 
-        /// <summary>Verlets som inte ritas alls. De är fortfarande med i simuleringen.</summary>
+        /// <summary>Åt vilket håll varje kropp rör sig, så att huvudets textur pekar dit.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public IReadOnlySet<Verlet> Hidden { get; set; } = new HashSet<Verlet>();
+        public SceneFacing Facing { get; } = new();
 
-        /// <summary>
-        /// Golvet: en punkt på det, t.ex. skålens botten, och hur långt det når åt var sida i meter, eller null. Det
-        /// ritas inte; det är till för den som behöver veta var golvet är, t.ex. för att kontrollera startvyn.
-        /// </summary>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public (Vector3 Center, float HalfLength)? Floor { get; set; }
-
-        /// <summary>Riktning mot ljuskällan i världen: snett uppifrån, från vänster och framifrån.</summary>
-        private static readonly Vector3 LightDirection = Vector3.Normalize(new Vector3(-0.4f, 0.8f, 0.45f));
+        private readonly Scene3DRenderer _renderer;
 
         /// <summary>Klick utan drag: strålens startpunkt och normerade riktning i världen.</summary>
         public event Action<Vector3, Vector3>? RayClicked;
@@ -85,10 +70,12 @@ namespace VerletCore
                      ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw, true);
             DoubleBuffered = true;
-            BackColor = Color.FromArgb(20, 20, 28);
+            BackColor = ColorScheme.Background;
+            _renderer = new Scene3DRenderer(this);
+            Camera.Changed += Invalidate;
         }
 
-        /// <summary>Om constraints för fast avstånd ritas som röda linjer. Av från början.</summary>
+        /// <summary>Om constraints för fast avstånd ritas, som cylindrar. Av från början.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool ShowConstraints { get; set; }
@@ -131,47 +118,48 @@ namespace VerletCore
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var view = new SizeF(ClientSize.Width, ClientSize.Height);
             if (view.Width <= 0 || view.Height <= 0) return;
-
-            var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => !Hidden.Contains(v)).ToList();
-            var rings = all.Where(Rings.Contains).ToList();
-            all.RemoveAll(Rings.Contains);
-            // Behållare ritas som trådnät, så att det som ligger inuti syns.
-            var containers = all.Where(Containers.Contains).ToList();
-
-            // Trådnätens bakre halvor ritas först, så att det som är inuti hamnar framför dem.
-            foreach (var container in containers)
-                DrawWireSphere(g, container, view, backHalf: true);
-
-            // Övriga Verlets sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
-            var solids = all
-                .Where(v => !Containers.Contains(v))
-                .Select(v => (verlet: v, depth: Camera.Depth(v.Position)))
-                .OrderByDescending(x => x.depth);
-            foreach (var (verlet, _) in solids)
-                DrawShadedSphere(g, verlet, view);
-
-            // Trådnätens främre halvor ritas ovanpå.
-            foreach (var container in containers)
-                DrawWireSphere(g, container, view, backHalf: false);
-
-            // Ringarna ovanpå allt, så att de syns runt det de omsluter.
-            foreach (var ring in rings)
-                DrawRing(g, ring, view);
-
-            // Constraints för fast avstånd ritas sist, som röda linjer, så att de syns genom kloten.
-            // Inuti syns redan som trådnät, och utanför är bara kollisioner, så de ritas inte.
-            // De är många och tar mycket av ritningstiden, så de ritas bara när de slagits på (tangenten C).
+            // Så grov som en vanlig skärmpixel får bilden bli medan något rör sig: 3 på en skärm med 288 dpi.
+            _renderer.MaxCoarseness = Math.Max(2, DeviceDpi / 96);
+            _renderer.Paint(g);
             if (ShowAngles) DrawAngles(g, view);
-            if (!ShowConstraints) return;
-            float width = 2f * DeviceDpi / 96f;
-            using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Distance), width);
-            foreach (var constraint in Simulation.Constraints.OfType<DistanceConstraint>())
-            {
-                if (Camera.Project(constraint.A.Position, view, out var a, out _) &&
-                    Camera.Project(constraint.B.Position, view, out var b, out _))
-                    g.DrawLine(pen, a, b);
-            }
         }
+
+        /// <summary>
+        /// Punkten i scenen, i meter, under en punkt i vyn, som SceneView.WorldAt i editorn: den ligger i planet genom origo som är
+        /// vänt mot betraktaren, z = 0 från sidan.
+        /// </summary>
+        public Vector3 WorldAt(Point at)
+        {
+            var (origin, direction) = Camera.ScreenRay(at, ClientSize);
+            return origin - direction * Vector3.Dot(origin, direction);
+        }
+
+        // ---- Vyn som Scene3DRenderer ritar ----
+
+        bool IScene3DView.Shows3D => Visible;
+
+        float IScene3DView.PixelsPerMeter => Camera.PixelsPerMeter(ClientSize.Height);
+
+        PointF IScene3DView.OriginOnScreen => Camera.Project(Vector3.Zero, ClientSize);
+
+        Matrix4x4 IScene3DView.ScreenAxes => Camera.ScreenAxes;
+
+        Vector3 IScene3DView.PositionOf(SceneVerlet verlet, int index) =>
+            Simulation is { } simulation && index < simulation.Verlets.Count ? simulation.Verlets[index].Position : verlet.Position;
+
+        Color IScene3DView.ColorOf(SceneVerlet verlet) => verlet.Color;
+
+        bool IScene3DView.IsBowl(SceneVerlet verlet) => verlet == Bowl;
+
+        bool IScene3DView.IsSelected(SceneVerlet verlet) => false;
+
+        bool IScene3DView.IsSelected(SceneConstraint constraint) => false;
+
+        bool IScene3DView.IsVisible(SceneConstraint constraint) => ShowConstraints && constraint.Type == SceneConstraintType.Distance;
+
+        bool IScene3DView.HasGrid(SceneVerlet verlet) => verlet.ShowGrid;
+
+        float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Facing.YawOf(verlet, byId);
 
         /// <summary>Ritar varje vinkel som en båge kring leden, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
         private void DrawAngles(Graphics g, SizeF view)
@@ -192,167 +180,20 @@ namespace VerletCore
                 side = Vector3.Normalize(side);
                 float sweep = MathF.Acos(Math.Clamp(Vector3.Dot(u, v), -1f, 1f));
                 float radius = MathF.Max(angle.Joint.Radius * 1.3f, 0.3f * MathF.Min(lu, lv));
-                bool visible = true;
-                for (int i = 0; i <= segments && visible; i++)
+                for (int i = 0; i <= segments; i++)
                 {
                     float t = sweep * i / segments;
-                    visible = Camera.Project(joint + radius * (u * MathF.Cos(t) + side * MathF.Sin(t)), view, out points[i], out _);
+                    points[i] = Camera.Project(joint + radius * (u * MathF.Cos(t) + side * MathF.Sin(t)), view);
                 }
-                if (visible) g.DrawLines(pen, points);
+                g.DrawLines(pen, points);
             }
-        }
-
-        /// <summary>Ritar ett klot som en ring: dess kontur sett från kameran, en cirkel i Verletens färg.</summary>
-        private void DrawRing(Graphics g, Verlet verlet, SizeF view)
-        {
-            if (!Camera.Project(verlet.Position, view, out var center, out float scale)) return;
-            float r = verlet.Radius * scale;
-            if (r < 1f) return;
-            using var pen = new Pen(Color.FromArgb(200, verlet.Color), 1.5f * DeviceDpi / 96f);
-            g.DrawEllipse(pen, center.X - r, center.Y - r, 2 * r, 2 * r);
-        }
-
-        /// <summary>Ritar ett klot som en förritad bild av ett skuggat klot i bollens färg och storlek.</summary>
-        private void DrawShadedSphere(Graphics g, Verlet verlet, SizeF view)
-        {
-            if (!Camera.Project(verlet.Position, view, out var center, out float scale)) return;
-            int diameter = (int)MathF.Round(2f * verlet.Radius * scale);
-            if (diameter < 1) return;
-
-            var sprite = GetSphereSprite(verlet.Color, diameter, g.DpiX, g.DpiY);
-            g.DrawImageUnscaled(sprite, (int)MathF.Round(center.X - diameter / 2f), (int)MathF.Round(center.Y - diameter / 2f));
-        }
-
-        // Förritade skuggade klot per färg och diameter i pixlar. Att bygga en gradientpensel för
-        // varje boll i varje bildruta är för långsamt, och att skala en bild är också långsamt i
-        // GDI+, så varje storlek ritas en gång och ritas sedan oskalad. Bollarna är lika stora i
-        // världen och skiljer sig bara några pixlar på skärmen, så det blir få bilder.
-        // Bilderna ritas om när kameran vridits så mycket att ljuspunkten flyttat sig.
-        private const int MaxSprites = 300;
-        private readonly Dictionary<(Color color, int diameter), Bitmap> _sprites = new();
-        private PointF _spriteLight = new(float.NaN, float.NaN);
-
-        private Bitmap GetSphereSprite(Color baseColor, int diameter, float dpiX, float dpiY)
-        {
-            // Ljuspunkten flyttas mot ljuskällan sett från kameran.
-            var light = new PointF(Vector3.Dot(LightDirection, Camera.Right), Vector3.Dot(LightDirection, Camera.Up));
-            if (MathF.Abs(light.X - _spriteLight.X) > 0.01f || MathF.Abs(light.Y - _spriteLight.Y) > 0.01f
-                || _sprites.Count > MaxSprites)
-            {
-                ClearSprites();
-                _spriteLight = light;
-            }
-
-            if (_sprites.TryGetValue((baseColor, diameter), out var sprite)) return sprite;
-
-            sprite = new Bitmap(diameter, diameter, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            sprite.SetResolution(dpiX, dpiY); // samma upplösning som ritytan, annars skalar GDI+ ändå
-            using (var g = Graphics.FromImage(sprite))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-
-                float r = diameter / 2f;
-                var rect = new RectangleF(0f, 0f, diameter, diameter);
-                using var path = new GraphicsPath();
-                path.AddEllipse(rect);
-                using var brush = new PathGradientBrush(path)
-                {
-                    CenterPoint = new PointF(r + light.X * r * 0.45f, r - light.Y * r * 0.45f),
-                    InterpolationColors = new ColorBlend
-                    {
-                        Colors = [Scale(baseColor, 0.22f), baseColor, Lighten(baseColor, 0.75f)],
-                        Positions = [0f, 0.55f, 1f]
-                    }
-                };
-                g.FillPath(brush, path);
-            }
-
-            _sprites[(baseColor, diameter)] = sprite;
-            return sprite;
-        }
-
-        private void ClearSprites()
-        {
-            foreach (var sprite in _sprites.Values) sprite.Dispose();
-            _sprites.Clear();
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) ClearSprites();
+            if (disposing) _renderer.Dispose();
             base.Dispose(disposing);
         }
-
-        /// <summary>
-        /// Ritar ett klot som trådnät med breddgrader och längdgrader. Bara segment på den
-        /// begärda halvan (bortom eller framför klotets mitt, sett från kameran) ritas.
-        /// </summary>
-        private void DrawWireSphere(Graphics g, Verlet sphere, SizeF view, bool backHalf)
-        {
-            const int segments = 48;
-            const int step = 15; // grader mellan linjerna
-            float centerDepth = Camera.Depth(sphere.Position);
-
-            using var pen = new Pen(backHalf ? Color.FromArgb(45, 110, 150, 220) : Color.FromArgb(80, 140, 180, 255), 1f);
-
-            // Sammanhängande segment på rätt halva samlas till polylinjer, som ritas i ett anrop var.
-            var run = new List<PointF>(segments + 1);
-            void FlushRun()
-            {
-                if (run.Count >= 2) g.DrawLines(pen, run.ToArray());
-                run.Clear();
-            }
-
-            void DrawCircle(Func<float, Vector3> pointAt)
-            {
-                Vector3 previous = pointAt(0f);
-                for (int i = 1; i <= segments; i++)
-                {
-                    Vector3 current = pointAt(i * 2f * MathF.PI / segments);
-                    bool isBack = Camera.Depth((previous + current) / 2f) > centerDepth;
-                    if (isBack == backHalf
-                        && Camera.Project(previous, view, out var a, out _)
-                        && Camera.Project(current, view, out var b, out _))
-                    {
-                        if (run.Count == 0) run.Add(a);
-                        run.Add(b);
-                    }
-                    else
-                    {
-                        FlushRun();
-                    }
-                    previous = current;
-                }
-                FlushRun();
-            }
-
-            Vector3 c = sphere.Position;
-            float R = sphere.Radius;
-
-            // Breddgrader: horisontella cirklar.
-            for (int lat = -90 + step; lat < 90; lat += step)
-            {
-                float phi = lat * MathF.PI / 180f;
-                float y = R * MathF.Sin(phi);
-                float rr = R * MathF.Cos(phi);
-                DrawCircle(t => c + new Vector3(rr * MathF.Cos(t), y, rr * MathF.Sin(t)));
-            }
-
-            // Längdgrader: vertikala storcirklar genom polerna.
-            for (int lon = 0; lon < 180; lon += step)
-            {
-                float theta = lon * MathF.PI / 180f;
-                var dir = new Vector3(MathF.Cos(theta), 0f, MathF.Sin(theta));
-                DrawCircle(t => c + R * (dir * MathF.Cos(t) + Vector3.UnitY * MathF.Sin(t)));
-            }
-        }
-
-        private static Color Scale(Color c, float f) =>
-            Color.FromArgb(c.A, (int)(c.R * f), (int)(c.G * f), (int)(c.B * f));
-
-        private static Color Lighten(Color c, float f) =>
-            Color.FromArgb(c.A, (int)(c.R + (255 - c.R) * f), (int)(c.G + (255 - c.G) * f), (int)(c.B + (255 - c.B) * f));
 
         protected override void OnMouseDown(MouseEventArgs e)
         {

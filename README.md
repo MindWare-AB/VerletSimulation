@@ -20,8 +20,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.14
+## Nytt i version 4.15
 
-Scenen Body2 är borttagen ur `Data/VerletData`. Sedan version 4.13 har VerletCore allt gemensamt, och VerletSimulation är det enda simuleringsprogrammet, med både kroppar och bollar.
+I VerletSimulation lägger ett klick i skålen till en gubbe. Programmet har samma 3D-vy och statusrad med zoom som editorn, och skålen är mindre, så att en gubbe är en tiondel av den.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

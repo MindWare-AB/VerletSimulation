@@ -23,49 +23,23 @@ namespace VerletEditor
         // Egenskaper för nästa nya Verlet, som egenskapsfönstret visar när inget är markerat.
         private readonly SceneVerlet _newVerlet = new();
 
-        // Sant medan menyer, rullningslister och zoomreglaget sätts från koden, så att det inte skrivs tillbaka.
+        // Sant medan menyer och rullningslister sätts från koden, så att det inte skrivs tillbaka.
         private bool _updatingControls;
-
-        // Zoomreglagets värde v ger zoomen 2^(v / ZoomTicksPerDoubling).
-        private const int ZoomTicksPerDoubling = 4;
 
         // Rullningslisternas upplösning: hela det område man kan rulla över motsvarar så många steg.
         private const int ScrollResolution = 100_000_000;
 
-        // Zoomreglaget i statusraden: en TrackBar i en ToolStripControlHost. De skapas här och inte i
-        // InitializeComponent, eftersom Visual Studios designer inte kan spara en ToolStripControlHost och gör om den
-        // till en TrackBar direkt i statusraden, som inte går att bygga.
-        private readonly TrackBar zoomTrackBar;
-        private readonly ToolStripControlHost zoomHost;
-        // Knapparna på var sida om reglaget, som ändrar zoomen ett steg.
-        private readonly ToolStripButton zoomOutButton, zoomInButton;
+        // Statusradens text, musens position, bilder per sekund och zoom, som i VerletSimulation.
+        private readonly ViewStatusBar _statusBar;
 
         /// <param name="scenePath">En scenfil att öppna från start, eller null för en tom scen.</param>
         public EditorForm(string? scenePath = null)
         {
             InitializeComponent();
 
-            zoomTrackBar = new TrackBar { AutoSize = false, Name = "zoomTrackBar", Size = new Size(320, 22), TickStyle = TickStyle.None };
-            zoomHost = new ToolStripControlHost(zoomTrackBar)
-            {
-                AutoSize = false,
-                Name = "zoomHost",
-                Size = new Size(320, 22),
-                // Ingen hjälptext, varken här, på reglaget eller på knapparna: den lade sig ovanpå dem.
-                AutoToolTip = false
-            };
-            zoomOutButton = ZoomButton("zoomOutButton", "−", -1, "Zooma ut");
-            zoomInButton = ZoomButton("zoomInButton", "+", 1, "Zooma in");
-            statusStrip.Items.AddRange([zoomOutButton, zoomHost, zoomInButton]);
-            InitMousePosition(); // musens position i pixlar och meter, före zoomtexten; se EditorForm.MousePosition.cs
-            InitFrameRate(); // bilder per sekund, mellan musens position och zoomtexten; se EditorForm.FrameRate.cs
-            // Statustexten får en fast bredd, det som blir över när zoomtexten och reglaget har fått sin plats, och
-            // kortas av med "…" (FitStatusLabel). Med Spring räknade statusraden med hela textens bredd, så att en
-            // lång text kunde knuffa ut reglaget eller hamna över det, och då gick det inte att dra i.
-            statusLabel.Spring = false;
-            statusLabel.AutoSize = false;
-            statusStrip.SizeChanged += (_, _) => FitStatusLabel();
-            zoomTrackBar.BringToFront(); // reglaget överst bland statusradens kontroller
+            _statusBar = new ViewStatusBar(statusStrip, () => SceneTestRunning);
+            _statusBar.Follow(sceneView, sceneView.WorldAt);
+            _statusBar.ZoomChosen += zoom => sceneView.Zoom = zoom;
             // Bakgrunden sätts här och inte i designern, som annars skriver in färgen som ett fast värde.
             sceneView.BackColor = VerletCore.ColorScheme.Background;
 
@@ -73,10 +47,9 @@ namespace VerletEditor
             sceneView.SelectionChanged += (_, _) => UpdatePanel();
             sceneView.SceneChanged += OnSceneChanged;
             sceneView.StatusMessageChanged += (_, _) => UpdateTitleAndStatus();
-            statusStrip.ShowItemToolTips = true; // hela statustexten som tooltip, se UpdateTitleAndStatus
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            sceneView.ViewChanged += (_, _) => { UpdateViewControls(); UpdateMousePosition(); };
+            sceneView.ViewChanged += (_, _) => { UpdateViewControls(); _statusBar.UpdateMousePosition(); };
 
             InitViewUndo(); // View > Undo; se EditorForm.ViewUndo.cs
             shortcutsMenuItem.Click += (_, _) => ShowShortcuts(); // Help > Keys and Mouse; se EditorForm.Help.cs
@@ -101,10 +74,6 @@ namespace VerletEditor
             showAngleMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             hScrollBar.ValueChanged += (_, _) => ApplyScroll();
             vScrollBar.ValueChanged += (_, _) => ApplyScroll();
-            zoomTrackBar.ValueChanged += (_, _) =>
-            {
-                if (!_updatingControls) sceneView.Zoom = MathF.Pow(2f, zoomTrackBar.Value / (float)ZoomTicksPerDoubling);
-            };
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
             InitVerletTree(); // trädet med Verlet-hierarkin under egenskapsfönstret; se EditorForm.VerletTree.cs
 
@@ -145,9 +114,6 @@ namespace VerletEditor
             verletMenu.DropDownOpening += (_, _) => UpdateMenus();
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
             viewMenu.DropDownOpening += (_, _) => UpdateMenus();
-
-            zoomTrackBar.Minimum = (int)MathF.Round(MathF.Log2(SceneView.MinZoom) * ZoomTicksPerDoubling);
-            zoomTrackBar.Maximum = (int)MathF.Round(MathF.Log2(SceneView.MaxZoom) * ZoomTicksPerDoubling);
 
             SetScene(new Scene(), null);
             if (scenePath != null) TryOpen(scenePath);
@@ -255,59 +221,12 @@ namespace VerletEditor
                 var visible = sceneView.VisibleSize;
                 SetScrollBar(hScrollBar, sceneView.ViewCenter.X, visible.Width);
                 SetScrollBar(vScrollBar, sceneView.ViewCenter.Y, visible.Height);
-                zoomTrackBar.Value = Math.Clamp((int)MathF.Round(MathF.Log2(sceneView.Zoom) * ZoomTicksPerDoubling),
-                                                zoomTrackBar.Minimum, zoomTrackBar.Maximum);
-                zoomOutButton.Enabled = zoomTrackBar.Value > zoomTrackBar.Minimum;
-                zoomInButton.Enabled = zoomTrackBar.Value < zoomTrackBar.Maximum;
-                string zoomText = $"Zoom {sceneView.Zoom * 100f:0} %";
-                if (zoomLabel.Text != zoomText)
-                {
-                    zoomLabel.Text = zoomText;
-                    FitStatusLabel(); // zoomtexten kan ha blivit bredare eller smalare
-                }
+                _statusBar.ShowZoom(sceneView.Zoom);
             }
             finally
             {
                 _updatingControls = false;
             }
-        }
-
-        /// <summary>
-        /// En knapp i statusraden som flyttar zoomreglaget ett steg, <paramref name="step"/>: ett klick är ett steg, och hålls
-        /// knappen nere fortsätter den efter en kort stund.
-        /// </summary>
-        private ToolStripButton ZoomButton(string name, string text, int step, string accessibleName)
-        {
-            var button = new ToolStripButton(text)
-            {
-                Name = name, DisplayStyle = ToolStripItemDisplayStyle.Text, AutoToolTip = false, AccessibleName = accessibleName
-            };
-            components ??= new System.ComponentModel.Container();
-            var repeat = new System.Windows.Forms.Timer(components);
-            bool repeated = false;
-            void Step() => zoomTrackBar.Value = Math.Clamp(zoomTrackBar.Value + step, zoomTrackBar.Minimum, zoomTrackBar.Maximum);
-            button.MouseDown += (_, e) =>
-            {
-                repeated = false;
-                if (e.Button != MouseButtons.Left) return;
-                repeat.Interval = 400;
-                repeat.Start();
-            };
-            button.MouseUp += (_, _) => repeat.Stop();
-            button.MouseLeave += (_, _) => repeat.Stop();
-            repeat.Tick += (_, _) =>
-            {
-                if (!button.Enabled || MouseButtons != MouseButtons.Left) { repeat.Stop(); return; }
-                repeated = true;
-                repeat.Interval = 80;
-                Step();
-            };
-            button.Click += (_, _) =>
-            {
-                if (!repeated) Step(); // släpps knappen efter att ha hållits nere är stegen redan tagna
-                repeated = false;
-            };
-            return button;
         }
 
         private void SetScrollBar(ScrollBar bar, float center, float visible)
@@ -723,55 +642,7 @@ namespace VerletEditor
             string name = _path != null ? Path.GetFileName(_path) : "Namnlös";
             Text = $"Verlet Editor – {name}{(_dirty ? " *" : "")}";
 
-            int pinnedCount = _scene.Verlets.Count(v => v.Pinned);
-            string counts = $"{_scene.Verlets.Count} Verlets ({pinnedCount} pinned)   ·   {_scene.Constraints.Count} constraints";
-            _statusText = sceneView.StatusMessage.Length > 0 ? $"{counts}   ·   {sceneView.StatusMessage}" : counts;
-            // Ett långt meddelande får inte plats i statusraden; hela texten syns när muspekaren hålls över den.
-            statusLabel.ToolTipText = _statusText.Replace("   ·   ", "\n").Replace(". ", ".\n");
-            FitStatusLabel();
-        }
-
-        // Hela statustexten; statusLabel visar den avkortad till sin bredd.
-        private string _statusText = "";
-
-        /// <summary>
-        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, musens position, bilder per sekund, zoomtexten och zoomreglaget,
-        /// har fått sin plats, och kortar av texten med "…" om den inte får plats. Statustexten kan därför aldrig
-        /// knuffa undan eller täcka reglaget.
-        /// </summary>
-        private void FitStatusLabel()
-        {
-            int others = 0;
-            // Den önskade bredden och inte den nuvarande, som kan vara gammal, och även för delar som statusraden har
-            // gömt för att de inte fick plats.
-            foreach (ToolStripItem item in statusStrip.Items)
-            {
-                if (item == statusLabel) continue;
-                int itemWidth = item.AutoSize ? item.GetPreferredSize(Size.Empty).Width : item.Width;
-                others += itemWidth + item.Margin.Horizontal;
-            }
-            int grip = statusStrip.SizingGrip ? statusStrip.SizeGripBounds.Width : 0;
-            int width = Math.Max(0, statusStrip.DisplayRectangle.Width - grip - others - statusLabel.Margin.Horizontal - 2);
-
-            statusLabel.Size = new Size(width, statusLabel.Height);
-            statusLabel.Text = Ellipsize(_statusText, statusLabel.Font, width - statusLabel.Padding.Horizontal - 8);
-        }
-
-        /// <summary>Texten som den är om den får plats på bredden, annars så lång början av den som får plats, följd av "…".</summary>
-        private static string Ellipsize(string text, Font font, int width)
-        {
-            static int Measure(string s, Font f) => TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
-            if (Measure(text, font) <= width) return text;
-
-            // Den längsta början som får plats tillsammans med "…".
-            int lo = 0, hi = text.Length;
-            while (lo < hi)
-            {
-                int mid = (lo + hi + 1) / 2;
-                if (Measure(text[..mid].TrimEnd() + "…", font) <= width) lo = mid;
-                else hi = mid - 1;
-            }
-            return lo == 0 ? "" : text[..lo].TrimEnd() + "…";
+            _statusBar.ShowText(_scene, sceneView.StatusMessage);
         }
 
         /// <summary>Raderna i Constraint > Select, en för varje typ.</summary>

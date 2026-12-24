@@ -10,10 +10,10 @@ namespace VerletCore
     public static class TestScene
     {
         /// <summary>
-        /// Radien på skålen som läggs till när scenen saknar en: 32 meter, 16 gånger skålen i en tidigare testscen.
-        /// Kroppen går upp längs sluttningen och faller tillbaka mot botten med gravitationen.
+        /// Radien på skålen: fem gånger gubben Human, som är 1,66 meter lång, så att han är en tiondel av skålens bredd och syns
+        /// tydligt när hela skålen visas. Till och med version 4.14 var den 32 meter.
         /// </summary>
-        public const float BowlRadius = 32f;
+        public const float BowlRadius = 8.3f;
 
         /// <summary>Mitten på den skålen: rakt ovanför origo, så att botten ligger vid y = 0, där kroppen står.</summary>
         public static readonly Vector3 BowlCenter = new(0f, BowlRadius, 0f);
@@ -45,7 +45,7 @@ namespace VerletCore
         /// </summary>
         public static SceneVerlet AddBowl(Scene scene, MotionBody body)
         {
-            float bodyRadius = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionBody.JointRadius))).radius;
+            float bodyRadius = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, body.RadiusOf(j.name)))).radius;
             var bowl = new SceneVerlet
             {
                 Id = scene.NextId(),
@@ -73,11 +73,11 @@ namespace VerletCore
         /// </summary>
         public static Vector3? ShiftIntoBowl(MotionBody body, SceneVerlet bowl)
         {
-            float reach = bowl.Radius - MotionBody.JointRadius - BowlClearance; // så långt från skålens mitt får en led vara
-            var (center, _) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, MotionBody.JointRadius)));
+            var (center, _) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position, body.RadiusOf(j.name))));
             float lowest = float.MinValue, highest = float.MaxValue;
-            foreach (var (_, p, _) in body.Joints)
+            foreach (var (name, p, _) in body.Joints)
             {
+                float reach = bowl.Radius - body.RadiusOf(name) - BowlClearance; // så långt från skålens mitt får leden vara
                 float dx = p.X - center.X, dz = p.Z - center.Z;
                 float squared = reach * reach - dx * dx - dz * dz;
                 if (reach <= 0f || squared < 0f) return null;
@@ -94,7 +94,7 @@ namespace VerletCore
         /// Kroppen ställs med den lägsta leden på golvet vid skålens botten, och ringen får en constraint inuti mot skålen.
         /// I simuleringen gör TestCollisions om den till en för varje led, så att fötterna når botten. Finns det redan
         /// en omslutande Verlet där, till exempel en kropp som tidigare har lästs in i scenen, flyttas den nya kroppen
-        /// åt sidan längs z, åt höger i startvyn, tills ringarna har <see cref="BodyGap"/> mellan sig.
+        /// åt sidan längs x, åt höger i startvyn, tills ringarna har <see cref="BodyGap"/> mellan sig.
         /// Axlarna är desamma hela vägen: filens X, Y (uppåt) och Z blir Verletens x, y och z, skalade och
         /// flyttade men aldrig vridna eller speglade. Returnerar vilken Verlet varje led blev.
         /// </summary>
@@ -103,22 +103,23 @@ namespace VerletCore
             var shift = ShiftIntoBowl(body, bowl) ?? throw new InvalidDataException("Kroppen får inte plats i skålen.");
             // Golvet är vid skålens botten. Skålen buktar uppåt, så en fot vid sidan av mitten sticker då ut några
             // centimeter; LiftIntoBowl lyfter in kroppen när simuleringen startar.
-            shift.Y = bowl.Y - bowl.Radius - body.Joints.Min(j => j.position.Y - MotionBody.JointRadius);
+            shift.Y = bowl.Y - bowl.Radius - body.Joints.Min(j => j.position.Y - body.RadiusOf(j.name));
 
             // Åt sidan, förbi de omslutande Verlets som ringen annars skulle överlappa.
             var others = scene.Verlets.Where(v => v.Enclosing && v.Parent == null).ToList();
-            var (center, radius) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position + shift, MotionBody.JointRadius)));
+            var (center, radius) = SceneRoot.Enclosing(body.Joints.Select(j => (j.position + shift, body.RadiusOf(j.name))));
             for (int attempt = 0; attempt <= others.Count; attempt++)
             {
                 var blocking = others.FirstOrDefault(o => Vector3.Distance(o.Position, center) < o.Radius + radius + BodyGap);
                 if (blocking == null) break;
-                float dz = blocking.Z + blocking.Radius + radius + BodyGap - center.Z;
-                shift.Z += dz;
-                center.Z += dz;
+                float dx = blocking.X + blocking.Radius + radius + BodyGap - center.X;
+                shift.X += dx;
+                center.X += dx;
             }
 
             var placed = body.Joints.Select(j => (j.name, j.position + shift, j.color)).ToList();
             var ids = AddSkeletonTo(scene, placed, body.Bones, body.Braces, body.Angles, MotionBody.JointRadius, body.JointMass);
+            body.Look?.ApplyTo(scene, ids);
             var ring = AddEnclosing(scene, ids.Values, MotionBody.TotalMass);
             scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = ring.Id, B = bowl.Id });
             return ids;
@@ -227,11 +228,11 @@ namespace VerletCore
         /// </summary>
         public static void LiftIntoBowl(IReadOnlyList<Verlet> body, Vector3 bowlCenter, float bowlRadius)
         {
-            float reach = bowlRadius - MotionBody.JointRadius - BowlClearance;
             float lift = 0f;
             foreach (var v in body)
             {
                 var d = v.Position - bowlCenter;
+                float reach = bowlRadius - v.Radius - BowlClearance;
                 lift = MathF.Max(lift, -MathF.Sqrt(MathF.Max(0f, reach * reach - d.X * d.X - d.Z * d.Z)) - d.Y);
             }
             var up = new Vector3(0f, lift, 0f);
@@ -323,7 +324,7 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Riktar en kamera mot skålens botten, där kroppen står, i sidvyn: vågrätt längs x-axeln med z åt höger och
+        /// Riktar en kamera mot skålens botten, där kroppen står, i sidvyn: vågrätt längs z-axeln med x åt höger, dit en kropp i 2D går, och
         /// y uppåt, med punkten en halv kroppshöjd över botten mitt i bilden och så nära att kroppens höjd
         /// <paramref name="bodyHeight"/> tar upp <paramref name="shareOfHeight"/> av bildens höjd.
         /// <paramref name="fieldOfViewDegrees"/> är synfältet i grader.
@@ -332,15 +333,12 @@ namespace VerletCore
                                            float shareOfHeight, float fieldOfViewDegrees)
         {
             if (!(bodyHeight > 0f)) return;
-            camera.Yaw = -MathF.PI / 2f;
+            camera.Yaw = 0f;
             camera.Pitch = 0f;
             camera.FieldOfView = fieldOfViewDegrees * MathF.PI / 180f;
             camera.Target = bowlCenter - Vector3.UnitY * bowlRadius + Vector3.UnitY * (bodyHeight / 2f);
             // Det synliga på avståndet d är 2·d·tan(synfält/2) högt; kroppen ska vara shareOfHeight av det.
-            float distance = bodyHeight / shareOfHeight / 2f / MathF.Tan(camera.FieldOfView / 2f);
-            camera.MinDistance = MathF.Min(camera.MinDistance, distance * 0.1f);
-            camera.MaxDistance = MathF.Max(camera.MaxDistance, distance * 20f);
-            camera.Distance = distance;
+            camera.Distance = bodyHeight / shareOfHeight / 2f / MathF.Tan(camera.FieldOfView / 2f);
         }
 
         /// <summary>

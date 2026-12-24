@@ -17,11 +17,11 @@ public partial class Form1 : Form
     /// </summary>
     private const float FieldOfViewDegrees = 0.2f;
 
-    /// <summary>Hur stor del av fönstrets höjd och bredd kroppen fyller när Body > Add har zoomat in på den.</summary>
-    private const float BodyShareOfView = 0.8f;
-
-    /// <summary>Hur stor del av fönstrets höjd kroppen tar upp när Body > Iterate startar, som i editorns testfönster.</summary>
-    private const float BodyShareOfHeightWhenRunning = 0.5f;
+    /// <summary>
+    /// Hur stor del av fönstrets höjd och bredd kroppen högst fyller när den har lagts till: så liten att hela kroppen syns med
+    /// skålen runt omkring och plats för fler bredvid.
+    /// </summary>
+    private const float BodyShareOfView = 0.4f;
 
     // Scenen med skålen och kropparna. Simuleringen byggs om ur den när en kropp läggs till.
     private Scene _scene = new();
@@ -37,10 +37,17 @@ public partial class Form1 : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 15 };
     private readonly Stopwatch _clock = new();
 
+    // Statusraden, som i editorn: antal, musens position, bilder per sekund och zoom.
+    private readonly ViewStatusBar _statusBar;
+
     /// <param name="scenePath">En scenfil att visa och simulera från start, eller null för skålen med kroppar.</param>
     public Form1(string? scenePath = null)
     {
         InitializeComponent();
+        _statusBar = new ViewStatusBar(statusStrip, () => _balls is { Visible: true } ? _balls.Running : _timer.Enabled);
+        _statusBar.Follow(simulationView, simulationView.WorldAt);
+        _statusBar.ZoomChosen += zoom => ShownView.Camera.Zoom = zoom;
+        simulationView.Camera.Changed += UpdateZoom;
 
         // Skålen är tung, så att ingenting flyttar den, och lika stor som den som editorns Import Motion lägger till.
         _bowl = new SceneVerlet
@@ -51,13 +58,16 @@ public partial class Form1 : Form
             Pinned = true
         };
         _scene.Verlets.Add(_bowl);
-        // Kroppens ben, constraints för fast avstånd, som röda streck mellan mittpunkterna, som i editorns testfönster.
+        // Kroppens ben, constraints för fast avstånd, som cylindrar mellan lederna, som i editorns 3D-vy.
         simulationView.ShowConstraints = true;
         // Shift + drag flyttar en kropp, som i editorns testfönster; vilken väljs när draget börjar.
         simulationView.MouseDown += (_, _) => _dragged = null;
         simulationView.ShiftDragged += OnShiftDragged;
+        // Ett klick i skålen lägger till en kropp till.
+        simulationView.RayClicked += OnRayClicked;
         Rebuild();
         SetStartView(simulationView.Camera, TestScene.BowlCenter, TestScene.BowlRadius);
+        UpdateStatus();
 
         _timer.Tick += OnTick;
         FormClosed += (_, _) => _timer.Dispose();
@@ -91,6 +101,8 @@ public partial class Form1 : Form
         {
             _balls = new SceneSimulation();
             _balls.SceneLoaded += (_, _) => UpdateTitle();
+            _balls.SceneLoaded += (_, _) => UpdateStatus();
+            _balls.View.Camera.Changed += UpdateZoom;
             Controls.Add(_balls);
             // Dockas först när den har skalats efter skärmens DPI, som annars gör den större än fönstret.
             _balls.PerformAutoScale();
@@ -126,6 +138,30 @@ public partial class Form1 : Form
         bodiesMenuItem.Checked = !balls;
         saveMenuItem.Enabled = !balls; // File > Save sparar bara kropparna
         UpdateTitle();
+        _statusBar.Follow(ShownView, ShownView.WorldAt);
+        UpdateStatus();
+    }
+
+    // ---- Statusraden ----
+
+    /// <summary>Vyn som visas: kropparnas eller bollarnas.</summary>
+    private SimulationView ShownView => _balls is { Visible: true } ? _balls.View : simulationView;
+
+    /// <summary>Visar den visade vyns zoom, och punkten i scenen som musen nu är över.</summary>
+    private void UpdateZoom()
+    {
+        _statusBar.ShowZoom(ShownView.Camera.Zoom);
+        _statusBar.UpdateMousePosition();
+    }
+
+    /// <summary>Visar antalet Verlets och constraints och, för kropparna, vad man kan göra härnäst.</summary>
+    private void UpdateStatus()
+    {
+        if (_balls is { Visible: true }) _statusBar.ShowText(_balls.Scene, "");
+        else _statusBar.ShowText(_scene, _bodies.Count == 0 ? "Klicka i skålen för att lägga till en kropp."
+                                       : _timer.Enabled ? "Simuleringen går. Klicka i skålen för att lägga till fler kroppar."
+                                       : "Body > Iterate (F6) startar simuleringen.");
+        UpdateZoom();
     }
 
     private void UpdateTitle() =>
@@ -149,6 +185,7 @@ public partial class Form1 : Form
         _dragged = null;
         _bodies.Clear();
         _notStarted.Clear();
+        simulationView.Facing.Clear();
         _scene.Verlets.RemoveAll(v => v != _bowl);
         _scene.Constraints.Clear();
         // En tom simulering, så att Rebuild inte för över något från den gamla, med samma inställningar.
@@ -162,6 +199,7 @@ public partial class Form1 : Form
         SetStartView(simulationView.Camera, _bowl.Position, _bowl.Radius);
         _path = null;
         UpdateTitle();
+        UpdateStatus();
         simulationView.Invalidate();
     }
 
@@ -235,6 +273,7 @@ public partial class Form1 : Form
         }
         ShowBodies();
         Restore(saved, scene);
+        _kind = null; // ett klick lägger till en likadan som den sista i filen
         _path = dialog.FileName;
         UpdateTitle();
     }
@@ -326,6 +365,7 @@ public partial class Form1 : Form
         _dragged = null;
         _bodies.Clear();
         _notStarted.Clear();
+        simulationView.Facing.Clear();
         _scene = scene;
         _bowl = scene.Find(saved.Bowl)!;
         foreach (var s in saved.Bodies)
@@ -362,6 +402,7 @@ public partial class Form1 : Form
             _clock.Restart();
             _timer.Start();
         }
+        UpdateStatus();
         simulationView.Invalidate();
     }
 
@@ -371,35 +412,48 @@ public partial class Form1 : Form
     // ---- Body-menyn ----
 
     /// <summary>
-    /// Body > Add: väljer en scenfil, som Body1.json, i en fildialog som startar i VerletData,
-    /// och lägger kroppen ur rörelsen i den i skålen med <see cref="AddBody"/>.
+    /// Body > Add: väljer en scenfil, som Human.json, med <see cref="ChooseBody"/> och lägger kroppen ur rörelsen i den i
+    /// skålen med <see cref="AddBody"/>. Klick i skålen lägger sedan till fler likadana.
     /// </summary>
-    private void AddBodyMenuItem_Click(object? sender, EventArgs e)
+    private void AddBodyMenuItem_Click(object? sender, EventArgs e) => TryAdd(() =>
     {
+        if (ChooseBody("Lägg till kropp") is not { } kind) return;
+        AddBody(kind.Body, kind.Source);
+        _kind = kind;
+    });
+
+    /// <summary>Kroppen ur rörelsen i en scenfil som väljs i en fildialog, som startar i VerletData med Human.json ifylld, eller null.</summary>
+    private (MotionBody Body, string Source)? ChooseBody(string title)
+    {
+        string folder = DataFolder.Find(DataFolder.Scenes) ?? "";
         using var dialog = new OpenFileDialog
         {
-            Title = "Lägg till kropp",
+            Title = title,
             Filter = "JSON-filer (*.json)|*.json|Alla filer (*.*)|*.*",
-            InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "",
+            InitialDirectory = folder,
+            FileName = File.Exists(Path.Combine(folder, "Human.json")) ? "Human.json" : "",
             RestoreDirectory = true
         };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (dialog.ShowDialog(this) != DialogResult.OK) return null;
         string name = Path.GetFileName(dialog.FileName);
+        if (MotionBody.ReadFrom(dialog.FileName) is { } body) return (body, name);
+        MessageBox.Show(this, $"{name} har ingen rörelse att bygga en kropp av.", "Body > Add",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return null;
+    }
+
+    /// <summary>Kör <paramref name="add"/> och visar varför om kroppen inte går att läsa eller lägga till.</summary>
+    private void TryAdd(Action add)
+    {
         try
         {
-            if (SceneMotion.ReadFrom(dialog.FileName) is not { } motion)
-            {
-                MessageBox.Show(this, $"{name} har ingen rörelse att bygga en kropp av.", "Body > Add",
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            AddBody(MotionBody.FromMotion(motion), name);
+            add();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
                                        or InvalidDataException or InvalidOperationException or KeyNotFoundException
                                        or FormatException or ArgumentException)
         {
-            MessageBox.Show(this, $"Kroppen kunde inte läsas in från {name}:\n{ex.Message}",
+            MessageBox.Show(this, $"Kroppen kunde inte läggas till:\n{ex.Message}",
                             "Body > Add", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -407,25 +461,103 @@ public partial class Form1 : Form
     /// <summary>
     /// Lägger kroppen i skålen som editorns testfönster gör, med TestScene.AddBodyAsComposite: med den lägsta
     /// leden vid skålens botten, i en omslutande Verlet, åt sidan om det redan står en kropp där. Simuleringen
-    /// byggs om, med kollisionerna och dragningen mot rörelsen, och kameran zoomar in på den nya kroppen.
+    /// byggs om, med kollisionerna och dragningen mot rörelsen. Med <paramref name="center"/> läggs den omslutande Verletens
+    /// mitt där i stället. Kameran står still, så att den valda zoomen är kvar, om hela den nya kroppen syns. Går simuleringen börjar kroppen gå direkt.
     /// </summary>
-    private void AddBody(MotionBody motionBody, string source)
+    private void AddBody(MotionBody motionBody, string source, Vector3? center = null)
     {
         ShowBodies();
         var joints = TestScene.AddBodyAsComposite(_scene, motionBody, _bowl);
         // Lederna pekar på sin omslutande Verlet med Parent.
         int ring = _scene.Find(joints[SceneMotion.RootName])!.Parent!.Value;
+        // Finns det redan kroppar ställs den vid skålens botten där det är ledigt, så att den alltid hamnar inuti skålen.
+        if (center == null && _bodies.Count > 0)
+        {
+            float radius = _scene.Find(ring)!.Radius;
+            center = FreeSpot(_bowl.Position - Vector3.UnitY * (_bowl.Radius - radius), radius);
+        }
+        if (center is { } at)
+        {
+            var move = at - _scene.Find(ring)!.Position;
+            foreach (int id in joints.Values.Append(ring)) _scene.Find(id)!.Position += move;
+        }
         var body = new Body(joints, ring, motionBody.Motion, source);
         _bodies.Add(body);
         _notStarted.Add(body);
         Rebuild();
-        FrameBody(JointsOf(body));
+        if (_timer.Enabled)
+        {
+            TestScene.LiftIntoBowl(JointsOf(body), _bowl.Position, _bowl.Radius);
+            _notStarted.Remove(body);
+        }
+        if (!IsInView(JointsOf(body))) FrameBody(JointsOf(body));
+        UpdateStatus();
+    }
+
+    // Kroppen som ett klick i skålen lägger till, och filen den kom från: den som senast valdes, med Body > Add eller vid ett klick.
+    private (MotionBody Body, string Source)? _kind;
+
+    /// <summary>
+    /// Ett klick i skålen, utan drag, lägger till en kropp där muspekaren är, eller på den närmaste lediga platsen. Det
+    /// är en likadan som den som senast valdes med Body > Add, annars som den sista i skålen. Har ingen valts frågar det
+    /// första klicket efter filen, och de följande lägger till likadana.
+    /// </summary>
+    private void OnRayClicked(Vector3 origin, Vector3 direction) => TryAdd(() =>
+    {
+        if ((ModifierKeys & (Keys.Shift | Keys.Control | Keys.Alt)) != 0) return;
+        if (PointInBowl(origin, direction) is not { } point) return;
+        if (_kind == null && _bodies.Count > 0)
+            _kind = (MotionBody.FromMotion(_bodies[^1].Motion) with { Look = new BodyLook(_scene, _bodies[^1].Joints) }, _bodies[^1].Source);
+        _kind ??= ChooseBody("Välj kroppen som varje klick i skålen lägger till");
+        if (_kind is not { } kind) return;
+        float radius = SceneRoot.Enclosing(kind.Body.Joints.Select(j => (j.position, kind.Body.RadiusOf(j.name)))).radius;
+        if (FreeSpot(point, radius) is { } center) AddBody(kind.Body, kind.Source, center);
+    });
+
+    /// <summary>
+    /// Punkten i skålen som ett klick pekar på, eller null utanför den. Från sidan ligger den i det lodräta plan genom
+    /// skålens mitt som är vänt mot kameran, och snett uppifrån på skålens insida, där strålen går ut ur den.
+    /// </summary>
+    private Vector3? PointInBowl(Vector3 origin, Vector3 direction)
+    {
+        var toCenter = _bowl.Position - origin;
+        float along = Vector3.Dot(toCenter, direction), inside = _bowl.Radius * _bowl.Radius - (toCenter - direction * along).LengthSquared();
+        if (inside < 0f || along <= 0f) return null;
+        if (direction.Y < -0.5f) return origin + direction * (along + MathF.Sqrt(inside));
+        var normal = new Vector3(direction.X, 0f, direction.Z);
+        if (normal.LengthSquared() < 1e-6f) return null;
+        return origin + direction * (Vector3.Dot(toCenter, normal) / Vector3.Dot(direction, normal));
+    }
+
+    /// <summary>
+    /// Den lediga plats närmast <paramref name="wanted"/>, åt sidan och i höjdled på skärmen, där en omslutande Verlet med
+    /// radien <paramref name="radius"/> ligger helt i skålen och inte överlappar någon annan kropp där den är nu. Null om
+    /// det inte finns någon.
+    /// </summary>
+    private Vector3? FreeSpot(Vector3 wanted, float radius)
+    {
+        float reach = _bowl.Radius - radius;
+        if (reach <= 0f) return null;
+        var fromCenter = wanted - _bowl.Position;
+        if (fromCenter.Length() > reach) wanted = _bowl.Position + fromCenter * (reach / fromCenter.Length());
+        var rings = _bodies.Select(b => TestScene.Find(_simulation, _scene, b.Ring)).OfType<Verlet>().ToList();
+        const int steps = 60;
+        float step = radius / 4f;
+        var right = simulationView.Camera.Right;
+        var spots = from i in Enumerable.Range(-steps, 2 * steps + 1)
+                    from j in Enumerable.Range(-steps, 2 * steps + 1)
+                    orderby i * i + j * j
+                    select wanted + right * (i * step) + Vector3.UnitY * (j * step);
+        foreach (var spot in spots)
+            if (Vector3.Distance(spot, _bowl.Position) <= reach + 1e-3f
+                && rings.All(r => Vector3.Distance(r.Position, spot) >= r.Radius + radius + TestScene.BodyGap)) return spot;
+        return null;
     }
 
     /// <summary>
     /// Body > Iterate (F6): startar simuleringen, som Test > Iterate i editorn. Kroppar som inte har startats
-    /// lyfts in i skålen, och kameran riktas mot skålens botten, där kroppen står, så att den senast tillagda
-    /// kroppen tar upp halva fönstrets höjd. Går simuleringen redan händer ingenting.
+    /// lyfts in i skålen. Syns inte skålens botten, där kroppen landar, riktas kameran dit, med den senast tillagda
+    /// kroppen lika stor som när den lades till. Går simuleringen redan händer ingenting.
     /// </summary>
     private void IterateBodyMenuItem_Click(object? sender, EventArgs e)
     {
@@ -435,11 +567,16 @@ public partial class Form1 : Form
         _notStarted.Clear();
         if (_bodies.Count > 0)
         {
-            TestScene.FrameBowlBottom(simulationView.Camera, _bowl.Position, _bowl.Radius, TestScene.Height(JointsOf(_bodies[^1])),
-                                      BodyShareOfHeightWhenRunning, FieldOfViewDegrees);
+            // Kameran flyttas bara om platsen där kroppen landar inte syns, så att den valda zoomen annars är kvar.
+            float height = TestScene.Height(JointsOf(_bodies[^1]));
+            var bottom = _bowl.Position - Vector3.UnitY * _bowl.Radius;
+            var view = new RectangleF(PointF.Empty, simulationView.ClientSize);
+            if (!view.Contains(simulationView.Camera.Project(bottom, view.Size)) || !view.Contains(simulationView.Camera.Project(bottom + Vector3.UnitY * height, view.Size)))
+                TestScene.FrameBowlBottom(simulationView.Camera, _bowl.Position, _bowl.Radius, height, BodyShareOfView, FieldOfViewDegrees);
         }
         _clock.Restart();
         _timer.Start();
+        UpdateStatus();
         simulationView.Invalidate();
     }
 
@@ -450,14 +587,29 @@ public partial class Form1 : Form
         _clock.Restart();
         // Begränsa steget så att simuleringen inte exploderar efter t.ex. fönsterflytt eller minimering.
         dt = Math.Min(dt, 1f / 30f);
-        if (WindowState != FormWindowState.Minimized) _simulation.Step(dt);
+        if (WindowState != FormWindowState.Minimized)
+        {
+            var before = _bodies.Select(MiddleOf).ToList();
+            _simulation.Step(dt);
+            // Huvudet pekar dit kroppen verkligen rörde sig, som i editorn: en rörelse flyttar den utan att det blir en hastighet.
+            if (dt > 0f)
+                for (int i = 0; i < _bodies.Count; i++)
+                    simulationView.Facing.Update(_bodies[i].Ring, (MiddleOf(_bodies[i]) - before[i]) / dt, dt);
+        }
         simulationView.Invalidate();
+    }
+
+    /// <summary>Medelvärdet av kroppens leders positioner.</summary>
+    private Vector3 MiddleOf(Body body)
+    {
+        var joints = JointsOf(body);
+        return joints.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / Math.Max(1, joints.Count);
     }
 
     /// <summary>
     /// Bygger simuleringen ur scenen, som editorns testfönster: SceneBuilder, kollisionerna i TestCollisions och en
     /// MotionConstraint för varje kropp. Verlets som redan fanns behåller sina positioner och hastigheter, och tiden
-    /// behålls, så att kroppar som redan rör sig fortsätter. De omslutande Verlets ritas som ringar.
+    /// behålls, så att kroppar som redan rör sig fortsätter. De omslutande Verlets ritas som tunt glas.
     /// </summary>
     private void Rebuild()
     {
@@ -468,12 +620,16 @@ public partial class Form1 : Form
         simulation.Verlets.AddRange(built.Verlets);
         simulation.Constraints.AddRange(built.Constraints);
         // Scenens Verlets läggs bara till sist, så de som fanns har samma plats i listan.
-        for (int i = 0; i < Math.Min(old.Verlets.Count, simulation.Verlets.Count); i++)
+        void KeepOld()
         {
-            simulation.Verlets[i].Position = old.Verlets[i].Position;
-            simulation.Verlets[i].PreviousPosition = old.Verlets[i].PreviousPosition;
-            simulation.Verlets[i].Velocity = old.Verlets[i].Velocity;
+            for (int i = 0; i < Math.Min(old.Verlets.Count, simulation.Verlets.Count); i++)
+            {
+                simulation.Verlets[i].Position = old.Verlets[i].Position;
+                simulation.Verlets[i].PreviousPosition = old.Verlets[i].PreviousPosition;
+                simulation.Verlets[i].Velocity = old.Verlets[i].Velocity;
+            }
         }
+        KeepOld();
         simulation.SetTime(old.Time);
         simulation.LastSubStep = old.LastSubStep;
 
@@ -483,14 +639,11 @@ public partial class Form1 : Form
                             "Body", MessageBoxButtons.OK, MessageBoxIcon.Information);
         foreach (var body in _bodies)
             TestScene.DriveTowardsMotion(simulation, _scene, body.Joints, body.Motion, MotionConstraint.DefaultStrength);
+        KeepOld(); // en ny MotionConstraint kan ställa om lederna, och kroppar som redan går ska inte hoppa till
 
         _simulation = simulation;
-        simulationView.Containers = built.Containers;
-        simulationView.Rings = _scene.Verlets
-            .Select((v, i) => (v, i))
-            .Where(x => x.v.Enclosing)
-            .Select(x => simulation.Verlets[x.i])
-            .ToHashSet();
+        simulationView.Scene = _scene;
+        simulationView.Bowl = _bowl;
         simulationView.Simulation = simulation;
         simulationView.Invalidate();
     }
@@ -553,29 +706,27 @@ public partial class Form1 : Form
             return list;
         }).ToList();
         var camera = simulationView.Camera;
-        if (verlets.Count == 0)
-        {
-            SetStartView(camera, _bowl.Position, _bowl.Radius);
-            simulationView.Invalidate();
-            return;
-        }
+        SetStartView(camera, _bowl.Position, _bowl.Radius); // zoomen 1 är hela skålen
+        if (verlets.Count == 0) return;
 
-        // I sidvyn är z bredden och y höjden.
+        // I sidvyn är x bredden och y höjden.
         float minY = verlets.Min(v => v.Position.Y - v.Radius);
         float maxY = verlets.Max(v => v.Position.Y + v.Radius);
-        float halfWidth = verlets.Max(v => MathF.Abs(v.Position.Z - _bowl.Position.Z) + v.Radius);
-        camera.Yaw = -MathF.PI / 2f;
-        camera.Pitch = 0f;
-        camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
+        float halfWidth = verlets.Max(v => MathF.Abs(v.Position.X - _bowl.Position.X) + v.Radius);
         camera.Target = new Vector3(_bowl.Position.X, (minY + maxY) / 2f, _bowl.Position.Z);
         float aspect = simulationView.ClientSize.Height > 0
             ? (float)simulationView.ClientSize.Width / simulationView.ClientSize.Height : 16f / 9f;
         float height = MathF.Max(maxY - minY, 2f * halfWidth / aspect);
         float distance = MathF.Max(height, 0.01f) / BodiesShareOfView / 2f / MathF.Tan(camera.FieldOfView / 2f);
-        camera.MinDistance = MathF.Min(camera.MinDistance, distance * 0.1f);
-        camera.MaxDistance = MathF.Max(camera.MaxDistance, distance * 20f);
         camera.Distance = distance;
         simulationView.Invalidate();
+    }
+
+    /// <summary>Om hela kroppen syns i vyn.</summary>
+    private bool IsInView(List<Verlet> body)
+    {
+        var view = new RectangleF(PointF.Empty, simulationView.ClientSize);
+        return body.All(v => view.Contains(simulationView.Camera.Project(v.Position, view.Size)));
     }
 
     /// <summary>Simuleringens Verlets för kroppens leder.</summary>
@@ -590,7 +741,7 @@ public partial class Form1 : Form
     {
         if (body.Count == 0) return;
         var camera = simulationView.Camera;
-        camera.Yaw = -MathF.PI / 2f;
+        camera.Yaw = 0f;
         camera.Pitch = 0f;
         camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
         var min = new Vector3(float.MaxValue);
@@ -602,13 +753,11 @@ public partial class Form1 : Form
             max = Vector3.Max(max, v.Position + r);
         }
         camera.Target = (min + max) / 2f;
-        // I sidvyn är z bredden och y höjden. Det synliga på avståndet d är 2·d·tan(synfält/2) högt.
+        // I sidvyn är x bredden och y höjden. Det synliga på avståndet d är 2·d·tan(synfält/2) högt.
         float aspect = simulationView.ClientSize.Height > 0
             ? (float)simulationView.ClientSize.Width / simulationView.ClientSize.Height : 16f / 9f;
-        float height = MathF.Max(max.Y - min.Y, (max.Z - min.Z) / aspect);
+        float height = MathF.Max(max.Y - min.Y, (max.X - min.X) / aspect);
         float distance = MathF.Max(height, 0.01f) / BodyShareOfView / 2f / MathF.Tan(camera.FieldOfView / 2f);
-        camera.MinDistance = MathF.Min(camera.MinDistance, distance * 0.1f);
-        camera.MaxDistance = MathF.Max(camera.MaxDistance, distance * 20f);
         camera.Distance = distance;
         simulationView.Invalidate();
     }
@@ -627,18 +776,14 @@ public partial class Form1 : Form
     }
 
     /// <summary>
-    /// Startvyn, som i VerletEditors testfönster (TestCamera.SetStartView): vågrätt längs x-axeln, med z åt höger
+    /// Startvyn, som från sidan i VerletEditor: vågrätt längs z-axeln, med x åt höger, dit en kropp i 2D går,
     /// och y uppåt, riktad mot <paramref name="focus"/> så att en sfär med radien <paramref name="focusRadius"/> fyller höjden.
     /// </summary>
     private static void SetStartView(Camera camera, Vector3 focus, float focusRadius)
     {
-        camera.Yaw = -MathF.PI / 2f;
+        camera.Yaw = 0f;
         camera.Pitch = 0f;
-        camera.Target = focus;
         camera.FieldOfView = FieldOfViewDegrees * MathF.PI / 180f;
-        float distance = focusRadius * 1.15f / MathF.Tan(camera.FieldOfView / 2f); // med lite marginal
-        camera.MinDistance = distance * 0.1f;
-        camera.MaxDistance = distance * 20f;
-        camera.Distance = distance;
+        camera.ShowWhole(focus, focusRadius * 1.15f / MathF.Tan(camera.FieldOfView / 2f)); // med lite marginal
     }
 }
