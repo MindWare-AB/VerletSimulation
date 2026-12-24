@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace VerletCore
 {
     /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint.</summary>
-    public class SceneConstraint
+    public class SceneConstraint : ITextured
     {
         public SceneConstraintType Type { get; set; }
         public int A { get; set; }
@@ -15,6 +15,14 @@ namespace VerletCore
         /// <summary>Avståndet i meter för fast avstånd; används inte för de andra typerna.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? Distance { get; set; }
+
+        /// <summary>
+        /// Bildfilen med texturen som cylindern för fast avstånd ritas med i 3D, eller null för den vanliga färgen. Hela
+        /// sökvägen i minnet; i scenfilen räknas den från scenfilens mapp när bilden ligger i närheten, se Scene.Save.
+        /// Påverkar bara hur den ritas i VerletEditor. Används inte för de andra typerna.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Texture { get; set; }
 
         /// <summary>Ledpunkten för en vinkel, mellan ändpunkterna A och B; används inte för de andra typerna.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -74,6 +82,7 @@ namespace VerletCore
             A = map(A),
             B = map(B),
             Distance = Distance,
+            Texture = Texture,
             Joint = Joint is int joint ? map(joint) : null,
             MinAngle = MinAngle,
             MaxAngle = MaxAngle,

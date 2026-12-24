@@ -62,6 +62,9 @@ namespace VerletCore
         public HashSet<int> ContainerIds() =>
             Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => c.B).ToHashSet();
 
+        /// <summary>Allt i scenen som kan ha en textur.</summary>
+        public IEnumerable<ITextured> Textured() => Verlets.Concat<ITextured>(Constraints);
+
         public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
         /// <summary>Läser en scen från JSON. Kastar InvalidDataException om innehållet inte är en giltig scen.</summary>
@@ -171,9 +174,32 @@ namespace VerletCore
 
         /// <summary>
         /// Sparar scenen som JSON. En lista med bara tal skrivs på en rad, så att t.ex. en rörelses bildrutor inte får
-        /// ett tal per rad.
+        /// ett tal per rad. En textur i scenfilens mapp eller i mappen ovanför, eller under dem, sparas med sökvägen från
+        /// scenfilens mapp, så att de kan flyttas tillsammans; andra sparas med hela sökvägen.
         /// </summary>
-        public void Save(string path) => File.WriteAllText(path, NumberListsOnOneLine(ToJson()));
+        public void Save(string path)
+        {
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+            var textured = Textured().Where(t => t.Texture != null).Select(t => (item: t, file: t.Texture!)).ToList();
+            string json;
+            try
+            {
+                foreach (var (item, file) in textured) item.Texture = FromFolder(folder, file);
+                json = ToJson();
+            }
+            finally
+            {
+                foreach (var (item, file) in textured) item.Texture = file;
+            }
+            File.WriteAllText(path, NumberListsOnOneLine(json));
+        }
+
+        private static string FromFolder(string folder, string file)
+        {
+            if (!Path.IsPathFullyQualified(file)) return file;
+            string relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            return Path.IsPathFullyQualified(relative) || relative.StartsWith("../../") ? file : relative;
+        }
 
         // En JSON-lista med bara tal, som ToJson skriver ett tal per rad.
         private static readonly System.Text.RegularExpressions.Regex NumberList =
@@ -182,7 +208,20 @@ namespace VerletCore
         private static string NumberListsOnOneLine(string json) =>
             NumberList.Replace(json, m => "[" + string.Join(", ", m.Value[1..^1].Split(',').Select(s => s.Trim())) + "]");
 
-        public static Scene Load(string path) => FromJson(File.ReadAllText(path));
+        /// <summary>Läser en scenfil. Texturernas sökvägar räknas från filens mapp och blir hela sökvägar.</summary>
+        public static Scene Load(string path)
+        {
+            var scene = FromJson(File.ReadAllText(path));
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+            foreach (var t in scene.Textured())
+            {
+                if (string.IsNullOrWhiteSpace(t.Texture)) { t.Texture = null; continue; }
+                if (ITextured.IsResource(t.Texture)) continue; // följer med programmet och har ingen mapp
+                try { t.Texture = Path.GetFullPath(t.Texture, folder); }
+                catch (ArgumentException) { } // inte en sökväg; då hittas ingen bild
+            }
+            return scene;
+        }
 
         /// <summary>
         /// Standardscenen, byggd av två scener sparade med VerletEditor: skålen från <paramref name="bowlPath"/>

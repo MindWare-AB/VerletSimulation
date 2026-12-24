@@ -431,10 +431,15 @@ namespace VerletEditor
                 else _owner.Selection.SelectAllVerlets();
                 e.Handled = true;
             }
-            // Ctrl+X och Ctrl+V likaså, så att de fortsätter klippa ut och klistra in text i egenskapsfönstret.
+            // Ctrl+X, Ctrl+C och Ctrl+V likaså, så att de fortsätter gälla text i egenskapsfönstret.
             else if (e.KeyCode == Keys.X && e.Control && !e.Shift && !e.Alt)
             {
                 _owner.Editing.CutSelected();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.C && e.Control && !e.Shift && !e.Alt)
+            {
+                _owner.Editing.CopySelected();
                 e.Handled = true;
             }
             else if (e.KeyCode == Keys.V && e.Control && !e.Shift && !e.Alt)

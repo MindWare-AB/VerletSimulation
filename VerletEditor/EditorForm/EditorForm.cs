@@ -94,6 +94,7 @@ namespace VerletEditor
             InitSceneTest();
             show3DMenuItem.CheckedChanged += (_, _) => sceneView.Show3D = show3DMenuItem.Checked;
             showGridMenuItem.CheckedChanged += (_, _) => sceneView.ShowAllGrids = showGridMenuItem.Checked;
+            showDirectionMenuItem.CheckedChanged += (_, _) => sceneView.ShowDirection = showDirectionMenuItem.Checked;
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
@@ -117,12 +118,19 @@ namespace VerletEditor
             addVerletMenuItem.Click += (_, _) => sceneView.BeginAddVerlet();
             removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false);
             duplicateVerletMenuItem.Click += (_, _) => sceneView.DuplicateSelected();
+            // Tangenterna Ctrl+X, Ctrl+C och Ctrl+V hanteras av vyn, se SceneMouseInput.
+            cutVerletMenuItem.Click += (_, _) => sceneView.CutSelected();
+            copyVerletMenuItem.Click += (_, _) => sceneView.CopySelected();
+            pasteVerletMenuItem.Click += (_, _) => sceneView.Paste();
+            verletMenu.DropDownOpening += (_, _) => UpdateMenus(); // Ctrl+C ändrar urklippet men inte scenen
             importVerletsMenuItem.Click += (_, _) => ImportWithDialog();
             importMotionMenuItem.Click += (_, _) => ImportMotionWithDialog();
             deselectAllVerletsMenuItem.Click += (_, _) => sceneView.DeselectAllVerlets();
             deselectAllConstraintsMenuItem.Click += (_, _) => sceneView.DeselectAllConstraints();
             selectAllVerletsMenuItem.Click += (_, _) => sceneView.SelectAllVerlets();
             selectAllConstraintsMenuItem.Click += (_, _) => sceneView.SelectAllConstraints();
+            // Constraint > Select: alla constraints av en typ inom den markerade Verleten.
+            foreach (var (item, type) in SelectTypeItems()) item.Click += (_, _) => sceneView.SelectAllConstraints(type);
             iterateConstraintsMenuItem.Click += (_, _) => sceneView.IterateConstraints();
             iterateSettingsMenuItem.Click += (_, _) => ChangeIterateSettings();
             sceneView.IterationFailed += (_, message) =>
@@ -165,7 +173,7 @@ namespace VerletEditor
         /// </summary>
         private void RestPose()
         {
-            string? asf = AskForMotionFile("asf", "Viloställning: välj skelettet (asf)", FindMotionDataFolder() ?? "");
+            string? asf = AskForMotionFile("asf", "Viloställning: välj skelettet (asf)", DataFolder.Find(DataFolder.Motions) ?? "");
             if (asf == null) return;
             if (LoadMotionBody(asf, null, "Rest Pose") is not { } body) return;
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
@@ -340,9 +348,9 @@ namespace VerletEditor
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingControls = true;
             showDistanceMenuItem.Checked = Count(SceneConstraintType.Distance) <= MaxShownPerType;
-            showInsideMenuItem.Checked = Count(SceneConstraintType.Inside) <= MaxShownPerType;
-            showOutsideMenuItem.Checked = Count(SceneConstraintType.Outside) <= MaxShownPerType;
-            showAngleMenuItem.Checked = Count(SceneConstraintType.Angle) <= MaxShownPerType;
+            showInsideMenuItem.Checked = false; // inuti, utanför och vinklar visas bara när man väljer det
+            showOutsideMenuItem.Checked = false;
+            showAngleMenuItem.Checked = false;
             _updatingControls = false;
             UpdateVisibleTypes();
 
@@ -413,6 +421,9 @@ namespace VerletEditor
                     _dirty = true;
                     UpdateTitleAndStatus();
                 }
+                var missing = scene.Textured().Select(t => t.Texture).OfType<string>().Distinct().Where(t => SceneTexture.Get(t) == null).ToList();
+                if (missing.Count > 0 && notes.Count == 0)
+                    sceneView.SetStatusMessage($"{missing.Count} texturer kunde inte läsas, och det som har dem ritas med sin vanliga färg: {string.Join(", ", missing)}");
                 // En äldre fil kan ha sparade testfönster ("tests"); de finns inte längre och läses inte in.
                 return true;
             }
@@ -481,7 +492,7 @@ namespace VerletEditor
         private void OpenWithDialog()
         {
             if (!ConfirmDiscard()) return;
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryOpen(dialog.FileName);
         }
@@ -504,7 +515,7 @@ namespace VerletEditor
         private void ImportMotionWithDialog()
         {
             // Bara rörelsen väljs; skelettet hittas i samma mapp, och frågas efter bara om det inte finns där.
-            string? amc = AskForMotionFile("amc", "Importera rörelse: välj rörelsen (amc)", FindMotionDataFolder() ?? "");
+            string? amc = AskForMotionFile("amc", "Importera rörelse: välj rörelsen (amc)", DataFolder.Find(DataFolder.Motions) ?? "");
             if (amc == null) return;
             string? asf = FindSkeletonFor(amc)
                 ?? AskForMotionFile("asf", $"Hittade inget skelett till {Path.GetFileName(amc)}: välj skelettet (asf)",
@@ -571,21 +582,10 @@ namespace VerletEditor
             return ask.ShowDialog(this) == DialogResult.OK ? ask.FileName : null;
         }
 
-        /// <summary>Mappen MotionData bredvid projektet, letad uppåt från programmets mapp, eller null.</summary>
-        private static string? FindMotionDataFolder()
-        {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            {
-                var candidate = Path.Combine(dir.FullName, "MotionData");
-                if (Directory.Exists(candidate)) return candidate;
-            }
-            return null;
-        }
-
         /// <summary>Verlet > Import: väljer en scenfil och lägger till dess Verlets och constraints i den öppna scenen.</summary>
         private void ImportWithDialog()
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Importera Verlets från scen" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Importera Verlets från scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             Scene imported;
             try
@@ -610,6 +610,7 @@ namespace VerletEditor
                 Filter = SceneFileFilter,
                 Title = "Spara scen",
                 DefaultExt = "json",
+                InitialDirectory = Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "",
                 FileName = _path != null ? Path.GetFileName(_path) : "scen.json"
             };
             return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
@@ -742,6 +743,14 @@ namespace VerletEditor
             return lo == 0 ? "" : text[..lo].TrimEnd() + "…";
         }
 
+        /// <summary>Raderna i Constraint > Select, en för varje typ.</summary>
+        private (ToolStripMenuItem item, SceneConstraintType type)[] SelectTypeItems() =>
+        [
+            (selectDistanceMenuItem, SceneConstraintType.Distance), (selectInsideMenuItem, SceneConstraintType.Inside),
+            (selectOutsideMenuItem, SceneConstraintType.Outside), (selectAngleMenuItem, SceneConstraintType.Angle),
+            (selectMotionMenuItem, SceneConstraintType.Motion)
+        ];
+
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
         private void UpdateMenus()
         {
@@ -749,11 +758,18 @@ namespace VerletEditor
             originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            cutVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            copyVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            pasteVerletMenuItem.Enabled = sceneView.CanPaste;
             selectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0; // gäller det som är inuti de markerade
             deselectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             deselectAllConstraintsMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
             removeConstraintMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
             selectAllConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            // En typ går att välja när den finns inom den markerade Verleten.
+            selectConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            var typesWithin = sceneView.ConstraintsWithinSelected().Select(c => c.Type).ToHashSet();
+            foreach (var (item, type) in SelectTypeItems()) item.Enabled = typesWithin.Contains(type);
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
         }

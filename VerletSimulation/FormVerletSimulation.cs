@@ -161,7 +161,7 @@ namespace VerletSimulation
 
         private void OpenSceneWithDialog()
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryLoadSceneFile(dialog.FileName);
         }

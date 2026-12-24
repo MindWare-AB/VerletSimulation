@@ -43,6 +43,11 @@ namespace VerletEditor
             addVerletMenuItem = new ToolStripMenuItem();
             removeVerletMenuItem = new ToolStripMenuItem();
             duplicateVerletMenuItem = new ToolStripMenuItem();
+            verletCutSeparator = new ToolStripSeparator();
+            verletSelectSeparator = new ToolStripSeparator();
+            cutVerletMenuItem = new ToolStripMenuItem();
+            copyVerletMenuItem = new ToolStripMenuItem();
+            pasteVerletMenuItem = new ToolStripMenuItem();
             selectAllVerletsMenuItem = new ToolStripMenuItem();
             importVerletsMenuItem = new ToolStripMenuItem();
             verletImportSeparator = new ToolStripSeparator();
@@ -50,6 +55,12 @@ namespace VerletEditor
             deselectAllVerletsMenuItem = new ToolStripMenuItem();
             deselectAllConstraintsMenuItem = new ToolStripMenuItem();
             selectAllConstraintsMenuItem = new ToolStripMenuItem();
+            selectConstraintsMenuItem = new ToolStripMenuItem();
+            selectDistanceMenuItem = new ToolStripMenuItem();
+            selectInsideMenuItem = new ToolStripMenuItem();
+            selectOutsideMenuItem = new ToolStripMenuItem();
+            selectAngleMenuItem = new ToolStripMenuItem();
+            selectMotionMenuItem = new ToolStripMenuItem();
             iterateConstraintsMenuItem = new ToolStripMenuItem();
             iterateSettingsMenuItem = new ToolStripMenuItem();
             constraintMenu = new ToolStripMenuItem();
@@ -83,6 +94,7 @@ namespace VerletEditor
             showInsideMenuItem = new ToolStripMenuItem();
             showOutsideMenuItem = new ToolStripMenuItem();
             showAngleMenuItem = new ToolStripMenuItem();
+            showDirectionMenuItem = new ToolStripMenuItem();
             mainSplit = new LiveSplitContainer();
             viewPanel = new Panel();
             hScrollBar = new HScrollBar();
@@ -167,7 +179,7 @@ namespace VerletEditor
             //
             // verletMenu
             //
-            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, importVerletsMenuItem });
+            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, verletCutSeparator, cutVerletMenuItem, copyVerletMenuItem, pasteVerletMenuItem, verletSelectSeparator, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, importVerletsMenuItem });
             verletMenu.Name = "verletMenu";
             verletMenu.Text = "&Verlet";
             //
@@ -187,6 +199,32 @@ namespace VerletEditor
             duplicateVerletMenuItem.Name = "duplicateVerletMenuItem";
             duplicateVerletMenuItem.ShortcutKeys = Keys.Control | Keys.D;
             duplicateVerletMenuItem.Text = "&Duplicate";
+            //
+            // verletCutSeparator
+            //
+            verletCutSeparator.Name = "verletCutSeparator";
+            //
+            // verletSelectSeparator
+            //
+            verletSelectSeparator.Name = "verletSelectSeparator";
+            //
+            // cutVerletMenuItem
+            //
+            cutVerletMenuItem.Name = "cutVerletMenuItem";
+            cutVerletMenuItem.ShortcutKeyDisplayString = "Ctrl+X";
+            cutVerletMenuItem.Text = "Cu&t";
+            //
+            // copyVerletMenuItem
+            //
+            copyVerletMenuItem.Name = "copyVerletMenuItem";
+            copyVerletMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
+            copyVerletMenuItem.Text = "&Copy";
+            //
+            // pasteVerletMenuItem
+            //
+            pasteVerletMenuItem.Name = "pasteVerletMenuItem";
+            pasteVerletMenuItem.ShortcutKeyDisplayString = "Ctrl+V";
+            pasteVerletMenuItem.Text = "&Paste";
             //
             // selectAllVerletsMenuItem
             //
@@ -215,7 +253,7 @@ namespace VerletEditor
             //
             // constraintMenu
             //
-            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, iterateConstraintsMenuItem, iterateSettingsMenuItem });
+            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectConstraintsMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, iterateConstraintsMenuItem, iterateSettingsMenuItem });
             constraintMenu.Name = "constraintMenu";
             constraintMenu.Text = "&Constraint";
             //
@@ -249,6 +287,37 @@ namespace VerletEditor
             //
             removeConstraintMenuItem.Name = "removeConstraintMenuItem";
             removeConstraintMenuItem.Text = "&Remove";
+            //
+            // selectConstraintsMenuItem
+            //
+            selectConstraintsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { selectDistanceMenuItem, selectInsideMenuItem, selectOutsideMenuItem, selectAngleMenuItem, selectMotionMenuItem });
+            selectConstraintsMenuItem.Name = "selectConstraintsMenuItem";
+            selectConstraintsMenuItem.Text = "&Select";
+            //
+            // selectDistanceMenuItem
+            //
+            selectDistanceMenuItem.Name = "selectDistanceMenuItem";
+            selectDistanceMenuItem.Text = "&Fixed";
+            //
+            // selectInsideMenuItem
+            //
+            selectInsideMenuItem.Name = "selectInsideMenuItem";
+            selectInsideMenuItem.Text = "&Inside";
+            //
+            // selectOutsideMenuItem
+            //
+            selectOutsideMenuItem.Name = "selectOutsideMenuItem";
+            selectOutsideMenuItem.Text = "&Outside";
+            //
+            // selectAngleMenuItem
+            //
+            selectAngleMenuItem.Name = "selectAngleMenuItem";
+            selectAngleMenuItem.Text = "&Angle";
+            //
+            // selectMotionMenuItem
+            //
+            selectMotionMenuItem.Name = "selectMotionMenuItem";
+            selectMotionMenuItem.Text = "&Motion";
             //
             // selectAllConstraintsMenuItem
             //
@@ -295,7 +364,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showDirectionMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -404,25 +473,25 @@ namespace VerletEditor
             //
             // showInsideMenuItem
             //
-            showInsideMenuItem.Checked = true;
             showInsideMenuItem.CheckOnClick = true;
-            showInsideMenuItem.CheckState = CheckState.Checked;
             showInsideMenuItem.Name = "showInsideMenuItem";
             showInsideMenuItem.Text = "Show &Inside";
             //
             // showOutsideMenuItem
             //
-            showOutsideMenuItem.Checked = true;
             showOutsideMenuItem.CheckOnClick = true;
-            showOutsideMenuItem.CheckState = CheckState.Checked;
             showOutsideMenuItem.Name = "showOutsideMenuItem";
             showOutsideMenuItem.Text = "Show &Outside";
             //
+            // showDirectionMenuItem
+            //
+            showDirectionMenuItem.CheckOnClick = true;
+            showDirectionMenuItem.Name = "showDirectionMenuItem";
+            showDirectionMenuItem.Text = "Show &Direction";
+            //
             // showAngleMenuItem
             //
-            showAngleMenuItem.Checked = true;
             showAngleMenuItem.CheckOnClick = true;
-            showAngleMenuItem.CheckState = CheckState.Checked;
             showAngleMenuItem.Name = "showAngleMenuItem";
             showAngleMenuItem.Text = "Show &Angle";
             //
@@ -560,6 +629,11 @@ namespace VerletEditor
         private ToolStripMenuItem addVerletMenuItem;
         private ToolStripMenuItem removeVerletMenuItem;
         private ToolStripMenuItem duplicateVerletMenuItem;
+        private ToolStripSeparator verletCutSeparator;
+        private ToolStripSeparator verletSelectSeparator;
+        private ToolStripMenuItem cutVerletMenuItem;
+        private ToolStripMenuItem copyVerletMenuItem;
+        private ToolStripMenuItem pasteVerletMenuItem;
         private ToolStripMenuItem selectAllVerletsMenuItem;
         private ToolStripMenuItem importVerletsMenuItem;
         private ToolStripSeparator verletImportSeparator;
@@ -567,6 +641,12 @@ namespace VerletEditor
         private ToolStripMenuItem deselectAllVerletsMenuItem;
         private ToolStripMenuItem deselectAllConstraintsMenuItem;
         private ToolStripMenuItem selectAllConstraintsMenuItem;
+        private ToolStripMenuItem selectConstraintsMenuItem;
+        private ToolStripMenuItem selectDistanceMenuItem;
+        private ToolStripMenuItem selectInsideMenuItem;
+        private ToolStripMenuItem selectOutsideMenuItem;
+        private ToolStripMenuItem selectAngleMenuItem;
+        private ToolStripMenuItem selectMotionMenuItem;
         private ToolStripMenuItem iterateConstraintsMenuItem;
         private ToolStripMenuItem iterateSettingsMenuItem;
         private ToolStripMenuItem constraintMenu;
@@ -600,6 +680,7 @@ namespace VerletEditor
         private ToolStripMenuItem showInsideMenuItem;
         private ToolStripMenuItem showOutsideMenuItem;
         private ToolStripMenuItem showAngleMenuItem;
+        private ToolStripMenuItem showDirectionMenuItem;
         private LiveSplitContainer mainSplit;
         private Panel viewPanel;
         private HScrollBar hScrollBar;

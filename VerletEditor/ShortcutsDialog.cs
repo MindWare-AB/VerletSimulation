@@ -27,7 +27,7 @@ namespace VerletEditor
                 ("Enter", "Avslutar när en constraint läggs till."),
                 ("Ctrl + A", "Markerar alla Verlets inuti den markerade."),
                 ("Ctrl + Shift + A", "Markerar alla constraints inom den markerade Verleten."),
-                ("Ctrl + X, Ctrl + V", "Klipper ut det markerade och klistrar in det."),
+                ("Ctrl + X, Ctrl + C, Ctrl + V", "Klipper ut eller kopierar de markerade Verletarna, och klistrar in dem."),
             ]),
             ("Menyernas kortkommandon",
             [

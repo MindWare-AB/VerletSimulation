@@ -105,7 +105,7 @@ public partial class Form1 : Form
             Title = "Spara scen",
             Filter = "JSON-filer (*.json)|*.json|Alla filer (*.*)|*.*",
             DefaultExt = "json",
-            InitialDirectory = Path.GetDirectoryName(_path) ?? FindMotionDataFolder() ?? "",
+            InitialDirectory = Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "",
             FileName = Path.GetFileName(_path) ?? "",
             RestoreDirectory = true
         };
@@ -133,7 +133,7 @@ public partial class Form1 : Form
         {
             Title = "Öppna scen",
             Filter = "JSON-filer (*.json)|*.json|Alla filer (*.*)|*.*",
-            InitialDirectory = Path.GetDirectoryName(_path) ?? FindMotionDataFolder() ?? "",
+            InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "",
             RestoreDirectory = true
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -296,7 +296,7 @@ public partial class Form1 : Form
     // ---- Body-menyn ----
 
     /// <summary>
-    /// Body > Add: väljer en scenfil, som Body1.json, i en fildialog som startar i MotionData,
+    /// Body > Add: väljer en scenfil, som Body1.json, i en fildialog som startar i VerletData,
     /// och lägger kroppen ur rörelsen i den i skålen med <see cref="AddBody"/>.
     /// </summary>
     private void AddBodyMenuItem_Click(object? sender, EventArgs e)
@@ -305,7 +305,7 @@ public partial class Form1 : Form
         {
             Title = "Lägg till kropp",
             Filter = "JSON-filer (*.json)|*.json|Alla filer (*.*)|*.*",
-            InitialDirectory = FindMotionDataFolder() ?? "",
+            InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "",
             RestoreDirectory = true
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -534,17 +534,6 @@ public partial class Form1 : Form
         camera.MaxDistance = MathF.Max(camera.MaxDistance, distance * 20f);
         camera.Distance = distance;
         simulationView.Invalidate();
-    }
-
-    /// <summary>Mappen MotionData, som letas efter uppåt från programmets mapp, som i VerletEditor. Null om den inte finns.</summary>
-    private static string? FindMotionDataFolder()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "MotionData");
-            if (Directory.Exists(candidate)) return candidate;
-        }
-        return null;
     }
 
     /// <summary>

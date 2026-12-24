@@ -19,10 +19,19 @@ namespace VerletEditor
         internal const float CylinderShare = 0.7f;
 
         /// <summary>Ett klot (B == A) eller en rak, avsmalnande cylinder från A till B, i skärmens axlar: z mot betraktaren.</summary>
-        private readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false);
+        private readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false, Skin? Skin = null, Coat? Coat = null);
+
+        /// <summary>
+        /// En textur på en cylinder: bildens mitt ligger i riktningen <paramref name="Front"/> från axeln, åt höger på bilden är mot
+        /// <paramref name="Right"/>, och bilden upprepas <paramref name="Repeat"/> gånger från A till B. En markerad är gulaktig.
+        /// </summary>
+        private sealed record Skin(SceneTexture Texture, Vector3 Front, Vector3 Right, float Repeat, bool Selected);
+
+        /// <summary>En textur på ett klot, som upprepas <paramref name="Repeat"/> gånger runt det och är vriden <paramref name="Turn"/> (cosinus och sinus) med kroppen, se <see cref="CoatAt"/> och <see cref="SceneFacing"/>.</summary>
+        private sealed record Coat(SceneTexture Texture, float Repeat, bool Selected, Vector2 Turn);
 
         /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
-        private readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid);
+        private readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat);
 
         private readonly SceneView _owner;
         private readonly List<Solid> _solids = [];
@@ -68,6 +77,28 @@ namespace VerletEditor
         internal void Paint(Graphics g)
         {
             if (_owner.Scene is not { } scene) return;
+            if (_painting)
+            {
+                // Medan fönstrets tråd väntar på de andra kärnorna kan Windows be om en ny bild, inuti den som ritas. Den får
+                // inte röra formerna och buffertarna som används just då. Den visar det som finns, och vyn ritas om efteråt.
+                _paintAgain = true;
+                if ((_fullWidth, _fullHeight) == (_owner.ClientSize.Width, _owner.ClientSize.Height)) Show(g);
+                return;
+            }
+            _painting = true;
+            try { PaintScene(g, scene); }
+            finally
+            {
+                _painting = false;
+                if (_paintAgain) _owner.Invalidate();
+                _paintAgain = false;
+            }
+        }
+
+        private bool _painting, _paintAgain;
+
+        private void PaintScene(Graphics g, Scene scene)
+        {
             Resize(_owner.ClientSize.Width, _owner.ClientSize.Height);
             long started = Stopwatch.GetTimestamp();
             bool moving = _painted != 0 && Stopwatch.GetElapsedTime(_painted, started).TotalMilliseconds < SharpenMilliseconds;
@@ -175,16 +206,25 @@ namespace VerletEditor
 
             var at = new Dictionary<int, Vector3>();
             var byId = new Dictionary<int, SceneVerlet>();
+            foreach (var v in scene.Verlets) byId[v.Id] = v;
             foreach (var v in scene.Verlets)
             {
                 Vector3 position = at[v.Id] = viewport.ScreenAxes(v.Position);
-                byId[v.Id] = v;
                 bool selected = _owner.Selection.IsSelectedVerlet(v.Id);
                 var color = Linear(selected ? ColorScheme.Selected : v.Pinned ? ColorScheme.Verlet : ColorScheme.VerletFill);
                 bool grid = _owner.Renderer.HasGrid(v);
-                if (!hollow.Contains(v.Id)) _solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid));
-                else if (v.Pinned) _bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid));
-                else _glass.Add(new Shell(position, v.Radius, color, selected, grid));
+                // Bilden går från pol till pol och ett helt antal gånger runt, så att den behåller sina proportioner vid ekvatorn.
+                var coat = v.Texture != null && SceneTexture.Get(v.Texture) is { } texture
+                    ? new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected, TurnOf(v)) : null;
+                if (!hollow.Contains(v.Id)) _solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat));
+                else if (v.Pinned) _bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat));
+                else _glass.Add(new Shell(position, v.Radius, color, selected, grid, coat));
+            }
+
+            Vector2 TurnOf(SceneVerlet v)
+            {
+                float yaw = _owner.Facing.YawOf(v, byId);
+                return new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
             }
 
             float thread = 0.75f * _owner.DeviceDpi / 96f / viewport.PixelsPerMeter;
@@ -197,8 +237,26 @@ namespace VerletEditor
                 bool cylinder = c.Type == SceneConstraintType.Distance;
                 // En ihålig Verlet, som skålen eller ringen runt en kropp, har inget klot att fästa i; där blir änden en tråd.
                 float End(int id) => cylinder && !hollow.Contains(id) ? MathF.Max(thread, byId[id].Radius * CylinderShare) : thread;
-                _solids.Add(new Solid(a, b, End(c.A), End(c.B), color, false, cylinder));
+                float radiusA = End(c.A), radiusB = End(c.B);
+                var skin = cylinder && c.Texture != null && SceneTexture.Get(c.Texture) is { } texture
+                    ? SkinOf(texture, Vector3.Normalize(b - a), c.Distance ?? Vector3.Distance(a, b), (radiusA + radiusB) / 2f, selected) : null;
+                _solids.Add(new Solid(a, b, radiusA, radiusB, color, false, cylinder, Skin: skin));
             }
+        }
+
+        /// <summary>
+        /// Hur en textur ligger på en cylinder längs <paramref name="axis"/>. Den går ett varv runt, och upprepas ett helt antal
+        /// gånger längs cylindern, så att bilden behåller sina proportioner så gott det går. Mitten är mot z i scenen, alltså
+        /// mot den som ser den från sidan, och följer scenen när vyn vrids; längs z är mitten mot x. Längden är constraintens avstånd
+        /// och inte det nuvarande, så att antalet inte ändras under ett test.
+        /// </summary>
+        private Skin SkinOf(SceneTexture texture, Vector3 axis, float length, float radius, bool selected)
+        {
+            var front = _owner.Viewport.ScreenAxes(Vector3.UnitZ);
+            if (MathF.Abs(Vector3.Dot(front, axis)) > 0.95f) front = _owner.Viewport.ScreenAxes(Vector3.UnitX);
+            front = Vector3.Normalize(front - axis * Vector3.Dot(front, axis));
+            float tile = 2f * MathF.PI * radius * texture.Height / texture.Width;
+            return new Skin(texture, front, Vector3.Cross(front, axis), MathF.Max(1f, MathF.Round(length / tile)), selected);
         }
 
         // ---- Synliga former ----
@@ -356,7 +414,8 @@ namespace VerletEditor
                         // Hela raden av samma skål på en gång.
                         int end = x + 1;
                         while (end < _width && _hit[y * _width + end] == hit) end++;
-                        ShadeBowl(_bowls[-hit - 1], y, x, end);
+                        if (_bowls[-hit - 1].Coat == null) ShadeBowl(_bowls[-hit - 1], y, x, end);
+                        else ShadeCoatedBowl(_bowls[-hit - 1], y, x, end);
                         if (_bowls[-hit - 1].Grid) DrawBowlGrid(_bowls[-hit - 1], y, x, end);
                         x = end - 1;
                         continue;
@@ -369,17 +428,32 @@ namespace VerletEditor
 
         private int ShadeSolid(in Solid s, Vector3 point)
         {
-            Vector3 normal;
-            if (s.IsSphere) normal = (point - s.A) / s.RadiusA;
+            Vector3 normal, surface = s.Color;
+            if (s.IsSphere)
+            {
+                normal = (point - s.A) / s.RadiusA;
+                if (s.Coat is { } coat) surface = CoatAt(coat, normal, s.RadiusA * _scale, s.Color);
+            }
             else
             {
                 Vector3 axis = s.B - s.A;
                 float length = axis.Length();
                 Vector3 u = axis / length, from = point - s.A;
-                normal = Vector3.Normalize(from - u * Vector3.Dot(from, u)) - u * ((s.RadiusB - s.RadiusA) / length);
+                float along = Vector3.Dot(from, u);
+                normal = Vector3.Normalize(from - u * along) - u * ((s.RadiusB - s.RadiusA) / length);
+                if (s.Skin is { } skin)
+                {
+                    float around = MathF.Atan2(Vector3.Dot(normal, skin.Right), Vector3.Dot(normal, skin.Front)) / (2f * MathF.PI) + 0.5f;
+                    float radius = s.RadiusA + (s.RadiusB - s.RadiusA) * along / length;
+                    // Bildens pixlar per skärmpixel; ytan som lutar bort från betraktaren trycks ihop.
+                    float dense = skin.Texture.Width / (2f * MathF.PI * radius * _scale * MathF.Max(0.3f, normal.Z));
+                    surface = skin.Texture.At(around, along / length * skin.Repeat, dense);
+                    // En markerad är gulaktig, men texturen syns, så att man ser den när man väljer den i egenskapsfönstret.
+                    if (skin.Selected) surface = Vector3.Lerp(surface, s.Color, 0.35f);
+                }
             }
             normal = Vector3.Normalize(normal);
-            var color = s.Grid ? Vector3.Lerp(s.Color, GridColor, GridAt(normal, s.RadiusA * _scale)) : s.Color;
+            var color = s.Grid ? Vector3.Lerp(surface, GridColor, GridAt(normal, s.RadiusA * _scale)) : surface;
             float facing = Vector3.Dot(normal, _light);
             float light = facing > 0f ? facing * LightAt(point, normal) : 0f;
             // Himmelsljus uppifrån, ett svagt ljus från betraktaren, och en blänkande punkt.
@@ -388,6 +462,37 @@ namespace VerletEditor
             float shine = MathF.Max(0f, Vector3.Dot(normal, Vector3.Normalize(_light + Vector3.UnitZ)));
             shine *= shine; shine *= shine; shine *= shine; shine *= shine; shine *= shine; // upphöjt till 32
             return Pack(color * (ambient + 0.85f * light) + new Vector3(0.35f * shine * MathF.Min(1f, light * 2f)));
+        }
+
+        /// <summary>
+        /// Texturens färg på ett klot i riktningen <paramref name="normal"/> från dess mitt. Överkanten är uppåt i scenen och
+        /// mitten mot z, alltså mot den som ser scenen från sidan. På insidan (<paramref name="inside"/>) syns den bortre
+        /// halvan, och bilden vänds så att den inte blir spegelvänd. <paramref name="radius"/> är radien i pixlar.
+        /// </summary>
+        private Vector3 CoatAt(Coat coat, Vector3 normal, float radius, Vector3 selected, bool inside = false)
+        {
+            Vector3 n = _owner.Viewport.FromScreenAxes(normal);
+            n = new Vector3(n.X * coat.Turn.X - n.Z * coat.Turn.Y, n.Y, n.X * coat.Turn.Y + n.Z * coat.Turn.X);
+            float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z);
+            float around = MathF.Atan2(n.X, inside ? -n.Z : n.Z) / (2f * MathF.PI), down = MathF.Atan2(ring, n.Y) / MathF.PI;
+            float dense = coat.Repeat * coat.Texture.Width / (2f * MathF.PI * radius * MathF.Max(0.3f, MathF.Abs(normal.Z)) * MathF.Max(0.2f, ring));
+            var color = coat.Texture.At(around * coat.Repeat + 0.5f, down, dense);
+            return coat.Selected ? Vector3.Lerp(color, selected, 0.35f) : color; // som en cylinder, se ShadeSolid
+        }
+
+        /// <summary>Insidan av en skål med en textur, i samma ljus som <see cref="ShadeBowl"/>.</summary>
+        private void ShadeCoatedBowl(in Shell bowl, int y, int from, int to)
+        {
+            float py = (_originY - y - 0.5f) / _scale, radius = bowl.Radius * _scale;
+            for (int x = from; x < to; x++)
+            {
+                int p = y * _width + x;
+                var point = new Vector3((x + 0.5f - _originX) / _scale, py, _depth[p]);
+                Vector3 outward = (point - bowl.Center) / bowl.Radius, normal = -outward;
+                float light = MathF.Max(0f, Vector3.Dot(normal, _light));
+                if (light > 0f) light *= LightAt(point, normal);
+                _pixels[p] = Pack(CoatAt(bowl.Coat!, outward, radius, bowl.Color, inside: true) * (0.38f + 0.12f * normal.Z + 0.6f * light));
+            }
         }
 
         private static readonly Vector3 GridColor = Linear(ColorScheme.VerletNear);
@@ -537,7 +642,14 @@ namespace VerletEditor
                         float rim = (1f - nz) * (1f - nz);
                         float shine = MathF.Pow(MathF.Max(0f, nx * half.X + ny * half.Y + nz * half.Z), 90f) * 0.2f;
                         float alpha = (shell.Selected ? 0.18f : 0.05f) + 0.5f * rim * rim;
-                        var through = Unpack(_pixels[p]) * (1f - alpha) + shell.Color * alpha + new Vector3(shine);
+                        var glass = shell.Color;
+                        if (shell.Coat is { } coat)
+                        {
+                            // Texturen är genomskinlig, så att det som är inuti syns.
+                            alpha = MathF.Max(alpha, 0.35f);
+                            glass = CoatAt(coat, new Vector3(nx, ny, nz), r, shell.Color);
+                        }
+                        var through = Unpack(_pixels[p]) * (1f - alpha) + glass * alpha + new Vector3(shine);
                         if (shell.Grid) through = Vector3.Lerp(through, GridColor, 0.8f * GridAt(new Vector3(nx, ny, nz), r));
                         _pixels[p] = Pack(through);
                     }

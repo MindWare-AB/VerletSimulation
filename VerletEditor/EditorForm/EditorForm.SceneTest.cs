@@ -38,7 +38,8 @@ namespace VerletEditor
         /// </summary>
         private sealed record SceneTestSnapshot(string SceneJson, VerletSimulation.Simulation Simulation,
                                                 VerletSimulation.SimulationState State, bool Dirty, float Zoom, Vector2 Center,
-                                                Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, (System.Numerics.Vector3, float) Grip, bool Released)> Steers);
+                                                Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, (System.Numerics.Vector3, float) Grip, bool Released)> Steers,
+                                                IReadOnlyDictionary<int, System.Numerics.Vector3>? Velocities, Dictionary<int, SceneFacing.State> Facing);
 
         private SceneTest? _sceneTest;
         private SceneTestSnapshot? _sceneTestSnapshot;
@@ -109,7 +110,7 @@ namespace VerletEditor
                 if (!_steppedSinceSnapshot) SaveSceneTestSnapshot(test);
                 _steppedSinceSnapshot = true;
                 test.Simulation.Step(SceneTestStep);
-                WriteBackSceneTest(test);
+                WriteBackSceneTest(test, SceneTestStep);
                 sceneView.SetStatusMessage($"Test: ett steg, tid {test.Simulation.Time:0.000} s. Reset View (F7) ställer tillbaka läget före stegen.");
                 return;
             }
@@ -155,7 +156,8 @@ namespace VerletEditor
         private void SaveSceneTestSnapshot(SceneTest test) =>
             _sceneTestSnapshot = new SceneTestSnapshot(_scene.ToJson(), test.Simulation, test.Simulation.SaveState(), _dirty,
                                                        sceneView.Zoom, sceneView.ViewCenter,
-                                                       test.Drives, test.Drives.ToDictionary(d => d.Key, d => (d.Value.Steer, d.Value.GripState, d.Value.Released)));
+                                                       test.Drives, test.Drives.ToDictionary(d => d.Key, d => (d.Value.Steer, d.Value.GripState, d.Value.Released)),
+                                                       sceneView.Velocities, sceneView.Facing.Save());
 
         /// <summary>
         /// Bygger simuleringen ur editorns scen som den är nu, med kollisionerna från <see cref="TestCollisions"/>.
@@ -206,22 +208,22 @@ namespace VerletEditor
             _sceneTestClock.Restart();
             if (dt <= 0f || WindowState == FormWindowState.Minimized) return;
             test.Simulation.Step(dt);
-            WriteBackSceneTest(test);
+            WriteBackSceneTest(test, dt);
         }
 
         /// <summary>
         /// Skriver simuleringens positioner och radier till editorns Verlets och ritar om. Scenen räknas som ändrad,
         /// eftersom Verletarna har flyttats; Reset View ställer tillbaka det.
         /// </summary>
-        private void WriteBackSceneTest(SceneTest test)
+        private void WriteBackSceneTest(SceneTest test, float seconds)
         {
+            ShowSceneTestVelocities(test, seconds); // före positionerna, som den jämför med
             int count = Math.Min(test.Targets.Count, test.Simulation.Verlets.Count);
             for (int i = 0; i < count; i++)
             {
                 test.Targets[i].Position = test.Simulation.Verlets[i].Position;
                 test.Targets[i].Radius = test.Simulation.Verlets[i].Radius;
             }
-            ShowSceneTestVelocities(test);
             sceneView.PositionsChanged();
             // Egenskapsfönstret visar markerade Verlets position; det följer med ungefär tio gånger per sekund, utom medan
             // användaren skriver i det: en uppdatering då kastar det som skrivs, t.ex. en ny dämpning, innan det har satts.
@@ -235,18 +237,21 @@ namespace VerletEditor
 
         /// <summary>
         /// Visar varje Verlets hastighet i m/s i vyn, efter varje steg: en svart pil från varje Verlet med inre Verlets, se
-        /// <see cref="SceneView.Velocities"/>. En Verlet utan inre Verlets har simuleringens hastighet. En Verlet med inre
+        /// <see cref="SceneView.Velocities"/>. En Verlet utan inre Verlets har den
+        /// hastighet som den verkligen flyttades med i steget, som tog <paramref name="seconds"/>: skillnaden mellan
+        /// simuleringens position och den som scenen har kvar från förra steget. Simuleringens hastighet räcker inte: en
+        /// rörelse flyttar gubben framåt utan att det blir en hastighet, så pilen kunde peka bakåt. En Verlet med inre
         /// Verlets, till exempel en kropps omslutande Verlet, har medelvärdet av sina inre Verlets hastigheter, rekursivt:
         /// en inre Verlet som själv har inre Verlets räknas med sitt eget medelvärde. Simuleringens egen hastighet för en
         /// sådan Verlet används inte, eftersom den inte följer kroppen; en omslutande Verlet får till exempel sin plats av
         /// editorn efter lederna. Editorns Verlets ligger i samma ordning som simuleringens.
         /// </summary>
-        private void ShowSceneTestVelocities(SceneTest test)
+        private void ShowSceneTestVelocities(SceneTest test, float seconds)
         {
             int count = Math.Min(test.Targets.Count, test.Simulation.Verlets.Count);
             var own = new Dictionary<int, System.Numerics.Vector3>(count);
             for (int i = 0; i < count; i++)
-                own[test.Targets[i].Id] = test.Simulation.Verlets[i].Velocity;
+                own[test.Targets[i].Id] = (test.Simulation.Verlets[i].Position - test.Targets[i].Position) / seconds;
             var children = test.Targets.Take(count).Where(v => v.Parent is int p && own.ContainsKey(p)).ToLookup(v => v.Parent!.Value, v => v.Id);
 
             var velocities = new Dictionary<int, System.Numerics.Vector3>(count);
@@ -263,6 +268,8 @@ namespace VerletEditor
                 return velocities[id] = sum / inner.Count;
             }
             foreach (int id in own.Keys) VelocityOf(id);
+            // Pilen och huvudets riktning kommer ur samma utjämnade hastighet, se SceneFacing.
+            foreach (var body in children) velocities[body.Key] = sceneView.Facing.Update(body.Key, velocities[body.Key], seconds);
             sceneView.Velocities = velocities;
         }
 
@@ -333,7 +340,8 @@ namespace VerletEditor
             }
             _steppedSinceSnapshot = false;
 
-            ShowSceneTestVelocities(_sceneTest);
+            sceneView.Velocities = snapshot.Velocities;
+            sceneView.Facing.Restore(snapshot.Facing);
             sceneView.PositionsChanged();
             sceneView.Zoom = snapshot.Zoom;
             sceneView.ViewCenter = snapshot.Center;
@@ -350,6 +358,7 @@ namespace VerletEditor
             _sceneTestTimer.Stop();
             _sceneTest = null;
             sceneView.Velocities = null;
+            sceneView.Facing.Clear();
             _sceneTestSnapshot = null;
             _steppedSinceSnapshot = false;
         }

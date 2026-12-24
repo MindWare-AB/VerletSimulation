@@ -303,11 +303,11 @@ namespace VerletEditor
         /// och hastighetens x, y och z i m/s vid spetsen. Hastigheterna kommer från <see cref="SceneView.Velocities"/>;
         /// en Verlet utan hastighet, eller med en fart under <see cref="MinArrowSpeed"/>, får ingen pil. Pilen följer
         /// kamerans vridning; går hastigheten rakt mot eller från betraktaren ritas en liten ring i stället, och texten
-        /// visar hela hastigheten. Ritas sist, ovanpå allt annat.
+        /// visar hela hastigheten. Ritas sist, ovanpå allt annat, och bara med View > Show Direction.
         /// </summary>
         private void DrawVelocities(Graphics g, HashSet<int> composites, float width)
         {
-            if (_owner.Velocities is not { Count: > 0 } velocities || _owner.Scene == null) return;
+            if (!_owner.ShowDirection || _owner.Velocities is not { Count: > 0 } velocities || _owner.Scene == null) return;
             float scale = _owner.DeviceDpi / 96f;
             using var pen = new Pen(ColorScheme.Velocity, width) { CustomEndCap = new AdjustableArrowCap(3f, 4f, true) };
             using var brush = new SolidBrush(ColorScheme.Velocity);

@@ -9,7 +9,7 @@ namespace VerletCore
     /// En Verlet i en scen: ett klot med position i meter (Y uppåt), radie, massa och färg,
     /// som är tung (Pinned) eller rörlig. Det finns inga andra sorters saker i en scen.
     /// </summary>
-    public class SceneVerlet
+    public class SceneVerlet : ITextured
     {
         /// <summary>
         /// Verletens nummer i scenen, större än 0 och unikt. Constraints pekar ut Verlets med det,
@@ -87,6 +87,13 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool ShowGrid { get; set; }
 
+        /// <summary>
+        /// Bildfilen med texturen som klotet ritas med i 3D i VerletEditor, eller null för den vanliga färgen, som
+        /// <see cref="SceneConstraint.Texture"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Texture { get; set; }
+
         [JsonIgnore]
         public Vector3 Position
         {
@@ -95,6 +102,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid, Texture = Texture };
     }
 }

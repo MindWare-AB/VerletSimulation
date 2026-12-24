@@ -74,6 +74,25 @@ namespace VerletEditor
 
         private bool _showAllGrids;
 
+        /// <summary>
+        /// View > Show Direction: den svarta pilen med hastighetens x, y och z ritas under Test > Iterate, se
+        /// SceneRenderer.DrawVelocities. Av från start. Huvudets riktning, se <see cref="Facing"/>, påverkas inte.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowDirection
+        {
+            get => _showDirection;
+            set
+            {
+                if (value == _showDirection) return;
+                _showDirection = value;
+                Invalidate();
+            }
+        }
+
+        private bool _showDirection;
+
         protected override void Dispose(bool disposing)
         {
             if (disposing) _renderer?.Dispose();
@@ -392,7 +411,10 @@ namespace VerletEditor
         public void SelectAllVerlets() => Selection.SelectAllVerlets();
 
         /// <inheritdoc cref="SceneSelection.SelectAllConstraints"/>
-        public void SelectAllConstraints() => Selection.SelectAllConstraints();
+        public void SelectAllConstraints(SceneConstraintType? type = null) => Selection.SelectAllConstraints(type);
+
+        /// <inheritdoc cref="SceneSelection.ConstraintsWithinSelected"/>
+        internal IEnumerable<SceneConstraint> ConstraintsWithinSelected() => Selection.ConstraintsWithinSelected();
 
         /// <inheritdoc cref="ColorScheme.Inside"/>
         public static readonly Color InsideColor = ColorScheme.Inside;
@@ -433,6 +455,9 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneEditing.CutSelected"/>
         public void CutSelected() => Editing.CutSelected();
 
+        /// <inheritdoc cref="SceneEditing.CopySelected"/>
+        public void CopySelected() => Editing.CopySelected();
+
         /// <inheritdoc cref="SceneEditing.Paste"/>
         public void Paste() => Editing.Paste();
 
@@ -455,6 +480,9 @@ namespace VerletEditor
         }
 
         private IReadOnlyDictionary<int, Vector3>? _velocities;
+
+        /// <inheritdoc cref="SceneFacing"/>
+        internal SceneFacing Facing { get; } = new();
 
         /// <inheritdoc cref="SceneEditing.MoveIntoProblem"/>
         public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet target) => Editing.MoveIntoProblem(verlet, target);

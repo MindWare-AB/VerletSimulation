@@ -114,31 +114,40 @@ namespace VerletEditor
         /// <summary>
         /// Markerar alla constraints inom de markerade Verlets: de där alla Verlets som ingår är markerade eller ligger inuti
         /// en markerad. En constraint mot något utanför, som inuti mot skålen när gubben är markerad, räknas inte.
-        /// Markerade constraints ritas även om deras typ är dold. Annars som <see cref="SelectAllVerlets"/>.
+        /// Markerade constraints ritas även om deras typ är dold. Annars som <see cref="SelectAllVerlets"/>. Med en
+        /// <paramref name="type"/> markeras bara constraints av den typen, för Constraint > Select.
         /// </summary>
-        public void SelectAllConstraints()
+        public void SelectAllConstraints(SceneConstraintType? type = null)
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
             if (NoVerletToSelectIn()) return;
-            var scope = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
-            scope.UnionWith(_selectedVerletIds);
-            var constraints = _owner.Scene.Constraints
-                .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint))).ToList();
+            var constraints = ConstraintsWithinSelected().Where(c => type == null || c.Type == type).ToList();
+            string kind = type is { } t ? $"constraints ({SceneView.NameOf(t)})" : "constraints";
             string where = SelectedName();
             if (constraints.Count == 0)
             {
-                _owner.SetStatusMessage($"Select All: det finns inga constraints inom {where}.");
+                _owner.SetStatusMessage($"Select: det finns inga {kind} inom {where}.");
                 return;
             }
             SetSelection([], constraints, constraints[^1]);
-            _owner.SetStatusMessage($"{constraints.Count} constraints inom {where} markerade.");
+            _owner.SetStatusMessage($"{constraints.Count} {kind} inom {where} markerade.");
+        }
+
+        /// <summary>Constraints där alla Verlets som ingår är markerade eller ligger inuti en markerad.</summary>
+        internal IEnumerable<SceneConstraint> ConstraintsWithinSelected()
+        {
+            if (_owner.Scene == null || _selectedVerlets.Count == 0) return [];
+            var scope = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
+            scope.UnionWith(_selectedVerletIds);
+            return _owner.Scene.Constraints
+                .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint)));
         }
 
         private bool NoVerletToSelectIn()
         {
             if (_selectedVerlets.Count > 0) return false;
-            _owner.SetStatusMessage("Select All: markera först den Verlet som det gäller.");
+            _owner.SetStatusMessage("Select: markera först den Verlet som det gäller.");
             return true;
         }
 

@@ -65,6 +65,15 @@ namespace VerletEditor
             set => _verlet.ShowGrid = value;
         }
 
+        [Category("Texture"), DisplayName("Texture"), DefaultValue(null)]
+        [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. Påverkar inte simuleringen.")]
+        [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
+        public string? Texture
+        {
+            get => _verlet.Texture;
+            set => _verlet.Texture = TextureFileEditor.Check(value);
+        }
+
         [Category("Position"), DisplayName("x (m)")]
         public float X
         {

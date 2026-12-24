@@ -12,13 +12,13 @@ namespace VerletEditor
         private readonly bool _oneOfSeveral;
 
         /// <summary>
-        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet. Inside och Outside har
+        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet och texturen. Inside och Outside har
         /// inget mer. Angle har ledpunkten och minsta och största böjning, och vridningen bara om vinkeln har en, vilket
         /// bara vinklar i en kropp från en rörelsefil har.
         /// </summary>
         protected override bool IsShown(string propertyName) => propertyName switch
         {
-            nameof(Distance) => _constraint.Type == SceneConstraintType.Distance,
+            nameof(Distance) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
             nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
             nameof(MinTwist) or nameof(MaxTwist) or nameof(TwistReference) => _constraint.Type == SceneConstraintType.Angle && _constraint.Twist != null,
             _ => true
@@ -131,6 +131,23 @@ namespace VerletEditor
                     throw new InvalidOperationException("Bara en constraint för fast avstånd har ett avstånd.");
                 }
                 _constraint.Distance = value;
+            }
+        }
+
+        [Category("Texture"), DisplayName("Texture"), DefaultValue(null)]
+        [Description("Bilden som cylindern ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt cylindern med överkanten mot A och upprepas längs den. Påverkar inte simuleringen.")]
+        [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
+        public string? Texture
+        {
+            get => _constraint.Texture;
+            set
+            {
+                if (_constraint.Type != SceneConstraintType.Distance)
+                {
+                    if (_oneOfSeveral) return;
+                    throw new InvalidOperationException("Bara en constraint för fast avstånd har en textur.");
+                }
+                _constraint.Texture = TextureFileEditor.Check(value);
             }
         }
 

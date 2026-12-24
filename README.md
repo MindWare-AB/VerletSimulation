@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.10
+## Nytt i version 4.11
 
-I VerletEditor: Select All gäller det som ligger inuti den markerade Verleten, en led väljs före en constraint när man klickar, statusraden visar bilder per sekund under ett test, och gubbens leder syns igen i 2D.
+I VerletEditor: Verlets och fasta avstånd kan ha en textur i 3D, gubbens huvud pekar dit han går, Copy är nytt och Cut och Paste finns i Verlet-menyn, och View > Show Direction visar hastighetspilen. Scener, rörelser och texturer ligger nu i mappen `Data`.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
