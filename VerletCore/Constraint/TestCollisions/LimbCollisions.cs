@@ -1,0 +1,162 @@
+using System.Numerics;
+
+namespace VerletCore
+{
+    public sealed partial class TestCollisions
+    {
+        /// <summary>
+        /// En del av en kropp mellan två leder med fast avstånd, som en underarm: samma avsmalnande cylinder som 3D-vyn ritar. Är
+        /// <paramref name="A"/> och <paramref name="B"/> samma Verlet är delen ledens eget klot.
+        /// </summary>
+        private readonly record struct Limb(Verlet A, Verlet B)
+        {
+            public bool IsJoint => A == B;
+            public float RadiusA => IsJoint ? A.Radius : A.Radius * Scene3DShapes.CylinderShare;
+            public float RadiusB => IsJoint ? B.Radius : B.Radius * Scene3DShapes.CylinderShare;
+        }
+
+        /// <summary>
+        /// Krockarna mellan två kroppars alla delar, lederna och cylindrarna mellan dem.
+        /// </summary>
+        private sealed class LimbCollisions(Simulation simulation, List<Limb> partsA, List<Limb> partsB, Verlet outerA, Verlet outerB)
+        {
+            /// <summary>Så nära varandra, i meter, ska två delar vara för att jämföras i de närmaste varven.</summary>
+            private const float Margin = 0.05f;
+
+            /// <summary>Så många varv används samma par: ett delsteg med standardvärdena, då ingenting hinner röra sig så långt som marginalen.</summary>
+            private const int KeepRounds = 10;
+
+            /// <summary>Så fort, i m/s, skjuts två delar som överlappar högst isär.</summary>
+            private const float ApartSpeed = 1f;
+
+            private readonly List<(Limb A, Limb B)> _near = [];
+            private int _rounds;
+
+            public void Solve()
+            {
+                if (_rounds++ % KeepRounds == 0) FindNear();
+                foreach (var (a, b) in _near) Push(a, b);
+            }
+
+            /// <summary>De två kropparna är för långt isär för att krocka, så paren måste letas upp på nytt nästa gång.</summary>
+            public void Reset() => _rounds = 0;
+
+            private void FindNear()
+            {
+                _near.Clear();
+                foreach (var a in partsA)
+                {
+                    var (centerA, reachA) = Sphere(a);
+                    // Hela den andra kroppen på en gång: de flesta delar är inte i närheten av den.
+                    float all = reachA + outerB.Radius + Margin;
+                    if (Vector3.DistanceSquared(centerA, outerB.Position) > all * all) continue;
+                    foreach (var b in partsB)
+                    {
+                        var (centerB, reachB) = Sphere(b);
+                        float reach = reachA + reachB + Margin;
+                        if (Vector3.DistanceSquared(centerA, centerB) <= reach * reach) _near.Add((a, b));
+                    }
+                }
+            }
+
+            /// <summary>Ett klot som rymmer hela delen.</summary>
+            private static (Vector3 Center, float Radius) Sphere(Limb limb) =>
+                ((limb.A.Position + limb.B.Position) / 2f, Vector3.Distance(limb.A.Position, limb.B.Position) / 2f + MathF.Max(limb.RadiusA, limb.RadiusB));
+
+            /// <summary>
+            /// Skjuter isär två delar som överlappar, där de är närmast varandra. Varje delars två leder flyttas efter sina massor och
+            /// efter hur nära krocken de är, så att delen vrids om den träffas i ena änden. Knuffen tar bort farten som för
+            /// dem mot varandra, som en stöt utan studs, och skjuter isär dem med högst <see cref="ApartSpeed"/>.
+            /// Räcker inte det flyttas hela kropparna resten av vägen utan att få någon fart: två kroppar som har hamnat i varandra, till
+            /// exempel efter ett drag med Shift, skulle annars skjutas iväg.
+            /// </summary>
+            private void Push(Limb a, Limb b)
+            {
+                var (s, t) = Closest(a.A.Position, a.B.Position, b.A.Position, b.B.Position);
+                Vector3 delta = Vector3.Lerp(b.A.Position, b.B.Position, t) - Vector3.Lerp(a.A.Position, a.B.Position, s);
+                float reach = float.Lerp(a.RadiusA, a.RadiusB, s) + float.Lerp(b.RadiusA, b.RadiusB, t);
+                float squared = delta.LengthSquared();
+                if (squared >= reach * reach) return;
+                float distance = MathF.Sqrt(squared);
+                // Går de tvärs genom varandra, som två ben i samma plan, skjuts de åt varsin kropps håll.
+                Vector3 normal = distance > 1e-4f ? delta / distance : outerB.Position - outerA.Position;
+                if (distance <= 1e-4f)
+                {
+                    if (normal.LengthSquared() < 1e-8f) return;
+                    normal = Vector3.Normalize(normal);
+                }
+
+                float approach = Vector3.Dot(VelocityAt(b, t) - VelocityAt(a, s), normal); // negativ när de närmar sig
+                float sum = Give(a, s) + Give(b, t);
+                if (sum <= 0f) return;
+                float overlap = reach - distance, move = Math.Clamp(ApartSpeed * simulation.LastSubStep - approach, 0f, overlap);
+                Vector3 push = normal * (move / sum);
+                Move(a, s, -push);
+                Move(b, t, push);
+                if (move < overlap) ShiftBodies(normal * (overlap - move));
+
+                // Hastigheterna är förskjutningar per delsteg.
+                static Vector3 VelocityAt(Limb limb, float at) =>
+                    Vector3.Lerp(limb.A.Position - limb.A.PreviousPosition, limb.B.Position - limb.B.PreviousPosition, at);
+
+                // Hur mycket delen ger efter för en knuff vid at.
+                static float Give(Limb limb, float at) =>
+                    limb.IsJoint ? limb.A.InverseMass : limb.A.InverseMass * (1f - at) * (1f - at) + limb.B.InverseMass * at * at;
+
+                static void Move(Limb limb, float at, Vector3 push)
+                {
+                    if (limb.IsJoint) limb.A.Position += push * limb.A.InverseMass;
+                    else
+                    {
+                        limb.A.Position += push * (limb.A.InverseMass * (1f - at));
+                        limb.B.Position += push * (limb.B.InverseMass * at);
+                    }
+                }
+            }
+
+            /// <summary>Flyttar kropparna isär, så att avståndet mellan dem ändras med <paramref name="apart"/>, fördelat efter massorna och utan att ändra farten.</summary>
+            private void ShiftBodies(Vector3 apart)
+            {
+                float massA = MassOf(partsA), massB = MassOf(partsB);
+                if (massA + massB <= 0f) return;
+                Shift(partsA, -apart * (massB / (massA + massB)));
+                Shift(partsB, apart * (massA / (massA + massB)));
+
+                static float MassOf(List<Limb> parts)
+                {
+                    float mass = 0f;
+                    foreach (var part in parts)
+                        if (part.IsJoint && part.A.InverseMass > 0f) mass += 1f / part.A.InverseMass;
+                    return mass;
+                }
+
+                static void Shift(List<Limb> parts, Vector3 move)
+                {
+                    foreach (var part in parts)
+                    {
+                        if (!part.IsJoint || part.A.InverseMass <= 0f) continue;
+                        part.A.Position += move;
+                        part.A.PreviousPosition += move;
+                    }
+                }
+            }
+
+            /// <summary>Var två sträckor är närmast varandra, som andelar från 0 till 1 längs var och en. En sträcka får vara en punkt.</summary>
+            private static (float S, float T) Closest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1)
+            {
+                const float tiny = 1e-10f;
+                Vector3 u = a1 - a0, v = b1 - b0, r = a0 - b0;
+                float a = u.LengthSquared(), e = v.LengthSquared(), f = Vector3.Dot(v, r);
+                if (a <= tiny) return (0f, e <= tiny ? 0f : Math.Clamp(f / e, 0f, 1f));
+                float c = Vector3.Dot(u, r);
+                if (e <= tiny) return (Math.Clamp(-c / a, 0f, 1f), 0f);
+                float b = Vector3.Dot(u, v), apart = a * e - b * b;
+                float s = apart > 1e-6f * a * e ? Math.Clamp((b * f - c * e) / apart, 0f, 1f) : 0.5f; // parallella: mitt på
+                float t = (b * s + f) / e;
+                if (t < 0f) (s, t) = (Math.Clamp(-c / a, 0f, 1f), 0f);
+                else if (t > 1f) (s, t) = (Math.Clamp((b - c) / a, 0f, 1f), 1f);
+                return (s, t);
+            }
+        }
+    }
+}

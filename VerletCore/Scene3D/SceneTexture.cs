@@ -14,9 +14,12 @@ namespace VerletCore
         /// <summary>Den längsta sidan, i pixlar; en större bild förminskas när den läses.</summary>
         private const int MaxSize = 1024;
 
-        private readonly record struct Level(int Width, int Height, Vector3[] Colors);
+        internal readonly record struct Level(int Width, int Height, Vector3[] Colors);
 
         private readonly List<Level> _levels = [];
+
+        /// <summary>Bilden i alla storlekar, den största först, till grafikkortet.</summary>
+        internal IReadOnlyList<Level> Levels => _levels;
 
         public int Width => _levels[0].Width;
         public int Height => _levels[0].Height;

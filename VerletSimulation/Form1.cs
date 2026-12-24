@@ -103,6 +103,7 @@ public partial class Form1 : Form
             _balls.SceneLoaded += (_, _) => UpdateTitle();
             _balls.SceneLoaded += (_, _) => UpdateStatus();
             _balls.View.Camera.Changed += UpdateZoom;
+            _balls.View.Show3D = simulationView.Show3D;
             Controls.Add(_balls);
             // Dockas först när den har skalats efter skärmens DPI, som annars gör den större än fönstret.
             _balls.PerformAutoScale();
@@ -140,6 +141,21 @@ public partial class Form1 : Form
         UpdateTitle();
         _statusBar.Follow(ShownView, ShownView.WorldAt);
         UpdateStatus();
+    }
+
+    // ---- View-menyn ----
+
+    private void View2DMenuItem_Click(object? sender, EventArgs e) => Show3D(false);
+
+    private void View3DMenuItem_Click(object? sender, EventArgs e) => Show3D(true);
+
+    /// <summary>View > 2D och 3D: hur både kropparna och bollarna ritas. Zoomen och simuleringen påverkas inte.</summary>
+    private void Show3D(bool show)
+    {
+        simulationView.Show3D = show;
+        if (_balls != null) _balls.View.Show3D = show;
+        view2DMenuItem.Checked = !show;
+        view3DMenuItem.Checked = show;
     }
 
     // ---- Statusraden ----
@@ -502,10 +518,27 @@ public partial class Form1 : Form
     /// är en likadan som den som senast valdes med Body > Add, annars som den sista i skålen. Har ingen valts frågar det
     /// första klicket efter filen, och de följande lägger till likadana.
     /// </summary>
-    private void OnRayClicked(Vector3 origin, Vector3 direction) => TryAdd(() =>
+    private async void OnRayClicked(Vector3 origin, Vector3 direction)
     {
-        if ((ModifierKeys & (Keys.Shift | Keys.Control | Keys.Alt)) != 0) return;
+        if (_asking || (ModifierKeys & (Keys.Shift | Keys.Control | Keys.Alt)) != 0) return;
         if (PointInBowl(origin, direction) is not { } point) return;
+        if (_kind == null && _bodies.Count == 0)
+        {
+            // Fildialogen öppnas över skålen. Vid ett dubbelklick skulle det andra klicket hamna i dess lista och välja en
+            // annan fil än Human.json, så den öppnas först när ett sådant klick har hunnit komma.
+            _asking = true;
+            await Task.Delay(SystemInformation.DoubleClickTime);
+            if (IsDisposed) return;
+        }
+        try { AddClicked(point); }
+        finally { _asking = false; }
+    }
+
+    // Medan det första klicket väntar på fildialogen, så att ett klick till inte öppnar en dialog till.
+    private bool _asking;
+
+    private void AddClicked(Vector3 point) => TryAdd(() =>
+    {
         if (_kind == null && _bodies.Count > 0)
             _kind = (MotionBody.FromMotion(_bodies[^1].Motion) with { Look = new BodyLook(_scene, _bodies[^1].Joints) }, _bodies[^1].Source);
         _kind ??= ChooseBody("Välj kroppen som varje klick i skålen lägger till");
@@ -633,8 +666,8 @@ public partial class Form1 : Form
         simulation.SetTime(old.Time);
         simulation.LastSubStep = old.LastSubStep;
 
-        // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions.
-        if (!TestCollisions.Install(simulation, _scene) && _bodies.Count > 0)
+        // Kollisioner i två steg, mellan sammansatta Verlets och mellan vanliga; se TestCollisions. Kropparna får stöta i varandra.
+        if (!TestCollisions.Install(simulation, _scene, bodiesTouch: true) && _bodies.Count > 0)
             MessageBox.Show(this, "Simuleringen körs utan kollisioner, eftersom de inte gick att lägga till.",
                             "Body", MessageBoxButtons.OK, MessageBoxIcon.Information);
         foreach (var body in _bodies)

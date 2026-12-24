@@ -5,8 +5,9 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// Dubbelbuffrad kontroll som alltid ritar en Simulation i 3D, med <see cref="Scene3DRenderer"/> som i VerletEditor, sedd
-    /// från en Camera. Texturer och vad som är skål, omslutande och fast avstånd kommer från <see cref="Scene"/>, och
+    /// Kontroll som ritar en Simulation i 3D, eller i 2D med ringar och streck som i VerletEditor (<see cref="Show3D"/>), på grafikkortet med <see cref="Scene3DGpuRenderer"/>, sedd från en Camera.
+    /// Går grafikkortet inte att använda ritas samma bild på processorn, med <see cref="Scene3DRenderer"/> som i VerletEditor.
+    /// Texturer och vad som är skål, omslutande och fast avstånd kommer från <see cref="Scene"/>, och
     /// positionerna från simuleringen.
     /// Musdrag med vänster knapp vrider kameran, scrollhjulet zoomar och ett klick
     /// utan drag skickar strålen genom muspekaren med RayClicked. Med Shift nedtryckt skickar ett drag i stället
@@ -38,7 +39,12 @@ namespace VerletCore
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public SceneFacing Facing { get; } = new();
 
-        private readonly Scene3DRenderer _renderer;
+        private readonly Scene3DRenderer _renderer; // på processorn, när _gpu är null
+        private Scene3DGpuRenderer? _gpu;
+
+        /// <summary>Grafikkortet som ritar vyn, eller null när processorn gör det.</summary>
+        [Browsable(false)]
+        public string? GraphicsCard => _gpu?.Card;
 
         /// <summary>Klick utan drag: strålens startpunkt och normerade riktning i världen.</summary>
         public event Action<Vector3, Vector3>? RayClicked;
@@ -75,7 +81,58 @@ namespace VerletCore
             Camera.Changed += Invalidate;
         }
 
-        /// <summary>Om constraints för fast avstånd ritas, som cylindrar. Av från början.</summary>
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var parameters = base.CreateParams;
+                parameters.ClassStyle |= 0x20; // CS_OWNDC, som OpenGL behöver
+                return parameters;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (DesignMode || IsAncestorSiteInDesignMode) return;
+            try { _gpu = new Scene3DGpuRenderer(this, Handle); }
+            catch (Exception ex) when (ex is NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                System.Diagnostics.Debug.WriteLine($"3D-vyn ritas på processorn: {ex.Message}");
+            }
+            UseWindowsBuffer(_gpu == null);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            _gpu?.Dispose();
+            _gpu = null;
+            base.OnHandleDestroyed(e);
+        }
+
+        /// <summary>Grafikkortet har en egen buffert, och Windows buffert skulle läggas ovanpå bilden.</summary>
+        private void UseWindowsBuffer(bool use)
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer, use);
+            SetStyle(ControlStyles.Opaque, !use);
+        }
+
+        /// <summary>Om scenen ritas i 3D och inte i 2D, se <see cref="FlatScene"/>. Kameran och musen fungerar likadant i båda.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool Show3D
+        {
+            get => _show3D;
+            set
+            {
+                if (_show3D == value) return;
+                _show3D = value;
+                Invalidate();
+            }
+        }
+        private bool _show3D = true;
+
+        /// <summary>Om constraints för fast avstånd ritas, som cylindrar i 3D och streck i 2D. Av från början.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool ShowConstraints { get; set; }
@@ -90,19 +147,10 @@ namespace VerletCore
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public double LastPaintMs { get; private set; }
 
-        /// <summary>
-        /// Körs efter att scenen har ritats, så att den som vill kan rita något ovanpå, till exempel text vid en kropp.
-        /// </summary>
-        public event PaintEventHandler? Painted;
-
         protected override void OnPaint(PaintEventArgs e)
         {
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            try
-            {
-                PaintScene(e);
-                if (Simulation != null) Painted?.Invoke(this, e);
-            }
+            try { PaintScene(e); }
             finally
             {
                 LastPaintMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -114,14 +162,29 @@ namespace VerletCore
             base.OnPaint(e);
             if (Simulation == null) return;
 
+            var flat = _show3D ? [] : FlatScene.ShapesOf(this);
+            if (ShowAngles) flat.AddRange(AngleLines());
+            if (_gpu != null)
+            {
+                if (_gpu.Paint(flat, only2D: !_show3D)) return;
+                // Grafikkortet går inte längre att använda, till exempel för att drivrutinen har bytts ut.
+                _gpu.Dispose();
+                _gpu = null;
+                UseWindowsBuffer(true);
+                Invalidate();
+                return;
+            }
+
+            if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            var view = new SizeF(ClientSize.Width, ClientSize.Height);
-            if (view.Width <= 0 || view.Height <= 0) return;
-            // Så grov som en vanlig skärmpixel får bilden bli medan något rör sig: 3 på en skärm med 288 dpi.
-            _renderer.MaxCoarseness = Math.Max(2, DeviceDpi / 96);
-            _renderer.Paint(g);
-            if (ShowAngles) DrawAngles(g, view);
+            if (_show3D)
+            {
+                // Så grov som en vanlig skärmpixel får bilden bli medan något rör sig: 3 på en skärm med 288 dpi.
+                _renderer.MaxCoarseness = Math.Max(2, DeviceDpi / 96);
+                _renderer.Paint(g);
+            }
+            g.SmoothingMode = _show3D ? SmoothingMode.AntiAlias : SmoothingMode.None;
+            FlatScene.Paint(g, flat);
         }
 
         /// <summary>
@@ -136,7 +199,7 @@ namespace VerletCore
 
         // ---- Vyn som Scene3DRenderer ritar ----
 
-        bool IScene3DView.Shows3D => Visible;
+        bool IScene3DView.Shows3D => Visible && _show3D;
 
         float IScene3DView.PixelsPerMeter => Camera.PixelsPerMeter(ClientSize.Height);
 
@@ -161,12 +224,13 @@ namespace VerletCore
 
         float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Facing.YawOf(verlet, byId);
 
-        /// <summary>Ritar varje vinkel som en båge kring leden, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
-        private void DrawAngles(Graphics g, SizeF view)
+        /// <summary>Varje vinkel som en båge kring leden, i pixlar, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
+        private IEnumerable<FlatShape> AngleLines()
         {
+            var color = ConstraintStyle.ColorOf(SceneConstraintType.Angle);
+            float width = 1.5f * DeviceDpi / 96f;
             const int segments = 10;
-            using var pen = new Pen(ConstraintStyle.ColorOf(SceneConstraintType.Angle), 1.5f * DeviceDpi / 96f);
-            var points = new PointF[segments + 1];
+            var view = new SizeF(ClientSize.Width, ClientSize.Height);
             foreach (var angle in Simulation!.Constraints.OfType<AngleConstraint>())
             {
                 Vector3 joint = angle.Joint.Position, u = angle.A.Position - joint, v = angle.B.Position - joint;
@@ -180,12 +244,14 @@ namespace VerletCore
                 side = Vector3.Normalize(side);
                 float sweep = MathF.Acos(Math.Clamp(Vector3.Dot(u, v), -1f, 1f));
                 float radius = MathF.Max(angle.Joint.Radius * 1.3f, 0.3f * MathF.Min(lu, lv));
+                PointF previous = default;
                 for (int i = 0; i <= segments; i++)
                 {
                     float t = sweep * i / segments;
-                    points[i] = Camera.Project(joint + radius * (u * MathF.Cos(t) + side * MathF.Sin(t)), view);
+                    var next = Camera.Project(joint + radius * (u * MathF.Cos(t) + side * MathF.Sin(t)), view);
+                    if (i > 0) yield return FlatShape.Line(previous, next, width, color);
+                    previous = next;
                 }
-                g.DrawLines(pen, points);
             }
         }
 

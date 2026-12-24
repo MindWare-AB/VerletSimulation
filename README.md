@@ -20,8 +20,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.15
+## Nytt i version 4.16
 
-I VerletSimulation lägger ett klick i skålen till en gubbe. Programmet har samma 3D-vy och statusrad med zoom som editorn, och skålen är mindre, så att en gubbe är en tiondel av den.
+I VerletSimulation krockar gubbarna med varandra med hela kroppen, 3D-vyn ritas på grafikkortet, och menyn View växlar mellan 2D och 3D.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

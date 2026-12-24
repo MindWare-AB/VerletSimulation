@@ -1,0 +1,153 @@
+using System.Numerics;
+
+namespace VerletCore
+{
+    /// <summary>
+    /// Formerna i en scen, klot, cylindrar och skålar, i skärmens axlar, och det som är gemensamt för hur de ser ut. Används av både
+    /// <see cref="Scene3DRenderer"/>, som ritar på processorn, och <see cref="Scene3DGpuRenderer"/>, som ritar på grafikkortet.
+    /// </summary>
+    internal sealed class Scene3DShapes(IScene3DView owner)
+    {
+        /// <summary>Cylinderns radie i varje ände, som andel av klotets radie där, så att klotet syns som en led.</summary>
+        public const float CylinderShare = 0.7f;
+
+        /// <summary>Ett klot (B == A) eller en rak, avsmalnande cylinder från A till B, i skärmens axlar: z mot betraktaren.</summary>
+        public readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false, Skin? Skin = null, Coat? Coat = null);
+
+        /// <summary>
+        /// En textur på en cylinder: bildens mitt ligger i riktningen <paramref name="Front"/> från axeln, åt höger på bilden är mot
+        /// <paramref name="Right"/>, och bilden upprepas <paramref name="Repeat"/> gånger från A till B. En markerad är gulaktig.
+        /// </summary>
+        public sealed record Skin(SceneTexture Texture, Vector3 Front, Vector3 Right, float Repeat, bool Selected);
+
+        /// <summary>En textur på ett klot, som upprepas <paramref name="Repeat"/> gånger runt det och är vriden <paramref name="Turn"/> (cosinus och sinus) med kroppen, se <see cref="CoatAt"/> och <see cref="SceneFacing"/>.</summary>
+        public sealed record Coat(SceneTexture Texture, float Repeat, bool Selected, Vector2 Turn);
+
+        /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
+        public readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat);
+
+        private readonly IScene3DView _owner = owner;
+        private Matrix4x4 _toScreenAxes;
+
+        public List<Solid> Solids { get; } = [];
+        public List<Shell> Bowls { get; } = [];
+        public List<Shell> Glass { get; } = [];
+
+        private Vector3 ToScreenAxes(Vector3 p) => Vector3.Transform(p, _toScreenAxes);
+
+        /// <summary>
+        /// Formerna i scenen. En Verlet är ett klot. En behållare eller en sammansatt Verlet skulle dölja det som är i den:
+        /// är den fäst, som skålen, ritas bara dess bortre halva, och annars är den som tunt glas. Fast avstånd och de andra
+        /// constraints ritas när deras typ visas, de andra som tunna trådar; vinkelns båge ritas i 2D ovanpå.
+        /// </summary>
+        public void Collect(Scene scene, Matrix4x4 toScreenAxes, float pixelsPerMeter)
+        {
+            _toScreenAxes = toScreenAxes;
+            Solids.Clear();
+            Bowls.Clear();
+            Glass.Clear();
+            var hollow = scene.ContainerIds();
+            hollow.UnionWith(scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value));
+            hollow.UnionWith(scene.Verlets.Where(v => v.Enclosing || _owner.IsBowl(v)).Select(v => v.Id));
+
+            var at = new Dictionary<int, Vector3>();
+            var byId = new Dictionary<int, SceneVerlet>();
+            foreach (var v in scene.Verlets) byId[v.Id] = v;
+            for (int i = 0; i < scene.Verlets.Count; i++)
+            {
+                var v = scene.Verlets[i];
+                Vector3 position = at[v.Id] = ToScreenAxes(_owner.PositionOf(v, i));
+                bool selected = _owner.IsSelected(v);
+                var color = Linear(selected ? ColorScheme.Selected : _owner.ColorOf(v));
+                bool grid = _owner.HasGrid(v);
+                // Bilden går från pol till pol och ett helt antal gånger runt, så att den behåller sina proportioner vid ekvatorn.
+                var coat = v.Texture != null && SceneTexture.Get(v.Texture) is { } texture
+                    ? new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected, TurnOf(v)) : null;
+                if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat));
+                else if (v.Pinned) Bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat));
+                else Glass.Add(new Shell(position, v.Radius, color, selected, grid, coat));
+            }
+
+            Vector2 TurnOf(SceneVerlet v)
+            {
+                float yaw = _owner.YawOf(v, byId);
+                return new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
+            }
+
+            float thread = 0.75f * _owner.DeviceDpi / 96f / pixelsPerMeter;
+            foreach (var c in scene.Constraints)
+            {
+                bool selected = _owner.IsSelected(c);
+                if (c.Type == SceneConstraintType.Angle || (!selected && !_owner.IsVisible(c))) continue;
+                if (!at.TryGetValue(c.A, out var a) || !at.TryGetValue(c.B, out var b) || Vector3.DistanceSquared(a, b) < 1e-12f) continue;
+                var color = Linear(selected ? ColorScheme.Selected : ColorScheme.ColorOf(c.Type));
+                bool cylinder = c.Type == SceneConstraintType.Distance;
+                // En ihålig Verlet, som skålen eller ringen runt en kropp, har inget klot att fästa i; där blir änden en tråd.
+                float End(int id) => cylinder && !hollow.Contains(id) ? MathF.Max(thread, byId[id].Radius * CylinderShare) : thread;
+                float radiusA = End(c.A), radiusB = End(c.B);
+                var skin = cylinder && c.Texture != null && SceneTexture.Get(c.Texture) is { } texture
+                    ? SkinOf(texture, Vector3.Normalize(b - a), c.Distance ?? Vector3.Distance(a, b), (radiusA + radiusB) / 2f, selected) : null;
+                Solids.Add(new Solid(a, b, radiusA, radiusB, color, false, cylinder, Skin: skin));
+            }
+        }
+
+        /// <summary>
+        /// Hur en textur ligger på en cylinder längs <paramref name="axis"/>. Den går ett varv runt, och upprepas ett helt antal
+        /// gånger längs cylindern, så att bilden behåller sina proportioner så gott det går. Mitten är mot z i scenen, alltså
+        /// mot den som ser den från sidan, och följer scenen när vyn vrids; längs z är mitten mot x. Längden är constraintens avstånd
+        /// och inte det nuvarande, så att antalet inte ändras under ett test.
+        /// </summary>
+        private Skin SkinOf(SceneTexture texture, Vector3 axis, float length, float radius, bool selected)
+        {
+            var front = ToScreenAxes(Vector3.UnitZ);
+            if (MathF.Abs(Vector3.Dot(front, axis)) > 0.95f) front = ToScreenAxes(Vector3.UnitX);
+            front = Vector3.Normalize(front - axis * Vector3.Dot(front, axis));
+            float tile = 2f * MathF.PI * radius * texture.Height / texture.Width;
+            return new Skin(texture, front, Vector3.Cross(front, axis), MathF.Max(1f, MathF.Round(length / tile)), selected);
+        }
+
+        // ---- Ljus och färg ----
+
+        /// <summary>Riktningen till ljuset, i scenens axlar: snett uppifrån.</summary>
+        public static readonly Vector3 LightInScene = new(0.35f, 1f, 0.5f);
+
+        /// <summary>Skuggkartans bredd och höjd, i punkter.</summary>
+        public const int ShadowSize = 1024;
+
+        /// <summary>Hur skuggkartan ligger: axlarna, vinkelrätt mot ljuset, och var en punkt hamnar i den.</summary>
+        public readonly record struct ShadowFrame(bool HasShadows, Vector3 X, Vector3 Y, float Scale, float OriginX, float OriginY, float Bias);
+
+        /// <summary>En skuggkarta som precis rymmer allt som kastar skugga, sedd från ljuset i riktningen <paramref name="light"/>.</summary>
+        public ShadowFrame ShadowFrameOf(Vector3 light)
+        {
+            var shadowX = Vector3.Normalize(Vector3.Cross(MathF.Abs(light.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX, light));
+            var shadowY = Vector3.Cross(light, shadowX);
+            var min = new Vector2(float.MaxValue);
+            var max = new Vector2(float.MinValue);
+            foreach (var s in Solids)
+            {
+                if (!s.Shadow) continue;
+                Vector2 a = new(Vector3.Dot(s.A, shadowX), Vector3.Dot(s.A, shadowY)), b = new(Vector3.Dot(s.B, shadowX), Vector3.Dot(s.B, shadowY));
+                min = Vector2.Min(min, Vector2.Min(a - new Vector2(s.RadiusA), b - new Vector2(s.RadiusB)));
+                max = Vector2.Max(max, Vector2.Max(a + new Vector2(s.RadiusA), b + new Vector2(s.RadiusB)));
+            }
+            float extent = min.X > max.X ? 0f : MathF.Max(max.X - min.X, max.Y - min.Y);
+            if (!(extent > 0f && float.IsFinite(extent))) return default;
+            float scale = (ShadowSize - 8) / extent;
+            return new ShadowFrame(true, shadowX, shadowY, scale, 4f - min.X * scale, 4f + max.Y * scale, 2.5f / scale);
+        }
+
+        /// <summary>Hur mycket mörkare linjerna i en skåls rutnät är än ytan.</summary>
+        public const float GridDarkness = 0.55f;
+
+        /// <summary>Rutornas storlek i en skål: 1, 2 eller 5 gånger en tiopotens. De växer med roten ur radien: 1 m vid 30 m och 0,2 m vid 2 m.</summary>
+        public static float CellOf(float radius)
+        {
+            float size = MathF.Max(0.18f * MathF.Sqrt(radius), 1e-6f), power = MathF.Pow(10f, MathF.Floor(MathF.Log10(size) + 1e-4f)), rest = size / power;
+            return power * (rest < 1.5f ? 1f : rest < 3.5f ? 2f : rest < 7.5f ? 5f : 10f);
+        }
+
+        // Ljuset räknas linjärt och görs om till skärmens färger sist; en kvadrat är nära nog sRGB-kurvan och snabb.
+        public static Vector3 Linear(Color c) => new Vector3(c.R * c.R, c.G * c.G, c.B * c.B) / (255f * 255f);
+    }
+}

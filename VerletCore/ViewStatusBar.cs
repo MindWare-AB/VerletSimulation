@@ -53,7 +53,7 @@ namespace VerletCore
             strip.Items.AddRange([_textLabel, _zoomLabel, _zoomOutButton, zoomHost, _zoomInButton]);
             _mouseScreenLabel = Field("mouseScreenLabel", "Skärm: -8888, -8888 px", "Musens position på skärmen, i pixlar från övre vänstra hörnet.");
             _mouseWorldLabel = Field("mouseWorldLabel", "Värld: x -888,88  y -888,88  z -888,88 m", "Musens position i scenen, i meter, i planet genom origo som är vänt mot dig.");
-            _frameRateLabel = Field("frameRateLabel", "F/S: 888,8", "Ritade bilder per sekund medan simuleringen går.");
+            _frameRateLabel = Field("frameRateLabel", "F/S: 888,8", "Ritade bilder per sekund medan simuleringen går, i medeltal under de senaste sekunderna.");
             strip.ShowItemToolTips = true; // hela texten som tooltip, se Text
             strip.SizeChanged += (_, _) => FitText();
             _zoomTrackBar.BringToFront(); // reglaget överst bland statusradens kontroller
@@ -102,7 +102,7 @@ namespace VerletCore
             _view = view;
             _worldAt = worldAt;
             _mouseAt = null;
-            _paintedFrames = 0;
+            ForgetFrames();
             UpdateMousePosition();
             if (!_known.Add(view)) return;
             view.Paint += (_, _) => { if (_view == view) _paintedFrames++; };
@@ -145,20 +145,40 @@ namespace VerletCore
         private readonly Stopwatch _frameRateClock = new();
         private int _paintedFrames;
 
+        // Medelvärdet gäller så här många mätningar, en varje halv sekund, så att siffran inte hoppar.
+        private const int AveragedMeasurements = 6;
+        private readonly Queue<(int Frames, double Seconds)> _measurements = new();
+
+        /// <summary>Börjar om mätningen, så att medelvärdet inte räknar med en annan vy eller tiden före ett stopp.</summary>
+        private void ForgetFrames()
+        {
+            _measurements.Clear();
+            _paintedFrames = 0;
+            _frameRateClock.Reset();
+        }
+
         /// <summary>
-        /// Visar hur många bilder per sekund som har ritats sedan förra gången. När simuleringen står still ritas vyn bara om när
+        /// Visar hur många bilder per sekund som har ritats, i medeltal under de senaste tre sekunderna. När simuleringen står still ritas vyn bara om när
         /// något ändras, och då säger antalet inget om farten; fältet visar i stället ett streck.
         /// </summary>
         private void UpdateFrameRate()
         {
             double seconds = _frameRateClock.Elapsed.TotalSeconds;
             // Klockan går bara medan simuleringen går, så att den första mätningen inte räknar med tiden före starten.
-            if (!_running()) { _frameRateClock.Reset(); _frameRateLabel.Text = "F/S: –"; }
-            else
+            if (!_running())
             {
-                if (seconds > 0) _frameRateLabel.Text = $"F/S: {_paintedFrames / seconds:0.0}";
-                _frameRateClock.Restart();
+                ForgetFrames();
+                _frameRateLabel.Text = "F/S: –";
+                return;
             }
+            if (seconds > 0)
+            {
+                _measurements.Enqueue((_paintedFrames, seconds));
+                if (_measurements.Count > AveragedMeasurements) _measurements.Dequeue();
+                // Alla bilder genom hela tiden, så att en lång mätning väger mer än en kort.
+                _frameRateLabel.Text = $"F/S: {_measurements.Sum(m => m.Frames) / _measurements.Sum(m => m.Seconds):0.0}";
+            }
+            _frameRateClock.Restart();
             _paintedFrames = 0;
         }
 

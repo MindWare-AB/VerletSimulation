@@ -42,13 +42,16 @@ partial class Form1
         simulationMenu = new ToolStripMenuItem();
         bodiesMenuItem = new ToolStripMenuItem();
         ballsMenuItem = new ToolStripMenuItem();
+        viewMenu = new ToolStripMenuItem();
+        view2DMenuItem = new ToolStripMenuItem();
+        view3DMenuItem = new ToolStripMenuItem();
         statusStrip = new StatusStrip();
         menuStrip.SuspendLayout();
         SuspendLayout();
         //
         // menuStrip
         //
-        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, bodyMenu, simulationMenu });
+        menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, bodyMenu, simulationMenu, viewMenu });
         menuStrip.Name = "menuStrip";
         //
         // fileMenu
@@ -126,6 +129,25 @@ partial class Form1
         ballsMenuItem.Text = "Ba&lls";
         ballsMenuItem.Click += BallsMenuItem_Click;
         //
+        // viewMenu
+        //
+        viewMenu.DropDownItems.AddRange(new ToolStripItem[] { view2DMenuItem, view3DMenuItem });
+        viewMenu.Name = "viewMenu";
+        viewMenu.Text = "&View";
+        //
+        // view2DMenuItem
+        //
+        view2DMenuItem.Name = "view2DMenuItem";
+        view2DMenuItem.Text = "&2D";
+        view2DMenuItem.Click += View2DMenuItem_Click;
+        //
+        // view3DMenuItem
+        //
+        view3DMenuItem.Checked = true;
+        view3DMenuItem.Name = "view3DMenuItem";
+        view3DMenuItem.Text = "&3D";
+        view3DMenuItem.Click += View3DMenuItem_Click;
+        //
         // simulationView
         //
         simulationView.Dock = DockStyle.Fill;
@@ -155,6 +177,9 @@ partial class Form1
 
     private SimulationView simulationView;
     private MenuStrip menuStrip;
+    private ToolStripMenuItem viewMenu;
+    private ToolStripMenuItem view2DMenuItem;
+    private ToolStripMenuItem view3DMenuItem;
     private StatusStrip statusStrip;
     private ToolStripMenuItem fileMenu;
     private ToolStripMenuItem newMenuItem;

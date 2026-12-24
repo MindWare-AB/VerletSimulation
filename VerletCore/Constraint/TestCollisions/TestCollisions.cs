@@ -25,7 +25,8 @@ namespace VerletCore
     ///
     /// En omslutande Verlet, ringen som editorn lägger runt en inläst kropp, kolliderar med andra omslutande Verlets
     /// som ett klot: i steg 2 stöter de två ringarna i varandra i stället för sina leder, och var och en tar med sig
-    /// sin kropp lika långt som den knuffas. Mot allt annat kolliderar kroppens leder som vanligt. En omslutande
+    /// sin kropp lika långt som den knuffas. I VerletSimulation (bodiesTouch) är det i stället lederna och delarna mellan dem, se LimbCollisions, som stöter i varandra
+    /// också mellan två kroppar, så att de kan få kontakt; ringarna får då överlappa. Mot allt annat kolliderar kroppens leder som vanligt. En omslutande
     /// Verlet får också sin radie efter kroppens ställning, så att hela kroppen alltid ligger inuti den.
     /// </summary>
     public sealed partial class TestCollisions : Constraint
@@ -36,11 +37,16 @@ namespace VerletCore
         private readonly HashSet<(int, int)> _constrained;
         private readonly HashSet<(int, int)> _nested;
         private readonly Dictionary<(int, int), OutsideConstraint> _contacts = new();
+        private readonly bool _bodiesTouch;
+        private readonly Simulation _simulation;
+        private readonly Dictionary<(int, int), LimbCollisions> _limbs = []; // för varje par av kroppar som har varit nära varandra
         private readonly Dictionary<Verlet, Composite> _enclosing; // de omslutande Verlets, efter sin ring
 
         private TestCollisions(Verlet any, List<Body> bodies, List<Composite> composites, Dictionary<Verlet, int> index,
-                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested) : base(any, any)
+                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested, bool bodiesTouch, Simulation simulation) : base(any, any)
         {
+            _simulation = simulation;
+            _bodiesTouch = bodiesTouch;
             _index = index;
             _bodies = bodies;
             _composites = composites;
@@ -64,8 +70,9 @@ namespace VerletCore
         /// <summary>
         /// Lägger till kollisionerna i en simulering som just har byggts ur <paramref name="scene"/> med SceneBuilder,
         /// så att dess Verlets ligger i samma ordning som scenens. Returnerar false om de inte stämmer med scenen.
+        /// Med <paramref name="bodiesTouch"/> krockar två kroppar med sina leder, armar, ben och bål i stället för med sina omslutande Verlets.
         /// </summary>
-        public static bool Install(Simulation simulation, Scene scene)
+        public static bool Install(Simulation simulation, Scene scene, bool bodiesTouch = false)
         {
             var verlets = simulation.Verlets;
             if (verlets.Count != scene.Verlets.Count || verlets.Count == 0) return false;
@@ -103,7 +110,15 @@ namespace VerletCore
             {
                 var members = DescendantsOf(v).Append(v).ToHashSet();
                 var leaves = members.Where(m => !childrenOf.ContainsKey(m)).ToList();
-                return new Body(v, leaves, members);
+                var parts = new List<Limb>();
+                if (bodiesTouch && enclosing.Contains(v))
+                {
+                    parts.AddRange(leaves.Select(leaf => new Limb(leaf, leaf)));
+                    parts.AddRange(simulation.Constraints.OfType<DistanceConstraint>()
+                        .Where(c => c.A != c.B && members.Contains(c.A) && members.Contains(c.B) && !childrenOf.ContainsKey(c.A) && !childrenOf.ContainsKey(c.B))
+                        .Select(c => new Limb(c.A, c.B)));
+                }
+                return new Body(v, leaves, members, parts);
             }).ToList();
 
             // Ringen är bara ett skal som följer sina inre Verlets; det är de inre som stöter i omvärlden,
@@ -177,7 +192,7 @@ namespace VerletCore
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }
-            simulation.Constraints.Add(new TestCollisions(verlets[0], bodies, composites, index, constrained, nested));
+            simulation.Constraints.Add(new TestCollisions(verlets[0], bodies, composites, index, constrained, nested, bodiesTouch, simulation));
             return true;
         }
 
@@ -202,13 +217,25 @@ namespace VerletCore
                 {
                     var b = _bodies[j];
                     float reach = a.Outer.Radius + b.Outer.Radius;
-                    if (Vector3.DistanceSquared(a.Outer.Position, b.Outer.Position) >= reach * reach) continue;
+                    _limbs.TryGetValue((i, j), out var limbs);
+                    if (Vector3.DistanceSquared(a.Outer.Position, b.Outer.Position) >= reach * reach)
+                    {
+                        limbs?.Reset();
+                        continue;
+                    }
                     var pair = PairOf(_index, a.Outer, b.Outer);
                     if (_nested.Contains(pair)) continue;
 
-                    if (_enclosing.TryGetValue(a.Outer, out var ea) && _enclosing.TryGetValue(b.Outer, out var eb))
+                    if (!_bodiesTouch && _enclosing.TryGetValue(a.Outer, out var ea) && _enclosing.TryGetValue(b.Outer, out var eb))
                     {
                         if (!_constrained.Contains(pair)) CollideEnclosing(ea, eb);
+                        continue;
+                    }
+
+                    if (a.Parts.Count > 0 && b.Parts.Count > 0)
+                    {
+                        if (limbs == null) _limbs[(i, j)] = limbs = new LimbCollisions(_simulation, a.Parts, b.Parts, a.Outer, b.Outer);
+                        limbs.Solve();
                         continue;
                     }
 
