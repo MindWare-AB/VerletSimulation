@@ -36,9 +36,9 @@ namespace VerletMotionCore
         /// <summary>
         /// Bygger kroppen ur rörelsens första bildruta, skalad till meter och ställd på y = 0 vid origo. Rörelsens
         /// Scale och Offset sätts så att de stämmer med kroppen. Ger InvalidDataException om skelettet inte har
-        /// någon höjd i första bildrutan.
+        /// någon höjd i första bildrutan. Är skalan redan känd, <paramref name="knownScale"/>, används den.
         /// </summary>
-        public static MotionBody FromMotion(SceneMotion motion)
+        public static MotionBody FromMotion(SceneMotion motion, float? knownScale = null)
         {
             var positions = motion.JointPositions(0);
             float minY = positions.Values.Min(p => p.Y), maxY = positions.Values.Max(p => p.Y);
@@ -46,8 +46,8 @@ namespace VerletMotionCore
             if (!(height > 0f)) throw new InvalidDataException("Skelettet har ingen höjd i första bildrutan.");
             // Skalan ur filens enhet: en längd delad med LengthUnit är tum. Blir kroppen då orimligt stor eller
             // liten har filen en annan enhet, och den skalas i stället till en vanlig kroppslängd.
-            float scale = (float)(0.0254 / motion.Skeleton.LengthUnit);
-            if (!(height * scale is > 0.5f and < 2.5f)) scale = PersonHeight / height;
+            float scale = knownScale ?? (float)(0.0254 / motion.Skeleton.LengthUnit);
+            if (knownScale == null && !(height * scale is > 0.5f and < 2.5f)) scale = PersonHeight / height;
             var root = positions[SceneMotion.RootName];
             var offset = new Vector3(-root.X * scale, JointRadius - minY * scale, -root.Z * scale);
             motion.Scale = scale;

@@ -125,6 +125,8 @@ namespace VerletEditor
             verletMenu.DropDownOpening += (_, _) => UpdateMenus(); // Ctrl+C ändrar urklippet men inte scenen
             importVerletsMenuItem.Click += (_, _) => ImportWithDialog();
             importMotionMenuItem.Click += (_, _) => ImportMotionWithDialog();
+            retargetingMenuItem.Click += (_, _) => Retarget();
+            fileMenu.DropDownOpening += (_, _) => UpdateMenus(); // en importerad rörelse läggs till efter att scenen har ändrats
             deselectAllVerletsMenuItem.Click += (_, _) => sceneView.DeselectAllVerlets();
             deselectAllConstraintsMenuItem.Click += (_, _) => sceneView.DeselectAllConstraints();
             selectAllVerletsMenuItem.Click += (_, _) => sceneView.SelectAllVerlets();
@@ -570,6 +572,35 @@ namespace VerletEditor
             }
         }
 
+        /// <summary>Scenen i VerletData vars kropp är förebilden för File > Retargeting.</summary>
+        private const string RetargetingModel = "Human.json";
+
+        /// <summary>
+        /// File > Retargeting: gör om den markerade kroppen så att den ser ut som den i <see cref="RetargetingModel"/>, se
+        /// <see cref="SceneView.Retarget"/>. Finns inte filen i VerletData får man välja en annan scen med en kropp.
+        /// </summary>
+        private void Retarget()
+        {
+            string folder = DataFolder.Find(DataFolder.Scenes) ?? "", path = Path.Combine(folder, RetargetingModel);
+            if (!File.Exists(path))
+            {
+                using var ask = new OpenFileDialog { Filter = SceneFileFilter, Title = $"{RetargetingModel} finns inte: välj scenen med kroppen som är förebild", InitialDirectory = folder };
+                if (ask.ShowDialog(this) != DialogResult.OK) return;
+                path = ask.FileName;
+            }
+            Scene model;
+            try
+            {
+                model = Scene.Load(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, $"Kunde inte läsa {Path.GetFileName(path)}:\n\n{ex.Message}", "Retargeting", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            sceneView.Retarget(model, Path.GetFileNameWithoutExtension(path));
+        }
+
         /// <summary>Frågar efter en fil med ändelsen <paramref name="extension"/>. Null om användaren avbryter.</summary>
         private string? AskForMotionFile(string extension, string title, string directory)
         {
@@ -755,6 +786,7 @@ namespace VerletEditor
         private void UpdateMenus()
         {
             undoViewMenuItem.Enabled = _viewUndo.Count > 0;
+            retargetingMenuItem.Enabled = MotionConstraints.In(_scene).Any();
             originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;

@@ -111,7 +111,6 @@ namespace VerletEditor
 
             bool alt = (Control.ModifierKeys & Keys.Alt) != 0;
             _altClick = false;
-            _clickedBody = null;
 
             // Alt + drag vrider alltid vyn, vad som än ligger under pekaren, så att det går även när en Verlet fyller
             // hela vyn. Inget markeras, avmarkeras, placeras eller flyttas. Dras inte musen är det ett Alt-klick, som
@@ -176,7 +175,17 @@ namespace VerletEditor
                 return;
             }
 
-            _clickedBody = ctrl || shift || alt ? null : _owner.HitTester.MotionAt(e.Location);
+            // Ctrl + Shift-klick på en kropp stänger av dess rörelse under ett test. Markeringen ändras inte, och inget dras.
+            if (ctrl && shift && !alt && _owner.HitTester.MotionAt(e.Location) is { } body)
+            {
+                _drag = null;
+                _dragMoved = false;
+                _rotate = null;
+                _clickCycle = null;
+                _pendingCycle = null;
+                _owner.RaiseBodyReleaseRequested(body);
+                return;
+            }
 
             // Allt under pekaren, i klickordning: tomma Verlets först, sedan constraint-streck och sist Verlets med något inuti sig.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
@@ -248,12 +257,6 @@ namespace VerletEditor
         private (Point last, Vector3 pivot)? _rotate;
         private bool _rotated;
         private bool _clearOnClick;
-
-        /// <summary>
-        /// Rörelsen för kroppen som knappen trycktes på, utan tangenter: dras inte musen skickas SceneView.BodyClicked när
-        /// den släpps. Den tas när knappen trycks, eftersom kroppen kan ha gått vidare när den släpps.
-        /// </summary>
-        private SceneConstraint? _clickedBody;
 
         /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>
         private bool _altClick;
@@ -350,11 +353,6 @@ namespace VerletEditor
         internal void MouseUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-
-            if (_clickedBody is { } body && !_rotated && !_dragMoved &&
-                SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels)
-                _owner.RaiseBodyClicked(body);
-            _clickedBody = null;
 
             if (_rotate != null)
             {

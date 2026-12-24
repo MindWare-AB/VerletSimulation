@@ -239,6 +239,53 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        // ---- Retargeting ----
+
+        /// <summary>
+        /// File > Retargeting: gör om de markerade kropparna så att de ser ut som kroppen i <paramref name="model"/>, men med
+        /// sin egen rörelse, se <see cref="MotionRetargeting"/>. En kropp är markerad när dess omslutande Verlet, något i den
+        /// eller dess rörelse är det. Är ingen markerad och scenen bara har en kropp gäller det den. De omgjorda markeras.
+        /// </summary>
+        public void Retarget(Scene model, string modelName)
+        {
+            if (_owner.Scene is not { } scene) return;
+            _owner.Adding.CancelPending();
+            var motions = MotionConstraints.In(scene).ToList();
+            var chosen = _owner.Selection._selectedConstraints.Where(c => c.Type == SceneConstraintType.Motion).Select(c => c.A).ToHashSet();
+            foreach (var selected in _owner.Selection._selectedVerlets)
+            {
+                int steps = 0;
+                for (SceneVerlet? v = selected; v != null && steps++ < 100; v = v.Parent is int parent ? scene.Find(parent) : null) chosen.Add(v.Id);
+            }
+            var bodies = motions.Where(m => chosen.Contains(m.A)).ToList();
+            if (bodies.Count == 0 && motions.Count == 1) bodies = motions;
+            if (bodies.Count == 0)
+            {
+                _owner.SetStatusMessage("Retargeting: markera kroppen som ska göras om först.");
+                return;
+            }
+
+            var done = new List<SceneVerlet>();
+            string problems = "";
+            foreach (var body in bodies)
+            {
+                string? problem = scene.Find(body.A) is { } ring && _owner.Locks.IsLocked(ring) ? "Den är låst." : MotionRetargeting.Apply(scene, body, model);
+                if (problem == null) done.Add(scene.Find(body.A)!);
+                else problems += $" Kroppen i Verlet {body.A} gjordes inte om: {problem}";
+            }
+            if (done.Count == 0)
+            {
+                _owner.SetStatusMessage("Retargeting:" + problems);
+                return;
+            }
+            _owner.Composites.ResetCompositePositions();
+            _owner.Selection.SetSelection(done, [], done[^1]);
+            _owner.SetStatusMessage((done.Count == 1 ? $"Kroppen i Verlet {done[0].Id}" : $"{done.Count} kroppar") + $" ser nu ut som {modelName}, med samma rörelse som förut.{problems}");
+            _owner.Viewport.GrowToFit();
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
         // ---- Flytta till origo ----
 
         /// <summary>

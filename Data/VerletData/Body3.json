@@ -18,8 +18,7 @@
       "radius": 30,
       "mass": 3,
       "color": "#BEC8E1",
-      "pinned": false,
-      "transparent": false
+      "pinned": false
     },
     {
       "id": 1,
@@ -30,392 +29,390 @@
       "mass": 3,
       "color": "#4696E6",
       "pinned": true,
-      "transparent": false,
       "parent": 132,
       "showGrid": true
     },
     {
       "id": 36,
-      "x": -1.9368457,
-      "y": 1.1973058,
+      "x": -1.9206433,
+      "y": 1.1696193,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 37,
-      "x": -1.9595537,
-      "y": 1.0992507,
+      "x": -1.9433513,
+      "y": 1.0715641,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 38,
-      "x": -1.9740175,
-      "y": 1.0870541,
+      "x": -1.957815,
+      "y": 1.0593675,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 39,
-      "x": -1.9419812,
-      "y": 1.3232671,
+      "x": -1.9269658,
+      "y": 1.2955806,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 40,
-      "x": -1.7587538,
-      "y": 0.76613456,
+      "x": -1.7425513,
+      "y": 0.7384481,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 41,
-      "x": -2.2483277,
-      "y": 0.79185134,
+      "x": -2.232125,
+      "y": 0.7641648,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 42,
-      "x": -1.9334162,
-      "y": 1.4468242,
+      "x": -1.9172139,
+      "y": 1.4191376,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.1,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 43,
-      "x": -1.7245709,
-      "y": 0.3511797,
+      "x": -1.7083687,
+      "y": 0.32349247,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 44,
-      "x": -2.3550038,
-      "y": 0.40435612,
+      "x": -2.3388016,
+      "y": 0.37666887,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 45,
-      "x": -1.9110286,
-      "y": 1.5694429,
-      "z": 1.0450557,
+      "x": -1.8938291,
+      "y": 1.5417554,
+      "z": 1.045011,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 46,
-      "x": -1.6237586,
-      "y": 0.30269393,
+      "x": -1.6075562,
+      "y": 0.2750067,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 47,
-      "x": -2.2422132,
-      "y": 0.36893186,
+      "x": -2.226011,
+      "y": 0.34124464,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 48,
-      "x": -1.8893273,
-      "y": 1.6490782,
+      "x": -1.873125,
+      "y": 1.6213909,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 49,
-      "x": -1.865149,
-      "y": 1.6212937,
+      "x": -1.8489468,
+      "y": 1.5936064,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 50,
-      "x": -1.9060023,
-      "y": 1.612754,
-      "z": 1.0450557,
-      "radius": 0.04,
+      "x": -1.8779695,
+      "y": 1.5885727,
+      "z": 1.043901,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 51,
-      "x": -1.6015328,
-      "y": 0.25112396,
+      "x": -1.5853304,
+      "y": 0.2234366,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 52,
-      "x": -2.218217,
-      "y": 0.31472263,
+      "x": -2.2020147,
+      "y": 0.2870354,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 53,
-      "x": -1.8786333,
-      "y": 1.7333778,
+      "x": -1.8624309,
+      "y": 1.7056905,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 54,
-      "x": -2.0854754,
-      "y": 1.4517795,
+      "x": -2.069273,
+      "y": 1.4240929,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 55,
-      "x": -1.7912796,
-      "y": 1.3417684,
+      "x": -1.7750773,
+      "y": 1.3140819,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 56,
-      "x": -1.9001329,
-      "y": 1.8155018,
+      "x": -1.8839304,
+      "y": 1.7878145,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.08,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "head"
     },
     {
       "id": 57,
-      "x": -2.2271714,
-      "y": 1.3343621,
+      "x": -2.210969,
+      "y": 1.3066757,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 58,
-      "x": -1.7775178,
-      "y": 1.1544384,
+      "x": -1.7613153,
+      "y": 1.1267519,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 59,
-      "x": -2.298265,
-      "y": 1.2759842,
+      "x": -2.2820623,
+      "y": 1.2482977,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 60,
-      "x": -1.7707961,
-      "y": 1.0607461,
+      "x": -1.7545936,
+      "y": 1.0316478,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 61,
-      "x": -2.342401,
-      "y": 1.27691,
+      "x": -2.3261986,
+      "y": 1.2492235,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 62,
-      "x": -2.3372645,
-      "y": 1.277198,
+      "x": -2.3210623,
+      "y": 1.2495115,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 63,
-      "x": -1.762794,
-      "y": 1.0352696,
+      "x": -1.7465916,
+      "y": 1.007583,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 64,
-      "x": -1.7612073,
-      "y": 1.0222025,
+      "x": -1.7450049,
+      "y": 0.99451584,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 65,
-      "x": -2.3768506,
-      "y": 1.276009,
+      "x": -2.360648,
+      "y": 1.2483225,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 66,
-      "x": -1.7535214,
-      "y": 1.0135689,
+      "x": -1.737319,
+      "y": 0.9858822,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 67
+      "parent": 67,
+      "texture": "joint"
     },
     {
       "id": 67,
       "x": -1.8381673,
       "y": 1.016643,
       "z": 1.0450557,
-      "radius": 0.84125865,
+      "radius": 0.8525281,
       "mass": 70,
       "color": "#BEC8E1",
       "pinned": false,
-      "transparent": false,
       "parent": 1,
       "enclosing": true
     },
@@ -424,770 +421,768 @@
       "x": 2.2497597,
       "y": 1.001587,
       "z": 1.0450557,
-      "radius": 0.8412586,
+      "radius": 0.8525281,
       "mass": 70,
       "color": "#BEC8E1",
       "pinned": false,
-      "transparent": false,
       "parent": 1,
       "enclosing": true
     },
     {
       "id": 69,
-      "x": 2.1510813,
-      "y": 1.1822498,
+      "x": 2.1672838,
+      "y": 1.1545632,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 70,
-      "x": 2.1283734,
-      "y": 1.0841947,
+      "x": 2.1445756,
+      "y": 1.0565081,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 71,
-      "x": 2.1139095,
-      "y": 1.0719981,
+      "x": 2.130112,
+      "y": 1.0443115,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 72,
-      "x": 2.145946,
-      "y": 1.3082113,
+      "x": 2.1609612,
+      "y": 1.2805246,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 73,
-      "x": 2.3291733,
-      "y": 0.7510786,
+      "x": 2.3453755,
+      "y": 0.72339207,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 74,
-      "x": 1.8395997,
-      "y": 0.7767954,
+      "x": 1.8558019,
+      "y": 0.7491088,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 75,
-      "x": 2.1545107,
-      "y": 1.4317684,
+      "x": 2.170713,
+      "y": 1.4040816,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.1,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 76,
-      "x": 2.363356,
-      "y": 0.33612382,
+      "x": 2.3795583,
+      "y": 0.30843645,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 77,
-      "x": 1.732923,
-      "y": 0.38930023,
+      "x": 1.7491252,
+      "y": 0.36161286,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 78,
-      "x": 2.1768982,
-      "y": 1.5543873,
-      "z": 1.0450557,
+      "x": 2.194098,
+      "y": 1.5266994,
+      "z": 1.045011,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 79,
-      "x": 2.4641685,
-      "y": 0.28763807,
+      "x": 2.4803708,
+      "y": 0.2599507,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 80,
-      "x": 1.8457137,
-      "y": 0.353876,
+      "x": 1.861916,
+      "y": 0.32618862,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 81,
-      "x": 2.1985998,
-      "y": 1.6340222,
+      "x": 2.214802,
+      "y": 1.6063349,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 82,
-      "x": 2.2227778,
-      "y": 1.6062381,
+      "x": 2.2389803,
+      "y": 1.5785503,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 83,
-      "x": 2.1819246,
-      "y": 1.5976985,
-      "z": 1.0450557,
-      "radius": 0.04,
+      "x": 2.2099576,
+      "y": 1.5735167,
+      "z": 1.043901,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 84,
-      "x": 2.4863942,
-      "y": 0.23606801,
+      "x": 2.5025966,
+      "y": 0.20838058,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 85,
-      "x": 1.86971,
-      "y": 0.29966676,
+      "x": 1.8859124,
+      "y": 0.2719794,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 86,
-      "x": 2.2092936,
-      "y": 1.7183218,
+      "x": 2.225496,
+      "y": 1.6906345,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 87,
-      "x": 2.0024517,
-      "y": 1.4367237,
+      "x": 2.0186539,
+      "y": 1.4090369,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 88,
-      "x": 2.2966475,
-      "y": 1.3267126,
+      "x": 2.3128498,
+      "y": 1.2990259,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 89,
-      "x": 2.187794,
-      "y": 1.8004458,
+      "x": 2.2039964,
+      "y": 1.7727585,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.08,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "head"
     },
     {
       "id": 90,
-      "x": 1.8607557,
-      "y": 1.3193064,
+      "x": 1.876958,
+      "y": 1.2916197,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 91,
-      "x": 2.3104093,
-      "y": 1.1393826,
+      "x": 2.3266115,
+      "y": 1.1116959,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 92,
-      "x": 1.7896624,
-      "y": 1.2609279,
+      "x": 1.8058646,
+      "y": 1.2332417,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 93,
-      "x": 2.3171308,
-      "y": 1.0456901,
+      "x": 2.3333333,
+      "y": 1.0165918,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 94,
-      "x": 1.7455261,
-      "y": 1.2618539,
+      "x": 1.7617283,
+      "y": 1.2341675,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 95,
-      "x": 1.7506623,
-      "y": 1.262142,
+      "x": 1.7668645,
+      "y": 1.2344555,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 96,
-      "x": 2.325133,
-      "y": 1.0202136,
+      "x": 2.3413353,
+      "y": 0.992527,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 97,
-      "x": 2.3267195,
-      "y": 1.0071466,
+      "x": 2.342922,
+      "y": 0.9794598,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 98,
-      "x": 1.7110767,
-      "y": 1.2609527,
+      "x": 1.727279,
+      "y": 1.2332665,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 99,
-      "x": 2.3344057,
-      "y": 0.998513,
+      "x": 2.3506079,
+      "y": 0.9708262,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 68
+      "parent": 68,
+      "texture": "joint"
     },
     {
       "id": 100,
       "x": 0.22900444,
       "y": 2.4335651,
       "z": 1.0450557,
-      "radius": 0.8412584,
+      "radius": 0.8525281,
       "mass": 70,
       "color": "#BEC8E1",
       "pinned": false,
-      "transparent": false,
       "parent": 1,
       "enclosing": true
     },
     {
       "id": 101,
-      "x": 0.13032602,
-      "y": 2.6142278,
+      "x": 0.14652851,
+      "y": 2.5865412,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 102,
-      "x": 0.10761808,
-      "y": 2.516173,
+      "x": 0.12382048,
+      "y": 2.488486,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 103,
-      "x": 0.09315418,
-      "y": 2.5039763,
+      "x": 0.1093567,
+      "y": 2.4762895,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 104,
-      "x": 0.12519072,
-      "y": 2.7401896,
+      "x": 0.14020595,
+      "y": 2.7125025,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.15,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 105,
-      "x": 0.3084182,
-      "y": 2.1830568,
+      "x": 0.3246204,
+      "y": 2.15537,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 106,
-      "x": -0.18115544,
-      "y": 2.2087736,
+      "x": -0.16495323,
+      "y": 2.1810868,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 107,
-      "x": 0.13375543,
-      "y": 2.8637466,
+      "x": 0.14995787,
+      "y": 2.8360596,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.1,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 108,
-      "x": 0.342601,
-      "y": 1.7681022,
+      "x": 0.35880312,
+      "y": 1.7404144,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 109,
-      "x": -0.28783226,
-      "y": 1.8212786,
+      "x": -0.27162993,
+      "y": 1.7935908,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 110,
-      "x": 0.15614294,
-      "y": 2.9863653,
-      "z": 1.0450557,
+      "x": 0.1733427,
+      "y": 2.9586773,
+      "z": 1.045011,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 111,
-      "x": 0.44341338,
-      "y": 1.7196164,
+      "x": 0.45961556,
+      "y": 1.6919286,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 112,
-      "x": -0.17504144,
-      "y": 1.7858543,
+      "x": -0.15883923,
+      "y": 1.7581666,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 113,
-      "x": 0.17784451,
-      "y": 3.0660005,
+      "x": 0.1940468,
+      "y": 3.038313,
       "z": 1.0450557,
       "radius": 0.04,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 114,
-      "x": 0.20202254,
-      "y": 3.038216,
+      "x": 0.21822503,
+      "y": 3.0105283,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 115,
-      "x": 0.16116928,
-      "y": 3.0296764,
-      "z": 1.0450557,
-      "radius": 0.04,
+      "x": 0.18920234,
+      "y": 3.0054946,
+      "z": 1.043901,
+      "radius": 0.05,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 116,
-      "x": 0.46563876,
-      "y": 1.6680462,
+      "x": 0.48184142,
+      "y": 1.6403586,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 117,
-      "x": -0.15104534,
-      "y": 1.7316451,
+      "x": -0.13484281,
+      "y": 1.7039573,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 118,
-      "x": 0.1885383,
-      "y": 3.1503,
+      "x": 0.20474082,
+      "y": 3.1226125,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 119,
-      "x": -0.018303648,
-      "y": 2.868702,
+      "x": -0.0021012425,
+      "y": 2.8410149,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 120,
-      "x": 0.27589232,
-      "y": 2.7586908,
+      "x": 0.2920945,
+      "y": 2.7310038,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 121,
-      "x": 0.16703866,
-      "y": 3.2324238,
+      "x": 0.18324131,
+      "y": 3.2047365,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.08,
       "mass": 2.2580645,
       "color": "#C8C8D2",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "head"
     },
     {
       "id": 122,
-      "x": -0.15999962,
-      "y": 2.7512846,
+      "x": -0.14379716,
+      "y": 2.7235975,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 123,
-      "x": 0.28965408,
-      "y": 2.571361,
+      "x": 0.30585638,
+      "y": 2.543674,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.03,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 124,
-      "x": -0.23109293,
-      "y": 2.692906,
+      "x": -0.2148906,
+      "y": 2.6652198,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 125,
-      "x": 0.2963757,
-      "y": 2.4776683,
+      "x": 0.3125781,
+      "y": 2.4485698,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 126,
-      "x": -0.27522922,
-      "y": 2.693832,
+      "x": -0.25902689,
+      "y": 2.6661453,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 127,
-      "x": -0.27009296,
-      "y": 2.69412,
+      "x": -0.25389063,
+      "y": 2.6664333,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 128,
-      "x": 0.30437797,
-      "y": 2.4521918,
+      "x": 0.32058015,
+      "y": 2.424505,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.01,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 129,
-      "x": 0.3059644,
-      "y": 2.4391248,
+      "x": 0.32216683,
+      "y": 2.4114377,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 130,
-      "x": -0.30967855,
-      "y": 2.6929307,
+      "x": -0.29347622,
+      "y": 2.6652446,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#4696E6",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     },
     {
       "id": 131,
-      "x": 0.31365055,
-      "y": 2.4304912,
+      "x": 0.32985273,
+      "y": 2.4028041,
       "z": 1.0450557,
-      "radius": 0.04,
+      "radius": 0.02,
       "mass": 2.2580645,
       "color": "#EB823C",
       "pinned": false,
-      "transparent": false,
-      "parent": 100
+      "parent": 100,
+      "texture": "joint"
     }
   ],
   "constraints": [
@@ -1195,217 +1190,253 @@
       "type": "distance",
       "a": 36,
       "b": 37,
-      "distance": 0.09990652
+      "distance": 0.09990652,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 37,
       "b": 40,
-      "distance": 0.38949665
+      "distance": 0.38949665,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 40,
       "b": 43,
-      "distance": 0.41652098
+      "distance": 0.41652098,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 43,
       "b": 46,
-      "distance": 0.11212555
+      "distance": 0.11212555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 46,
       "b": 51,
-      "distance": 0.05612611
+      "distance": 0.05612611,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 36,
       "b": 38,
-      "distance": 0.11718495
+      "distance": 0.11718495,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 38,
       "b": 41,
-      "distance": 0.40297595
+      "distance": 0.40297595,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 41,
       "b": 44,
-      "distance": 0.4022888
+      "distance": 0.4022888,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 44,
       "b": 47,
-      "distance": 0.11866679
+      "distance": 0.11866679,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 47,
       "b": 52,
-      "distance": 0.059450265
+      "distance": 0.059450265,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 36,
       "b": 39,
-      "distance": 0.1262693
+      "distance": 0.1262693,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 39,
       "b": 42,
-      "distance": 0.124045454
+      "distance": 0.124045454,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 42,
       "b": 45,
-      "distance": 0.124825396
+      "distance": 0.124825396,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 45,
       "b": 48,
-      "distance": 0.082400195
+      "distance": 0.082400195,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 48,
       "b": 53,
-      "distance": 0.0849843
+      "distance": 0.0849843,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 53,
       "b": 56,
-      "distance": 0.084890075
+      "distance": 0.084890075,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 45,
       "b": 49,
-      "distance": 0.06911698
+      "distance": 0.06911698,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 49,
       "b": 54,
-      "distance": 0.27787912
+      "distance": 0.27787912,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 54,
       "b": 57,
-      "distance": 0.18403813
+      "distance": 0.18403813,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 57,
       "b": 59,
-      "distance": 0.09201935
+      "distance": 0.09201935,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 59,
       "b": 61,
-      "distance": 0.044057723
+      "distance": 0.044057723,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 61,
       "b": 65,
-      "distance": 0.034465026
+      "distance": 0.034465026,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 59,
       "b": 62,
-      "distance": 0.03893018
+      "distance": 0.03893018,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 45,
       "b": 50,
-      "distance": 0.043696012
+      "distance": 0.043696012,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 50,
       "b": 55,
-      "distance": 0.29418793
+      "distance": 0.29418793,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 55,
       "b": 58,
-      "distance": 0.18777555
+      "distance": 0.18777555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 58,
       "b": 60,
-      "distance": 0.09388766
+      "distance": 0.09388766,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 60,
       "b": 63,
-      "distance": 0.026698874
+      "distance": 0.026698874,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 63,
       "b": 66,
-      "distance": 0.023598198
+      "distance": 0.023598198,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 60,
       "b": 64,
-      "distance": 0.039719187
+      "distance": 0.039719187,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 37,
       "b": 38,
-      "distance": 0.01978733
+      "distance": 0.01978733,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 38,
       "b": 50,
-      "distance": 0.5310523
+      "distance": 0.5310523,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 50,
       "b": 49,
-      "distance": 0.041607667
+      "distance": 0.041607667,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 49,
       "b": 37,
-      "distance": 0.5315392
+      "distance": 0.5315392,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 37,
       "b": 50,
-      "distance": 0.5162885
+      "distance": 0.5162885,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 38,
       "b": 49,
-      "distance": 0.54529864
+      "distance": 0.54529864,
+      "texture": "skin"
     },
     {
       "type": "angle",
@@ -3176,217 +3207,253 @@
       "type": "distance",
       "a": 69,
       "b": 70,
-      "distance": 0.09990652
+      "distance": 0.09990652,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 70,
       "b": 73,
-      "distance": 0.38949665
+      "distance": 0.38949665,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 73,
       "b": 76,
-      "distance": 0.41652098
+      "distance": 0.41652098,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 76,
       "b": 79,
-      "distance": 0.11212555
+      "distance": 0.11212555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 79,
       "b": 84,
-      "distance": 0.05612611
+      "distance": 0.05612611,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 69,
       "b": 71,
-      "distance": 0.11718495
+      "distance": 0.11718495,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 71,
       "b": 74,
-      "distance": 0.40297595
+      "distance": 0.40297595,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 74,
       "b": 77,
-      "distance": 0.4022888
+      "distance": 0.4022888,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 77,
       "b": 80,
-      "distance": 0.11866679
+      "distance": 0.11866679,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 80,
       "b": 85,
-      "distance": 0.059450265
+      "distance": 0.059450265,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 69,
       "b": 72,
-      "distance": 0.1262693
+      "distance": 0.1262693,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 72,
       "b": 75,
-      "distance": 0.124045454
+      "distance": 0.124045454,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 75,
       "b": 78,
-      "distance": 0.124825396
+      "distance": 0.124825396,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 78,
       "b": 81,
-      "distance": 0.082400195
+      "distance": 0.082400195,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 81,
       "b": 86,
-      "distance": 0.0849843
+      "distance": 0.0849843,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 86,
       "b": 89,
-      "distance": 0.084890075
+      "distance": 0.084890075,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 78,
       "b": 82,
-      "distance": 0.06911698
+      "distance": 0.06911698,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 82,
       "b": 87,
-      "distance": 0.27787912
+      "distance": 0.27787912,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 87,
       "b": 90,
-      "distance": 0.18403813
+      "distance": 0.18403813,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 90,
       "b": 92,
-      "distance": 0.09201935
+      "distance": 0.09201935,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 92,
       "b": 94,
-      "distance": 0.044057723
+      "distance": 0.044057723,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 94,
       "b": 98,
-      "distance": 0.034465026
+      "distance": 0.034465026,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 92,
       "b": 95,
-      "distance": 0.03893018
+      "distance": 0.03893018,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 78,
       "b": 83,
-      "distance": 0.043696012
+      "distance": 0.043696012,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 83,
       "b": 88,
-      "distance": 0.29418793
+      "distance": 0.29418793,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 88,
       "b": 91,
-      "distance": 0.18777555
+      "distance": 0.18777555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 91,
       "b": 93,
-      "distance": 0.09388766
+      "distance": 0.09388766,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 93,
       "b": 96,
-      "distance": 0.026698874
+      "distance": 0.026698874,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 96,
       "b": 99,
-      "distance": 0.023598198
+      "distance": 0.023598198,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 93,
       "b": 97,
-      "distance": 0.039719187
+      "distance": 0.039719187,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 70,
       "b": 71,
-      "distance": 0.01978733
+      "distance": 0.01978733,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 71,
       "b": 83,
-      "distance": 0.5310523
+      "distance": 0.5310523,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 83,
       "b": 82,
-      "distance": 0.041607667
+      "distance": 0.041607667,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 82,
       "b": 70,
-      "distance": 0.5315392
+      "distance": 0.5315392,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 70,
       "b": 83,
-      "distance": 0.5162885
+      "distance": 0.5162885,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 71,
       "b": 82,
-      "distance": 0.54529864
+      "distance": 0.54529864,
+      "texture": "skin"
     },
     {
       "type": "angle",
@@ -5162,217 +5229,253 @@
       "type": "distance",
       "a": 101,
       "b": 102,
-      "distance": 0.09990652
+      "distance": 0.09990652,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 102,
       "b": 105,
-      "distance": 0.38949665
+      "distance": 0.38949665,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 105,
       "b": 108,
-      "distance": 0.41652098
+      "distance": 0.41652098,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 108,
       "b": 111,
-      "distance": 0.11212555
+      "distance": 0.11212555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 111,
       "b": 116,
-      "distance": 0.05612611
+      "distance": 0.05612611,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 101,
       "b": 103,
-      "distance": 0.11718495
+      "distance": 0.11718495,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 103,
       "b": 106,
-      "distance": 0.40297595
+      "distance": 0.40297595,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 106,
       "b": 109,
-      "distance": 0.4022888
+      "distance": 0.4022888,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 109,
       "b": 112,
-      "distance": 0.11866679
+      "distance": 0.11866679,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 112,
       "b": 117,
-      "distance": 0.059450265
+      "distance": 0.059450265,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 101,
       "b": 104,
-      "distance": 0.1262693
+      "distance": 0.1262693,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 104,
       "b": 107,
-      "distance": 0.124045454
+      "distance": 0.124045454,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 107,
       "b": 110,
-      "distance": 0.124825396
+      "distance": 0.124825396,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 110,
       "b": 113,
-      "distance": 0.082400195
+      "distance": 0.082400195,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 113,
       "b": 118,
-      "distance": 0.0849843
+      "distance": 0.0849843,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 118,
       "b": 121,
-      "distance": 0.084890075
+      "distance": 0.084890075,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 110,
       "b": 114,
-      "distance": 0.06911698
+      "distance": 0.06911698,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 114,
       "b": 119,
-      "distance": 0.27787912
+      "distance": 0.27787912,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 119,
       "b": 122,
-      "distance": 0.18403813
+      "distance": 0.18403813,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 122,
       "b": 124,
-      "distance": 0.09201935
+      "distance": 0.09201935,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 124,
       "b": 126,
-      "distance": 0.044057723
+      "distance": 0.044057723,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 126,
       "b": 130,
-      "distance": 0.034465026
+      "distance": 0.034465026,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 124,
       "b": 127,
-      "distance": 0.03893018
+      "distance": 0.03893018,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 110,
       "b": 115,
-      "distance": 0.043696012
+      "distance": 0.043696012,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 115,
       "b": 120,
-      "distance": 0.29418793
+      "distance": 0.29418793,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 120,
       "b": 123,
-      "distance": 0.18777555
+      "distance": 0.18777555,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 123,
       "b": 125,
-      "distance": 0.09388766
+      "distance": 0.09388766,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 125,
       "b": 128,
-      "distance": 0.026698874
+      "distance": 0.026698874,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 128,
       "b": 131,
-      "distance": 0.023598198
+      "distance": 0.023598198,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 125,
       "b": 129,
-      "distance": 0.039719187
+      "distance": 0.039719187,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 102,
       "b": 103,
-      "distance": 0.01978733
+      "distance": 0.01978733,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 103,
       "b": 115,
-      "distance": 0.5310523
+      "distance": 0.5310523,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 115,
       "b": 114,
-      "distance": 0.041607667
+      "distance": 0.041607667,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 114,
       "b": 102,
-      "distance": 0.5315392
+      "distance": 0.5315392,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 102,
       "b": 115,
-      "distance": 0.5162885
+      "distance": 0.5162885,
+      "texture": "skin"
     },
     {
       "type": "distance",
       "a": 103,
       "b": 114,
-      "distance": 0.54529864
+      "distance": 0.54529864,
+      "texture": "skin"
     },
     {
       "type": "angle",

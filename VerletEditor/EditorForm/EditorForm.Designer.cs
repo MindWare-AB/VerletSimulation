@@ -35,6 +35,7 @@ namespace VerletEditor
             saveMenuItem = new ToolStripMenuItem();
             saveAsMenuItem = new ToolStripMenuItem();
             importMotionMenuItem = new ToolStripMenuItem();
+            retargetingMenuItem = new ToolStripMenuItem();
             fileSeparator = new ToolStripSeparator();
             importSeparator = new ToolStripSeparator();
             restPoseMenuItem = new ToolStripMenuItem();
@@ -127,7 +128,7 @@ namespace VerletEditor
             //
             // fileMenu
             //
-            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, saveAsMenuItem, importSeparator, restPoseMenuItem, importMotionMenuItem, fileSeparator, exitMenuItem });
+            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, saveAsMenuItem, importSeparator, restPoseMenuItem, importMotionMenuItem, retargetingMenuItem, fileSeparator, exitMenuItem });
             fileMenu.Name = "fileMenu";
             fileMenu.Text = "&File";
             //
@@ -158,6 +159,11 @@ namespace VerletEditor
             //
             importMotionMenuItem.Name = "importMotionMenuItem";
             importMotionMenuItem.Text = "Import &Motion…";
+            //
+            // retargetingMenuItem
+            //
+            retargetingMenuItem.Name = "retargetingMenuItem";
+            retargetingMenuItem.Text = "Re&targeting";
             //
             // importSeparator
             //
@@ -621,6 +627,7 @@ namespace VerletEditor
         private ToolStripMenuItem saveMenuItem;
         private ToolStripMenuItem saveAsMenuItem;
         private ToolStripMenuItem importMotionMenuItem;
+        private ToolStripMenuItem retargetingMenuItem;
         private ToolStripSeparator fileSeparator;
         private ToolStripSeparator importSeparator;
         private ToolStripMenuItem restPoseMenuItem;

@@ -31,3 +31,8 @@ TestResults/
 
 # Arkiverade zip-filer av tidigare versioner
 History/
+
+# Fria rörelsefiler från CMU. Bara 07.asf och 07_01.amc hör till projektet.
+Data/MotionData/*
+!Data/MotionData/07.asf
+!Data/MotionData/07_01.amc

@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.11
+## Nytt i version 4.12
 
-I VerletEditor: Verlets och fasta avstånd kan ha en textur i 3D, gubbens huvud pekar dit han går, Copy är nytt och Cut och Paste finns i Verlet-menyn, och View > Show Direction visar hastighetspilen. Scener, rörelser och texturer ligger nu i mappen `Data`.
+I VerletEditor: File > Retargeting ger en importerad kropp samma utseende som gubben Human men behåller dess rörelse, ett klick på en gubbe under testet markerar bara, och skålen har ett rutnät av linjer i 3D.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

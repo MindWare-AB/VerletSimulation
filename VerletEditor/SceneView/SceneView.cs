@@ -165,13 +165,10 @@ namespace VerletEditor
         /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
         public event EventHandler<string>? IterationFailed;
 
-        /// <summary>
-        /// Användaren har klickat på en kropp med en rörelse, utan Ctrl, Shift eller Alt och utan att dra: kroppens rörelse,
-        /// se SceneHitTester.MotionAt.
-        /// </summary>
-        public event EventHandler<SceneConstraint>? BodyClicked;
+        /// <summary>Ctrl + Shift-klick på en kropp med en rörelse: kroppens rörelse, se SceneHitTester.MotionAt.</summary>
+        public event EventHandler<SceneConstraint>? BodyReleaseRequested;
 
-        internal void RaiseBodyClicked(SceneConstraint motion) => BodyClicked?.Invoke(this, motion);
+        internal void RaiseBodyReleaseRequested(SceneConstraint motion) => BodyReleaseRequested?.Invoke(this, motion);
 
         /// <summary>
         /// Om scenen simuleras just nu. Då räknas musen som dragen först när den har flyttats några pixlar, så att ett
@@ -451,6 +448,9 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneEditing.DuplicateSelected"/>
         public void DuplicateSelected() => Editing.DuplicateSelected();
+
+        /// <inheritdoc cref="SceneEditing.Retarget"/>
+        public void Retarget(Scene model, string modelName) => Editing.Retarget(model, modelName);
 
         /// <inheritdoc cref="SceneEditing.CutSelected"/>
         public void CutSelected() => Editing.CutSelected();

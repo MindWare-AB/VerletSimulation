@@ -11,7 +11,7 @@ namespace VerletEditor
             ("Musen i vyn",
             [
                 ("Klick", "Markerar. Ett nytt klick på samma ställe går vidare till nästa som ligger där."),
-                ("Klick på en gubbe under testet", "Stänger av gubbens rörelse, så att den ramlar ihop. F7 ställer tillbaka."),
+                ("Ctrl + Shift + klick på en gubbe", "Under testet: stänger av gubbens rörelse, så att den ramlar ihop. F7 ställer tillbaka."),
                 ("Ctrl + klick", "Lägger till i markeringen eller tar bort ur den."),
                 ("Alt + klick", "Markerar gubbens rörelse."),
                 ("Ctrl + Alt + klick", "Lägger till gubbens rörelse i markeringen eller tar bort den."),

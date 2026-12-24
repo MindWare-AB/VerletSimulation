@@ -535,19 +535,20 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Insidan av en skål, med ett rutmönster i x och z som visar hur ytan lutar och var något står. Mönstret tonas bort
-        /// där rutorna blir för små för att synas, så att det inte flimrar. Golvet fyller ofta hela vyn, så en rad i taget
-        /// räknas med vanliga tal i stället för vektorer, som är mycket långsammare när programmet körs i Debug.
+        /// Insidan av en skål, med ett rutnät av linjer i x och z som visar hur ytan lutar och var något står. Linjerna är
+        /// lika tunna på skärmen vid alla zoomar och tonas bort där de ligger för tätt för att synas, så att det inte
+        /// flimrar. Golvet fyller ofta hela vyn, så en rad i taget räknas med vanliga tal i stället för vektorer, som är mycket långsammare när programmet körs i Debug.
         /// </summary>
         private void ShadeBowl(in Shell bowl, int y, int from, int to)
         {
             float inverse = 1f / bowl.Radius, cell = 1f / CellOf(bowl.Radius), cellPixels = _scale / cell;
+            float half = 0.5f * _owner.DeviceDpi / 96f * _scale / _owner.Viewport.PixelsPerMeter, reach = (half + 0.5f) * (half + 0.5f);
             float cx = bowl.Center.X, cz = bowl.Center.Z, py = (_originY - y - 0.5f) / _scale;
             float ny = (bowl.Center.Y - py) * inverse;
             float lx = _light.X, lz = _light.Z, lny = _light.Y * ny;
             // Scenens x och z ur skärmens axlar.
             Vector3 ex = _owner.Viewport.FromScreenAxes(Vector3.UnitX), ey = _owner.Viewport.FromScreenAxes(Vector3.UnitY), ez = _owner.Viewport.FromScreenAxes(Vector3.UnitZ);
-            float xx = ex.X, xz = ez.X, x0 = ey.X * py, zx = ex.Z, zz = ez.Z, z0 = ey.Z * py;
+            float xx = ex.X, xz = ez.X, xy = ey.X, x0 = xy * py, zx = ex.Z, zz = ez.Z, zy = ey.Z, z0 = zy * py;
             float red = bowl.Color.X, green = bowl.Color.Y, blue = bowl.Color.Z;
             // Var skuggkartan ligger, för att bara slå upp den där något kan kasta skugga.
             float sx = _shadowX.X * _shadowScale, sz = _shadowX.Z * _shadowScale, s0 = _shadowOriginX + _shadowX.Y * py * _shadowScale;
@@ -567,18 +568,44 @@ namespace VerletEditor
                     float s = s0 + px * sx + pz * sz, t = t0 + px * tx + pz * tz;
                     if (s > -8f && t > -8f && s < ShadowSize + 8 && t < ShadowSize + 8) light *= LightAt(new Vector3(px, py, pz), new Vector3(nx, ny, nz));
                 }
-                float contrast = (cellPixels * nz - 3f) * (1f / 12f);
-                contrast = contrast < 0f ? 0f : contrast > 1f ? 0.16f : contrast * 0.16f;
-                // Det stora talet gör avrundningen till ett heltal till golvfunktionen även för negativa tal.
-                int tile = (int)((x0 + px * xx + pz * xz) * cell + 65536f) + (int)((z0 + px * zx + pz * zz) * cell + 65536f);
-                float shade = (0.38f + 0.12f * nz + 0.6f * light) * ((tile & 1) != 0 ? 1f - contrast : 1f + contrast) * GammaSteps;
+                // Avståndet till närmaste linje i x och i z, i rutor. Bara nära en linje räknas det om till pixlar: skillnaden
+                // mellan två pixlar är (dx, dy) / (nz · cellPixels) rutor, eftersom djupet på skålens yta ändras med
+                // -nx / nz och -ny / nz.
+                float line = 0f, across = cellPixels * nz;
+                float u = (x0 + px * xx + pz * xz) * cell, dx = xx * nz - xz * nx, dy = xy * nz - xz * ny, slope = dx * dx + dy * dy;
+                u -= (int)u;
+                if (u < 0f) u = -u;
+                if (u > 0.5f) u = 1f - u;
+                u *= across;
+                if (u * u < reach * slope) line = Line(u, slope, across);
+                u = (z0 + px * zx + pz * zz) * cell;
+                dx = zx * nz - zz * nx;
+                dy = zy * nz - zz * ny;
+                slope = dx * dx + dy * dy;
+                u -= (int)u;
+                if (u < 0f) u = -u;
+                if (u > 0.5f) u = 1f - u;
+                u *= across;
+                if (u * u < reach * slope) line = MathF.Max(line, Line(u, slope, across));
+                float shade = (0.38f + 0.12f * nz + 0.6f * light) * (1f - GridDarkness * line) * GammaSteps;
                 int r = (int)(red * shade), g = (int)(green * shade), b = (int)(blue * shade);
                 if (r > GammaSteps) r = GammaSteps;
                 if (g > GammaSteps) g = GammaSteps;
                 if (b > GammaSteps) b = GammaSteps;
                 pixels[row + x] = gamma[r] << 16 | gamma[g] << 8 | gamma[b];
             }
+
+            // Hur mycket av pixeln, 0–1, som täcks av linjen. Ligger linjerna för tätt tonas de bort.
+            float Line(float off, float slope, float across)
+            {
+                slope = MathF.Sqrt(slope);
+                float room = (across / slope / half - 4f) * 0.125f;
+                return room <= 0f ? 0f : MathF.Min(1f, half + 0.5f - off / slope) * MathF.Min(1f, room);
+            }
         }
+
+        /// <summary>Hur mycket mörkare linjerna i en skåls rutnät är än ytan.</summary>
+        private const float GridDarkness = 0.55f;
 
         private const int GammaSteps = 8191;
 
