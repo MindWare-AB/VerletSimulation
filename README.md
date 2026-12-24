@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.9
+## Nytt i version 4.10
 
-I VerletEditor: gubben går i kroppens egen riktning och rör sig fritt efter kollisionerna, View > Show Grid ger rutnät på alla Verlets i 2D och 3D, och zoomreglaget är bredare med knappar för − och +.
+I VerletEditor: Select All gäller det som ligger inuti den markerade Verleten, en led väljs före en constraint när man klickar, statusraden visar bilder per sekund under ett test, och gubbens leder syns igen i 2D.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

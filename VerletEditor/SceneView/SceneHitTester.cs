@@ -65,14 +65,16 @@ namespace VerletEditor
         /// <summary>
         /// Allt som ligger under punkten, i den ordning som klick på samma ställe markerar det, se CycleClick:
         /// <list type="number">
+        /// <item>Tomma Verlets som innehåller punkten, alltså de som inte har något inuti sig, till exempel en led. En sådan
+        /// Verlet går alltid före en constraint, även där ett streck går över den.</item>
         /// <item>Constraints vars streck eller vinkelbåge punkten ligger på eller nära, det närmaste först. Alla synliga
         /// constraints räknas, även inside-streck inuti en omslutande eller sammansatt Verlet och constraints mellan
-        /// lederna i en kropp, så att ett klick på strecket markerar constrainten och inte Verleten som strecket ligger i.</item>
-        /// <item>Verlets som innehåller punkten, den innersta och minsta först och sedan utåt. Ligger punkten alldeles vid
-        /// den innersta Verletens mitt kommer den Verleten allra först, före alla streck.</item>
-        /// <item>Constraints där punkten ligger alldeles vid en ände, alltså vid en Verlets mitt. Där går Verleten före,
-        /// så att en led där många streck möts fortfarande markeras och dras med ett klick; nästa klick tar strecket.</item>
+        /// lederna i en kropp.</item>
+        /// <item>Verlets med något inuti sig, som skålen och en omslutande Verlet, den innersta och minsta först och sedan
+        /// utåt. De kommer efter strecken, som annars aldrig gick att klicka på, eftersom nästan allt ligger i dem.</item>
         /// </list>
+        /// Undantaget är alldeles vid mitten av en Verlet med något inuti sig: finns ingen tom Verlet under punkten går den
+        /// före strecken, och streck som slutar där kommer sist, så att även den kan dras.
         /// </summary>
         internal List<object> ObjectsAt(Point screen)
         {
@@ -108,6 +110,17 @@ namespace VerletEditor
 
             var verlets = VerletsContaining(screen);
             var result = new List<object>();
+            // Tomma Verlets går före alla streck.
+            var hollow = _owner.Scene.ContainerIds();
+            hollow.UnionWith(_owner.Composites.CompositeIds());
+            hollow.UnionWith(_owner.Scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id));
+            result.AddRange(verlets.Where(v => !hollow.Contains(v.Id)));
+            if (result.Count > 0)
+            {
+                result.AddRange(onLine.Concat(atEnd).OrderBy(h => h.distance).Select(h => h.c));
+                result.AddRange(verlets.Where(v => hollow.Contains(v.Id)));
+                return result;
+            }
             // Alldeles vid mitten av den innersta Verleten går den före alla streck, även ett streck mellan andra Verlets
             // som råkar gå där, så att en led alltid kan tas tag i och dras.
             if (verlets.Count > 0 && Distance(_owner.Viewport.ToScreen(verlets[0]), screen) <= EndZone(verlets[0], tolerance))
@@ -146,7 +159,9 @@ namespace VerletEditor
 
         /// <summary>
         /// Alla Verlets som innehåller punkten i vyn, den innersta och minsta först, och vid samma storlek den
-        /// närmaste, så att ett klick markerar den innersta och nya klick på samma punkt går utåt, en nivå i taget,
+        /// vars yta är närmast betraktaren just där (SurfaceDepth), så att två Verlets som nästan täcker varandra, som
+        /// höfterna, båda går att välja: på samma djup är det den vars mitt är närmast punkten. Ett klick
+        /// markerar den innersta och nya klick på samma punkt går utåt, en nivå i taget,
         /// tills även den omslutande Verleten och de Verlets den ligger i nås. De inre i en sammansatt Verlet, till
         /// exempel lederna i en importerad kropp, räknas också.
         /// </summary>
@@ -156,8 +171,15 @@ namespace VerletEditor
             return _owner.Scene.Verlets
                 .Where(v => Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
                 .OrderBy(v => v.Radius)
-                .ThenByDescending(v => _owner.Viewport.NearDepth(v.Position))
+                .ThenByDescending(v => SurfaceDepth(v, screen))
                 .ToList();
+        }
+
+        /// <summary>Djupet, mot betraktaren, för Verletens yta under en punkt innanför dess ring.</summary>
+        private float SurfaceDepth(SceneVerlet v, Point screen)
+        {
+            float d = Distance(_owner.Viewport.ToScreen(v), screen) / _owner.Viewport.PixelsPerMeter;
+            return _owner.Viewport.NearDepth(v.Position) + MathF.Sqrt(MathF.Max(0f, v.Radius * v.Radius - d * d));
         }
 
         /// <summary>

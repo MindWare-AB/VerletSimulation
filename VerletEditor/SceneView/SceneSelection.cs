@@ -89,27 +89,60 @@ namespace VerletEditor
             SetSelection(verlets, [], verlets.LastOrDefault());
         }
 
-        /// <summary>Markerar alla Verlets i scenen.</summary>
+        /// <summary>
+        /// Markerar alla Verlets som ligger inuti de markerade, i alla led (SceneComposites.ContentsOf), i stället för de
+        /// markerade själva: med gubbens omslutande Verlet markerad blir det alla leder. Finns inget inuti, eller är ingen
+        /// Verlet markerad, ändras inte markeringen, och statusraden säger varför.
+        /// </summary>
         public void SelectAllVerlets()
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
-            // De inre i en sammansatt Verlet markeras inte, bara den sammansatta.
-            var verlets = _owner.Scene.Verlets.Where(v => v.Parent == null).ToList();
-            SetSelection(verlets, [], verlets.LastOrDefault());
-            _owner.SetStatusMessage($"{verlets.Count} Verlets markerade.");
+            if (NoVerletToSelectIn()) return;
+            var contents = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
+            var verlets = _owner.Scene.Verlets.Where(v => contents.Contains(v.Id)).ToList();
+            string where = SelectedName();
+            if (verlets.Count == 0)
+            {
+                _owner.SetStatusMessage($"Select All: det finns inga Verlets inuti {where}.");
+                return;
+            }
+            SetSelection(verlets, [], verlets[^1]);
+            _owner.SetStatusMessage($"{verlets.Count} Verlets inuti {where} markerade.");
         }
 
-        /// <summary>Markerar alla constraints i scenen. Markerade constraints ritas även om deras typ är dold.</summary>
+        /// <summary>
+        /// Markerar alla constraints inom de markerade Verlets: de där alla Verlets som ingår är markerade eller ligger inuti
+        /// en markerad. En constraint mot något utanför, som inuti mot skålen när gubben är markerad, räknas inte.
+        /// Markerade constraints ritas även om deras typ är dold. Annars som <see cref="SelectAllVerlets"/>.
+        /// </summary>
         public void SelectAllConstraints()
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
-            var inner = _owner.Composites.InnerIds();
-            var constraints = _owner.Scene.Constraints.Where(c => !SceneComposites.IsInternal(c, inner)).ToList();
-            SetSelection([], constraints, constraints.LastOrDefault());
-            _owner.SetStatusMessage($"{constraints.Count} constraints markerade.");
+            if (NoVerletToSelectIn()) return;
+            var scope = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
+            scope.UnionWith(_selectedVerletIds);
+            var constraints = _owner.Scene.Constraints
+                .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint))).ToList();
+            string where = SelectedName();
+            if (constraints.Count == 0)
+            {
+                _owner.SetStatusMessage($"Select All: det finns inga constraints inom {where}.");
+                return;
+            }
+            SetSelection([], constraints, constraints[^1]);
+            _owner.SetStatusMessage($"{constraints.Count} constraints inom {where} markerade.");
         }
+
+        private bool NoVerletToSelectIn()
+        {
+            if (_selectedVerlets.Count > 0) return false;
+            _owner.SetStatusMessage("Select All: markera först den Verlet som det gäller.");
+            return true;
+        }
+
+        private string SelectedName() => _selectedVerlets.Count == 1 ? $"Verlet {_selectedVerlets[0].Id}" : $"de {_selectedVerlets.Count} markerade Verlets";
 
         // Samma markering som mängder, så att det går snabbt att fråga även när tusentals är markerade.
         internal readonly HashSet<int> _selectedVerletIds = new();

@@ -25,10 +25,6 @@ namespace VerletEditor
         internal HashSet<int> InnerIds() =>
             _owner.Scene == null ? [] : _owner.Scene.Verlets.Where(v => v.Parent != null).Select(v => v.Id).ToHashSet();
 
-        /// <summary>En constraint mellan inre Verlets, eller mellan en inre och något annat, kan inte markeras.</summary>
-        internal static bool IsInternal(SceneConstraint c, HashSet<int> inner) =>
-            inner.Contains(c.A) || inner.Contains(c.B) || (c.Joint is int joint && inner.Contains(joint));
-
         /// <summary>Alla Verlets inuti de givna, på alla nivåer, men inte de givna själva.</summary>
         internal List<SceneVerlet> DescendantsOf(IEnumerable<SceneVerlet> verlets)
         {
@@ -45,6 +41,25 @@ namespace VerletEditor
                         queue.Enqueue(child.Id);
                     }
             return result;
+        }
+
+        /// <summary>
+        /// Id för allt som ligger inuti de givna Verlets, i alla led, som deras inre (Parent) eller genom en constraint för
+        /// inuti. En given Verlet räknas bara om den själv ligger inuti en annan av de givna.
+        /// </summary>
+        internal static HashSet<int> ContentsOf(Scene scene, IEnumerable<int> verlets)
+        {
+            var contents = new HashSet<int>();
+            var outer = verlets.ToHashSet();
+            for (bool found = outer.Count > 0; found;)
+            {
+                found = false;
+                foreach (var c in scene.Constraints)
+                    if (c.Type == SceneConstraintType.Inside && outer.Contains(c.B) && contents.Add(c.A)) found |= outer.Add(c.A);
+                foreach (var v in scene.Verlets)
+                    if (v.Parent is int parent && outer.Contains(parent) && contents.Add(v.Id)) found |= outer.Add(v.Id);
+            }
+            return contents;
         }
 
         internal List<SceneVerlet> WithDescendants(IEnumerable<SceneVerlet> verlets)

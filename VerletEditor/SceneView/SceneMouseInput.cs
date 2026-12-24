@@ -80,8 +80,8 @@ namespace VerletEditor
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
 
         /// <summary>
-        /// Vad ett klick ska gälla: det första under punkten, en constraint vars streck klicket är på och annars den
-        /// innersta Verleten, eller, om förra klicket var likadant och på samma punkt, nästa, och efter det sista det
+        /// Vad ett klick ska gälla: det första under punkten, en tom Verlet, annars en constraint vars streck klicket är på och
+        /// annars den innersta Verleten, eller, om förra klicket var likadant och på samma punkt, nästa, och efter det sista det
         /// första igen. Ger också det som förra klicket gällde, om det här klicket går vidare från det.
         /// </summary>
         private object CycleClick(Point at, List<object> candidates, bool ctrl, out object? previous)
@@ -178,7 +178,7 @@ namespace VerletEditor
 
             _clickedBody = ctrl || shift || alt ? null : _owner.HitTester.MotionAt(e.Location);
 
-            // Allt under pekaren, i klickordning: constraint-streck som klicket är på först, sedan Verlets inifrån och ut.
+            // Allt under pekaren, i klickordning: tomma Verlets först, sedan constraint-streck och sist Verlets med något inuti sig.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
             _dragMoved = false;

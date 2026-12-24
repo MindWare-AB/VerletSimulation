@@ -222,7 +222,7 @@ namespace VerletEditor
                 return;
             }
             _owner.Adding.CancelPending();
-            var middle = selected.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / selected.Count;
+            var middle = targets.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / targets.Count;
             bool moved = middle.Length() > 1e-6f;
             if (moved)
             {
@@ -232,7 +232,7 @@ namespace VerletEditor
                 _owner.Viewport.GrowToFit();
             }
             _owner.ViewCenter = Vector2.Zero;
-            string what = selected.Count == 1 ? $"Verlet {selected[0].Id}" : $"Mittpunkten för {selected.Count} Verlets";
+            string what = targets.Count == 1 ? $"Verlet {targets[0].Id}" : $"Mittpunkten för {targets.Count} Verlets";
             _owner.SetStatusMessage(moved ? $"{what} flyttades till origo." : $"{what} ligger redan i origo.");
             if (moved) _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
@@ -366,8 +366,10 @@ namespace VerletEditor
                 _owner.Scene.Constraints.Add(c.CopyFor(id => copyOf.TryGetValue(id, out var copied) ? copied.Id : id));
                 copiedConstraints++;
             }
-            // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring.
-            foreach (var original in _owner.Selection._selectedVerlets)
+            // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring, också när de
+            // är markerade tillsammans med den Verlet de ligger i, som efter Select All.
+            var inside = _owner.Composites.DescendantsOf(_owner.Selection._selectedVerlets).Select(v => v.Id).ToHashSet();
+            foreach (var original in _owner.Selection._selectedVerlets.Where(v => !inside.Contains(v.Id)))
             {
                 var copy = copyOf[original.Id];
                 if (_owner.Scene.Constraints.Any(c => c.Type == SceneConstraintType.Outside && c.Involves(original.Id) && !c.Involves(copy.Id)))

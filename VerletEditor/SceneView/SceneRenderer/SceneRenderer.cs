@@ -39,13 +39,16 @@ namespace VerletEditor
             containers.ExceptWith(composites); // en sammansatt Verlet ritas som en ring, inte som en behållare
             float width = LineWidth;
 
-            // Först det som inte ingår i en sammansatt Verlet, sedan de inre, så att det en sammansatt
-            // Verlet innehåller syns ovanpå det som ligger bakom den. Sist ringarna runt de sammansatta.
+            // Först det som inte ingår i en sammansatt Verlet, sedan de sammansattas fyllning, och ovanpå den de inre, så
+            // att det en sammansatt Verlet innehåller syns. Sist ringarna runt de sammansatta.
             if (!solid)
             {
                 DrawVerlets(g, _owner.Scene.Verlets.Where(v => !inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
+                var outer = _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius).ToList();
+                foreach (var v in outer.Where(v => !v.Pinned))
+                    Fill(g, v, ColorScheme.VerletFill);
                 DrawVerlets(g, _owner.Scene.Verlets.Where(v => inner.Contains(v.Id) && !composites.Contains(v.Id)), containers, width);
-                foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id)).OrderByDescending(v => v.Radius))
+                foreach (var v in outer)
                     DrawRing(g, v, width * 1.5f, overContents: true);
             }
 
@@ -158,25 +161,20 @@ namespace VerletEditor
         /// En Verlet med en blå ring, mörkare ju närmare betraktaren den är och ljusare ju längre bort, även när den är markerad, och klotrutnätet om det visas. En Verlet som inte är fäst
         /// (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill, och det gör också alltid en tom, utan något inuti
         /// (<paramref name="empty"/>). En fäst (Pinned true) med något inuti, som skålen, ritas bara som en ring utan fyllning. En markerad Verlet fylls gul, fäst eller inte, och behåller sin blå ring. En sammansatt Verlet
-        /// ritas ovanpå det den innehåller (<paramref name="overContents"/>) och fylls därför inte gul, så att innehållet
-        /// syns; markerad får den i stället en gul ring innanför den blå.
+        /// ritas ovanpå det den innehåller (<paramref name="overContents"/>) och fylls därför inte här, så att innehållet
+        /// syns; en som inte är fäst har redan fått sin fyllning, innan innehållet ritades. Är den markerad får den i stället en gul ring innanför den blå.
         /// </summary>
         private void DrawRing(Graphics g, SceneVerlet v, float width, bool overContents = false, bool empty = false)
         {
             var c = _owner.Viewport.ToScreen(v);
             float r = _owner.Viewport.ScreenRadius(v);
             bool selected = _owner.Selection.IsSelectedVerlet(v.Id);
-            if (selected && !overContents)
+            if (!overContents)
             {
-                using var fill = new SolidBrush(ColorScheme.Selected);
-                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
+                if (selected) Fill(g, v, ColorScheme.Selected);
+                else if (!v.Pinned || empty) Fill(g, v, ColorScheme.VerletFill);
             }
-            else if (!v.Pinned || empty)
-            {
-                using var fill = new SolidBrush(ColorScheme.VerletFill);
-                g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
-            }
-            if (selected && overContents)
+            else if (selected)
             {
                 using var inner = new Pen(ColorScheme.Selected, width);
                 float ri = MathF.Max(1f, r - width);
@@ -186,6 +184,15 @@ namespace VerletEditor
             using var pen = new Pen(color, width);
             g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
             if (HasGrid(v)) DrawSphereGrid(g, v, color, back: true);
+        }
+
+        /// <summary>Fyller en Verlet, utan ring.</summary>
+        private void Fill(Graphics g, SceneVerlet v, Color color)
+        {
+            var c = _owner.Viewport.ToScreen(v);
+            float r = _owner.Viewport.ScreenRadius(v);
+            using var fill = new SolidBrush(color);
+            g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
         }
 
         /// <summary>
@@ -204,23 +211,12 @@ namespace VerletEditor
         /// </summary>
         internal bool HasGrid(SceneVerlet v) => v.ShowGrid || _owner.ShowAllGrids && !_enclosed.Contains(v.Id);
 
-        private readonly HashSet<int> _enclosed = [];
+        private HashSet<int> _enclosed = [];
 
         /// <summary>Samlar de Verlets som ligger inuti en omslutande, genom en constraint för inuti eller som dess inre, i alla led.</summary>
         internal void FindEnclosed(Scene scene)
         {
-            _enclosed.Clear();
-            if (!_owner.ShowAllGrids) return;
-            var inside = scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id).ToHashSet();
-            if (inside.Count == 0) return;
-            for (bool found = true; found;)
-            {
-                found = false;
-                foreach (var c in scene.Constraints)
-                    if (c.Type == SceneConstraintType.Inside && inside.Contains(c.B) && _enclosed.Add(c.A)) found |= inside.Add(c.A);
-                foreach (var v in scene.Verlets)
-                    if (v.Parent is int parent && inside.Contains(parent) && _enclosed.Add(v.Id)) found |= inside.Add(v.Id);
-            }
+            _enclosed = _owner.ShowAllGrids ? SceneComposites.ContentsOf(scene, scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id)) : [];
         }
 
         /// <summary>Grader mellan breddgraderna och mellan längdgraderna i klotrutnätet.</summary>

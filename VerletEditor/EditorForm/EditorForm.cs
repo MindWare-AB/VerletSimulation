@@ -58,6 +58,7 @@ namespace VerletEditor
             zoomInButton = ZoomButton("zoomInButton", "+", 1, "Zooma in");
             statusStrip.Items.AddRange([zoomOutButton, zoomHost, zoomInButton]);
             InitMousePosition(); // musens position i pixlar och meter, före zoomtexten; se EditorForm.MousePosition.cs
+            InitFrameRate(); // bilder per sekund, mellan musens position och zoomtexten; se EditorForm.FrameRate.cs
             // Statustexten får en fast bredd, det som blir över när zoomtexten och reglaget har fått sin plats, och
             // kortas av med "…" (FitStatusLabel). Med Spring räknade statusraden med hela textens bredd, så att en
             // lång text kunde knuffa ut reglaget eller hamna över det, och då gick det inte att dra i.
@@ -702,7 +703,7 @@ namespace VerletEditor
         private string _statusText = "";
 
         /// <summary>
-        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, musens position, zoomtexten och zoomreglaget,
+        /// Ger statustexten den bredd som blir över i statusraden när de andra delarna, musens position, bilder per sekund, zoomtexten och zoomreglaget,
         /// har fått sin plats, och kortar av texten med "…" om den inte får plats. Statustexten kan därför aldrig
         /// knuffa undan eller täcka reglaget.
         /// </summary>
@@ -748,11 +749,11 @@ namespace VerletEditor
             originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
-            selectAllVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
+            selectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0; // gäller det som är inuti de markerade
             deselectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             deselectAllConstraintsMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
             removeConstraintMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
-            selectAllConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
+            selectAllConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
         }
