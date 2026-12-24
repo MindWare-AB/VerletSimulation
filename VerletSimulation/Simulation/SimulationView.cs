@@ -135,8 +135,8 @@ namespace VerletSimulation
             var all = Simulation.Verlets.SelectMany(v => v.SelfAndDescendants()).Where(v => !Hidden.Contains(v)).ToList();
             var rings = all.Where(Rings.Contains).ToList();
             all.RemoveAll(Rings.Contains);
-            // Behållare och genomskinliga Verlets ritas som trådnät, så att det som ligger inuti syns.
-            var containers = all.Where(v => Containers.Contains(v) || v.IsTransparent).ToList();
+            // Behållare ritas som trådnät, så att det som ligger inuti syns.
+            var containers = all.Where(Containers.Contains).ToList();
 
             // Trådnätens bakre halvor ritas först, så att det som är inuti hamnar framför dem.
             foreach (var container in containers)
@@ -144,7 +144,7 @@ namespace VerletSimulation
 
             // Övriga Verlets sorteras bakifrån och fram, så att närmare klot ritas ovanpå.
             var solids = all
-                .Where(v => !Containers.Contains(v) && !v.IsTransparent)
+                .Where(v => !Containers.Contains(v))
                 .Select(v => (verlet: v, depth: Camera.Depth(v.Position)))
                 .OrderByDescending(x => x.depth);
             foreach (var (verlet, _) in solids)
@@ -294,11 +294,7 @@ namespace VerletSimulation
             const int step = 15; // grader mellan linjerna
             float centerDepth = Camera.Depth(sphere.Position);
 
-            // En genomskinlig Verlet ritas i sin egen färg, en behållare i blått.
-            using var pen = sphere.IsTransparent
-                ? new Pen(Color.FromArgb(backHalf ? 70 : 150, sphere.Color), 1f)
-                : new Pen(backHalf ? Color.FromArgb(45, 110, 150, 220)
-                                   : Color.FromArgb(80, 140, 180, 255), 1f);
+            using var pen = new Pen(backHalf ? Color.FromArgb(45, 110, 150, 220) : Color.FromArgb(80, 140, 180, 255), 1f);
 
             // Sammanhängande segment på rätt halva samlas till polylinjer, som ritas i ett anrop var.
             var run = new List<PointF>(segments + 1);

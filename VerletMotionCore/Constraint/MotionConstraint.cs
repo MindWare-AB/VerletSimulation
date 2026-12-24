@@ -137,46 +137,40 @@ namespace VerletMotionCore
         // Det som är kvar av hoppet till det nya varvet för varje led, som sprids över de närmaste delstegen.
         private readonly Vector3[] _jumpLeft;
 
-        // ---- Styrning efter hastigheten ----
+        // ---- Kroppens riktning ----
 
         /// <summary>
-        /// Om kroppen ska vända sin gångriktning mot hur den rör sig: i varje delsteg vrids rörelsen runt den lodräta
-        /// axeln mot den vågräta delen av kroppens verkliga hastighet, den som fysiken ger och de egna stegen tillsammans, se
-        /// <see cref="SteerTowardsVelocity"/>. Av som standard; editorns Test > Iterate slår på den.
+        /// Om gången ska följa kroppens egen riktning: i varje delsteg mäts hur kroppen är vriden runt den lodräta axeln, och
+        /// ledernas mål och stegen längs filens väg räknas från den riktningen, se <see cref="FollowHeading"/>. Rörelsen
+        /// vrider alltså aldrig kroppen; det gör bara fysiken, till exempel kollisionerna. Av som standard, då riktningen
+        /// alltid är filens; editorns Test > Iterate slår på den.
         /// </summary>
-        public bool FollowVelocity { get; set; }
+        public bool FollowBody { get; set; }
 
         /// <summary>
-        /// Tidskonstanten för vridningen mot hastigheten, i sekunder: på den tiden har 63 % av vinkeln mellan gångriktningen
-        /// och hastigheten vridits bort, så att kroppen vänder mjukt över några steg i stället för direkt.
+        /// Fötternas grepp med <see cref="FollowBody"/>: på så många sekunder bromsas 63 % av den vågräta fart som kroppen
+        /// glider med utöver sina steg, medan den står på något. Se <see cref="Grip"/>. 0 ger inget grepp.
         /// </summary>
-        public const float SteerSeconds = 0.3f;
+        public float GripSeconds { get; set; } = 0.5f;
 
-        /// <summary>
-        /// Den lägsta vågräta fart, i m/s, som kroppen vänder efter. Långsammare behåller den sin senaste riktning, så att
-        /// den inte snurrar runt när den står still och hastighetens riktning bara är brus.
-        /// </summary>
-        public const float MinSteerSpeed = 0.05f;
+        private Vector3 _lastCommon;               // kroppens gemensamma förflyttning i förra delsteget
+        private float _support;                    // hur mycket av tyngden som underlaget bär, utjämnat, 0–1
+        private double _grippedAt = double.NaN;
 
-        /// <summary>
-        /// Tidskonstanten, i sekunder, för medelvärdet av hastigheten som kroppen vänder efter, så att en kort stöt, t.ex.
-        /// när en fot slår i eller ett nytt varv börjar, inte får den att vända.
-        /// </summary>
-        public const float VelocitySeconds = 0.3f;
-
-        /// <summary>
-        /// Den utjämnade vågräta hastigheten, i m/s, som kroppen vänder efter, eller null innan den första har mätts. Kan
-        /// sättas, tillsammans med <see cref="Steer"/>, när ett sparat läge ställs tillbaka.
-        /// </summary>
-        public Vector3? SteerVelocity { get; set; }
+        /// <summary>Det som <see cref="Grip"/> minns mellan delstegen; sparas och ställs tillbaka med <see cref="Steer"/>.</summary>
+        public (Vector3 Common, float Support) GripState
+        {
+            get => (_lastCommon, _support);
+            set => (_lastCommon, _support) = value;
+        }
 
         private float _steer;                  // radianer, se Steer
-        private double _steeredAt = double.NaN; // tiden för det delsteg som kroppen senast vände i
+        private double _steeredAt = double.NaN; // tiden för det delsteg som riktningen senast mättes i
 
         /// <summary>
         /// Hur mycket hela rörelsen är vriden runt den lodräta axeln utöver varvens egen vridning, i radianer, mellan −π och
-        /// π: ledernas mål och förflyttningen längs filens väg vrids lika mycket. Ändras av styrningen efter hastigheten,
-        /// se <see cref="FollowVelocity"/>; kan sättas, t.ex. när ett sparat läge ställs tillbaka.
+        /// π: ledernas mål och förflyttningen längs filens väg vrids lika mycket. Med <see cref="FollowBody"/>
+        /// är det kroppens egen riktning, mätt i varje delsteg; kan sättas, t.ex. när ett sparat läge ställs tillbaka.
         /// </summary>
         public float Steer
         {
@@ -267,8 +261,51 @@ namespace VerletMotionCore
                 if (start.Length() > minTravel && end.Length() > minTravel)
                     _turnPerLoop = Wrap(MathF.Atan2(end.X, end.Z) - MathF.Atan2(start.X, start.Z));
             }
-            if (!float.IsFinite(_turnPerLoop)) _turnPerLoop = 0f;
+            if (!float.IsFinite(_turnPerLoop) || motion.Planar) _turnPerLoop = 0f; // en rörelse i 2D går rakt fram
             if (!float.IsFinite(_loopStep.X) || !float.IsFinite(_loopStep.Z)) _loopStep = Vector3.Zero;
+        }
+
+        /// <summary>
+        /// Tar reda på åt vilket håll en kropp i 2D står när simuleringen byggs, och sätter <see cref="Steer"/> efter det, t.ex.
+        /// när testet byggs om efter att kroppen har vridits runt. Det syns på lederna i <paramref name="bends"/> (A, leden, B) som
+        /// i hela filen är böjda åt samma sida, som knän och fotleder: är alla böjda åt andra sidan är kroppen vänd. Är bara
+        /// några det, som i scener sparade när kroppen gick baklänges, kan de inte byta sida i planet av sig själva. Då ställs
+        /// kroppen i filens första ställning, där den står, med den lägsta punkten på samma höjd.
+        /// </summary>
+        public void AlignAtStart(IEnumerable<(Verlet A, Verlet Joint, Verlet B)> bends)
+        {
+            if (!_motion.Planar || _joints.Any(j => j.InverseMass <= 0f)) return;
+            const float clear = 0.05f; // sinus för en böj som syns tydligt åt en sida
+            var frames = Enumerable.Range(0, _frameCount).Where(f => f % Math.Max(1, _frameCount / 60) == 0).Select(Offsets).ToArray();
+            int same = 0, turned = 0;
+            foreach (var (a, joint, b) in bends)
+            {
+                int ia = Array.IndexOf(_joints, a), ij = Array.IndexOf(_joints, joint), ib = Array.IndexOf(_joints, b);
+                if (ia < 0 && a != _root || ij < 0 && joint != _root || ib < 0 && b != _root) continue;
+                Vector3 In(Vector3[] pose, int i) => i < 0 ? Vector3.Zero : pose[i];
+                var inFile = Array.ConvertAll(frames, p => Side(In(p, ia) - In(p, ij), In(p, ib) - In(p, ij)));
+                int side = inFile.All(s => s > clear) ? 1 : inFile.All(s => s < -clear) ? -1 : 0;
+                float now = Side(a.Position - joint.Position, b.Position - joint.Position) * side;
+                if (now > clear) same++;
+                else if (now < -clear) turned++;
+            }
+            if (turned == 0) return;
+            if (same == 0) { Steer = -MathF.PI; return; }
+
+            float lowest = LowestY;
+            var pose = new Vector3[_joints.Length];
+            Pose(PlayedFrames, pose);
+            for (int i = 0; i < _joints.Length; i++) _joints[i].Position = _root.Position + pose[i];
+            var up = new Vector3(0f, lowest - LowestY, 0f);
+            foreach (var verlet in _joints.Append(_root))
+            {
+                if (verlet.InverseMass > 0f) verlet.Position += up;
+                verlet.PreviousPosition = verlet.Position;
+            }
+
+            // Sinus för vinkeln från u till v sedd från sidan: tecknet säger åt vilken sida leden är böjd.
+            static float Side(Vector3 u, Vector3 v) =>
+                (u.X * v.Y - u.Y * v.X) / MathF.Max(1e-9f, MathF.Sqrt((u.X * u.X + u.Y * u.Y) * (v.X * v.X + v.Y * v.Y)));
         }
 
         /// <summary>
@@ -304,10 +341,11 @@ namespace VerletMotionCore
             int rounds = Math.Max(1, _simulation.SolverIterations);
             float alpha = strength >= 1f ? 1f : 1f - MathF.Pow(1f - strength, 1f / rounds);
 
-            SteerTowardsVelocity();
+            FollowHeading();
             JumpAtNewLoop();
             ContinueJump();
             Walk();
+            Grip();
 
             Targets();
             float wRoot = _root.InverseMass;
@@ -396,49 +434,27 @@ namespace VerletMotionCore
         }
 
         /// <summary>
-        /// Vänder gångriktningen mot kroppens hastighet, en gång per delsteg, när <see cref="FollowVelocity"/> är på.
-        /// Hastigheten är den som kroppen verkligen rör sig med: medelvärdet av rotens och ledernas hastigheter
-        /// (Verlet.Velocity, från förra delsteget), som bara är det fysiken ger, plus de egna stegen längs filens väg, se
-        /// <see cref="Walk"/>. Utan stegen vände kroppen så fort sluttningen bromsade den det minsta, också mitt på skålens
-        /// botten, fast den fortfarande gick framåt. Bara den vågräta delen, x och z, räknas, utjämnad över
-        /// <see cref="VelocitySeconds"/>.
-        /// Gångriktningen är riktningen för varvets steg längs filens väg, med varvets vridning och den nuvarande
-        /// <see cref="Steer"/>. Vinkeln mellan dem minskas med 1 − exp(−delsteg / <see cref="SteerSeconds"/>), så att
-        /// kroppen vänder mjukt. Under <see cref="MinSteerSpeed"/>, eller när filen inte går någonstans, ändras inget,
-        /// och kroppen behåller sin senaste riktning.
+        /// Mäter kroppens riktning en gång per delsteg, när <see cref="FollowBody"/> är på, och sätter <see cref="Steer"/> till
+        /// den: den vridning runt den lodräta axeln som bäst för filens ställning till ledernas verkliga platser, räknat från
+        /// roten med minsta kvadratmetoden över x och z. Målen vrids alltså med kroppen, så att dragningen mot dem inte vrider
+        /// den tillbaka, och stegen går dit kroppen pekar. Medan lederna hoppar till ett nytt varv mäts inget, och inte heller
+        /// om ställningen skiljer sig så mycket att den hellre passar bakvänd; då behålls riktningen.
         /// </summary>
-        private void SteerTowardsVelocity()
+        private void FollowHeading()
         {
             double now = _simulation.Time;
             if (now == _steeredAt) return;
             _steeredAt = now;
-            if (!FollowVelocity || _frameCount <= 1) return;
-
-            Vector3 walk = Flat(Vector3.Transform(_loopStep, Turn(Loop)));
-            if (walk.LengthSquared() < 1e-12f) return;
-
-            Vector3 sum = _root.Velocity;
-            foreach (var joint in _joints) sum += joint.Velocity;
-            Vector3 velocity = Flat(sum / (_joints.Length + 1));
-            float subStep = _simulation.SubStepLength;
-            if (_root.InverseMass > 0f && subStep > 0f) velocity += Flat(PathAt(now) - PathAt(now - subStep)) / subStep;
-            if (SteerVelocity is { } smoothed)
-                velocity = Vector3.Lerp(smoothed, velocity, 1f - MathF.Exp(-subStep / VelocitySeconds));
-            SteerVelocity = velocity;
-            if (!(velocity.Length() >= MinSteerSpeed)) return;
-
-            float error = Wrap(MathF.Atan2(velocity.X, velocity.Z) - MathF.Atan2(walk.X, walk.Z));
-            float share = 1f - MathF.Exp(-_simulation.SubStepLength / SteerSeconds);
-            Steer = _steer + error * share;
-
-            // Stegen pekar nu åt ett annat håll. Farten från fysiken ändras lika mycket åt andra hållet, så att kroppens
-            // verkliga hastighet är densamma före och efter: en vändning ger ingen fart. Annars gick kroppen högre upp på
-            // sluttningen för varje vändning.
-            double rate = _motion.FrameRate > 0 ? _motion.FrameRate : 120;
-            Vector3 turned = Flat(Vector3.Transform(_loopStep, Turn(Loop)));
-            Vector3 change = InPlane(turned - walk) * (float)(rate / _frameCount) * subStep;
-            foreach (var verlet in _joints.Append(_root))
-                if (verlet.InverseMass > 0f) verlet.PreviousPosition += change;
+            if (!FollowBody || _jumpLeft.Any(j => j != Vector3.Zero)) return;
+            Targets();
+            float cross = 0f, dot = 0f;
+            for (int i = 0; i < _joints.Length; i++)
+            {
+                Vector3 target = _targets[i], actual = _joints[i].Position - _root.Position;
+                cross += target.Z * actual.X - target.X * actual.Z;
+                dot += target.X * actual.X + target.Z * actual.Z;
+            }
+            if (dot > 0f) Steer = _steer + MathF.Atan2(cross, dot);
         }
 
         /// <summary>
@@ -454,6 +470,30 @@ namespace VerletMotionCore
             if (_root.InverseMass <= 0f || _frameCount <= 1) return;
             Vector3 move = PathAt(now) - PathAt(now - _simulation.SubStepLength);
             Move(move);
+        }
+
+        /// <summary>
+        /// Fötternas grepp, en gång per delsteg med <see cref="FollowBody"/>: den vågräta delen av kroppens gemensamma
+        /// hastighet, alltså glidningen utöver stegen, krymps med exp(−delsteg / <see cref="GripSeconds"/>), så att kroppen går
+        /// dit den pekar i stället för att glida som på is. Bara så stor del som underlaget bär: i fritt fall ökar farten
+        /// nedåt med hela gravitationen och då finns inget grepp. Alla Verlets bromsas lika mycket, så att ingen vrids.
+        /// </summary>
+        private void Grip()
+        {
+            double now = _simulation.Time;
+            if (now == _grippedAt) return;
+            _grippedAt = now;
+            float subStep = _simulation.SubStepLength, fall = -_simulation.Gravity.Y * subStep * subStep;
+            if (!FollowBody || !(GripSeconds > 0f) || !(fall > 0f)) return;
+            Vector3 momentum = Momentum(out float mass);
+            if (!(mass > 0f)) return;
+            Vector3 common = momentum / mass;
+            float carried = Math.Clamp(1f + (common.Y - _lastCommon.Y) / fall, 0f, 1f);
+            _lastCommon = common;
+            _support += (carried - _support) * (1f - MathF.Exp(-subStep / 0.1f));
+            Vector3 slowed = Flat(common) * ((1f - MathF.Exp(-subStep / GripSeconds)) * _support);
+            foreach (var verlet in _joints.Append(_root))
+                if (verlet.InverseMass > 0f) verlet.PreviousPosition += slowed;
         }
 
         /// <summary>Flyttar roten och alla rörliga leder, både position och förra position.</summary>
@@ -483,16 +523,8 @@ namespace VerletMotionCore
         private Vector3 PathOf(long played)
         {
             long loop = LoopOf(played);
-            return InPlane(LoopStart(loop) + Vector3.Transform(RootAt(FrameOf(played)), Turn(loop)));
+            return LoopStart(loop) + Vector3.Transform(RootAt(FrameOf(played)), Turn(loop));
         }
-
-        /// <summary>
-        /// En rörelse i planet z = 0 (SceneMotion.Planar), som KeepInPlane håller kroppen i, hålls där även när den vrids
-        /// runt Y-axeln av <see cref="Steer"/>: z tas bort, så att den vridna ställningen och vägen ses från sidan. Utan det
-        /// pekade målen och hoppet till ett nytt varv ut ur planet, och KeepInPlane tryckte tillbaka lederna med stötar på
-        /// tiotals m/s. Andra rörelser ändras inte.
-        /// </summary>
-        private Vector3 InPlane(Vector3 v) => _motion.Planar ? new Vector3(v.X, v.Y, 0f) : v;
 
         /// <summary>
         /// När ett nytt varv börjar flyttas varje led direkt lika mycket som dess mål flyttas från sista bildrutan
@@ -644,7 +676,7 @@ namespace VerletMotionCore
             int frame = FrameOf(played);
             var current = Offsets(frame);
             var turn = Turn(loop);
-            for (int i = 0; i < pose.Length; i++) pose[i] = InPlane(Vector3.Transform(current[i], turn));
+            for (int i = 0; i < pose.Length; i++) pose[i] = Vector3.Transform(current[i], turn);
         }
 
         /// <summary>Vridningen för ett varv kring den lodräta axeln, plus styrningens vridning, se <see cref="Steer"/>.</summary>
@@ -713,6 +745,9 @@ namespace VerletMotionCore
             _walkedAt = double.NaN;
             _dampedAt = double.NaN;
             _steeredAt = double.NaN;
+            _grippedAt = double.NaN;
+            _lastCommon = Vector3.Zero;
+            _support = 0f;
             _endAt = double.NaN;
             Array.Clear(_jumpLeft);
         }

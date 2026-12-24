@@ -537,8 +537,7 @@ namespace VerletEditor
                 Radius = radius,
                 Mass = root?.Mass ?? top.Sum(v => v.Mass),
                 Color = root?.Color ?? SceneRenderer.CompositeColor,
-                Pinned = root?.Pinned ?? false,
-                Transparent = root?.Transparent ?? false
+                Pinned = root?.Pinned ?? false
             };
 
             var idMap = new Dictionary<int, int>();

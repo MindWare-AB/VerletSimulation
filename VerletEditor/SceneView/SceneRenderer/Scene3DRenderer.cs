@@ -22,7 +22,7 @@ namespace VerletEditor
         private readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false);
 
         /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
-        private readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected);
+        private readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid);
 
         private readonly SceneView _owner;
         private readonly List<Solid> _solids = [];
@@ -181,9 +181,10 @@ namespace VerletEditor
                 byId[v.Id] = v;
                 bool selected = _owner.Selection.IsSelectedVerlet(v.Id);
                 var color = Linear(selected ? ColorScheme.Selected : v.Pinned ? ColorScheme.Verlet : ColorScheme.VerletFill);
-                if (!hollow.Contains(v.Id)) _solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, v.ShowGrid));
-                else if (v.Pinned) _bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected));
-                else _glass.Add(new Shell(position, v.Radius, color, selected));
+                bool grid = _owner.Renderer.HasGrid(v);
+                if (!hollow.Contains(v.Id)) _solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid));
+                else if (v.Pinned) _bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid));
+                else _glass.Add(new Shell(position, v.Radius, color, selected, grid));
             }
 
             float thread = 0.75f * _owner.DeviceDpi / 96f / viewport.PixelsPerMeter;
@@ -356,6 +357,7 @@ namespace VerletEditor
                         int end = x + 1;
                         while (end < _width && _hit[y * _width + end] == hit) end++;
                         ShadeBowl(_bowls[-hit - 1], y, x, end);
+                        if (_bowls[-hit - 1].Grid) DrawBowlGrid(_bowls[-hit - 1], y, x, end);
                         x = end - 1;
                         continue;
                     }
@@ -377,7 +379,7 @@ namespace VerletEditor
                 normal = Vector3.Normalize(from - u * Vector3.Dot(from, u)) - u * ((s.RadiusB - s.RadiusA) / length);
             }
             normal = Vector3.Normalize(normal);
-            var color = s.Grid && OnGrid(normal, s.RadiusA * _scale) ? Linear(ColorScheme.VerletNear) : s.Color;
+            var color = s.Grid ? Vector3.Lerp(s.Color, GridColor, GridAt(normal, s.RadiusA * _scale)) : s.Color;
             float facing = Vector3.Dot(normal, _light);
             float light = facing > 0f ? facing * LightAt(point, normal) : 0f;
             // Himmelsljus uppifrån, ett svagt ljus från betraktaren, och en blänkande punkt.
@@ -388,18 +390,43 @@ namespace VerletEditor
             return Pack(color * (ambient + 0.85f * light) + new Vector3(0.35f * shine * MathF.Min(1f, light * 2f)));
         }
 
+        private static readonly Vector3 GridColor = Linear(ColorScheme.VerletNear);
+
         /// <summary>
-        /// Om punkten på ett klot, sett från dess mitt, ligger på dess klotrutnät (SceneVerlet.ShowGrid): bredd- och
-        /// längdgrader var 15:e grad med polerna på y-axeln, som i 2D. <paramref name="radius"/> är klotets radie i pixlar.
+        /// Hur mycket av pixeln på ett klot, i riktningen <paramref name="normal"/> från dess mitt, som täcks av en linje i
+        /// dess klotrutnät (SceneVerlet.ShowGrid), 0–1: bredd- och längdgrader var 15:e grad med polerna på y-axeln, som i
+        /// 2D. <paramref name="radius"/> är klotets radie i pixlar. Där linjerna ligger för tätt, vid polerna och på små
+        /// klot, tonas de bort.
         /// </summary>
-        private bool OnGrid(Vector3 normal, float radius)
+        private float GridAt(Vector3 normal, float radius)
         {
             const float step = MathF.PI / 12f;
             Vector3 n = _owner.Viewport.FromScreenAxes(normal);
-            float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z), half = 0.8f * _owner.DeviceDpi / 96f * _scale / (_owner.Viewport.PixelsPerMeter * radius);
+            float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z), half = 0.5f * _owner.DeviceDpi / 96f * _scale / _owner.Viewport.PixelsPerMeter;
             float latitude = MathF.Atan2(n.Y, ring) / step, longitude = MathF.Atan2(n.Z, n.X) / step;
-            return MathF.Abs(latitude - MathF.Round(latitude)) * step < half ||
-                   MathF.Abs(longitude - MathF.Round(longitude)) * step * ring < half && ring > 0.05f;
+            float latitudeGap = step * radius, longitudeGap = latitudeGap * ring; // pixlar mellan två linjer
+            float a = Cover(latitude, latitudeGap), b = Cover(longitude, longitudeGap);
+            return MathF.Max(a, b);
+
+            float Cover(float line, float gap)
+            {
+                float covered = half + 0.5f - MathF.Abs(line - MathF.Round(line)) * gap;
+                if (covered <= 0f) return 0f;
+                return MathF.Min(1f, covered) * Math.Clamp((gap / half - 4f) / 8f, 0f, 1f);
+            }
+        }
+
+        /// <summary>Klotrutnätet på insidan av en skål, på en rad pixlar som redan har fått skålens färg.</summary>
+        private void DrawBowlGrid(in Shell bowl, int y, int from, int to)
+        {
+            float py = (_originY - y - 0.5f) / _scale, radius = bowl.Radius * _scale;
+            for (int x = from; x < to; x++)
+            {
+                int p = y * _width + x;
+                var point = new Vector3((x + 0.5f - _originX) / _scale, py, _depth[p]);
+                float line = GridAt((point - bowl.Center) / bowl.Radius, radius);
+                if (line > 0f) _pixels[p] = Pack(Vector3.Lerp(Unpack(_pixels[p]), GridColor, 0.8f * line));
+            }
         }
 
         /// <summary>
@@ -500,11 +527,19 @@ namespace VerletEditor
                         if (inside <= 0f) continue;
                         float nz = MathF.Sqrt(inside);
                         int p = y * _width + x;
+                        if (shell.Grid && shell.Center.Z - nz * shell.Radius > _depth[p])
+                        {
+                            // Rutnätets baksida, svagare, som syns genom glaset.
+                            float behind = GridAt(new Vector3(nx, ny, -nz), r);
+                            if (behind > 0f) _pixels[p] = Pack(Vector3.Lerp(Unpack(_pixels[p]), GridColor, 0.3f * behind));
+                        }
                         if (shell.Center.Z + nz * shell.Radius < _depth[p]) continue; // något står framför
                         float rim = (1f - nz) * (1f - nz);
                         float shine = MathF.Pow(MathF.Max(0f, nx * half.X + ny * half.Y + nz * half.Z), 90f) * 0.2f;
                         float alpha = (shell.Selected ? 0.18f : 0.05f) + 0.5f * rim * rim;
-                        _pixels[p] = Pack(Unpack(_pixels[p]) * (1f - alpha) + shell.Color * alpha + new Vector3(shine));
+                        var through = Unpack(_pixels[p]) * (1f - alpha) + shell.Color * alpha + new Vector3(shine);
+                        if (shell.Grid) through = Vector3.Lerp(through, GridColor, 0.8f * GridAt(new Vector3(nx, ny, nz), r));
+                        _pixels[p] = Pack(through);
                     }
             });
         }

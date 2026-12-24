@@ -249,7 +249,7 @@ namespace VerletMotionCore
         /// ben, stag, vinklar och kollisioner har sista ordet. Null om roten inte finns i simuleringen.
         /// </summary>
         public static MotionConstraint? DriveTowardsMotion(Simulation simulation, Scene scene, Dictionary<string, int> joints,
-                                                      SceneMotion motion, float strength)
+                                                      SceneMotion motion, float strength, bool free = false)
         {
             if (Find(simulation, scene, joints[SceneMotion.RootName]) is not { } root) return null;
             var driven = joints.Where(kv => kv.Key != SceneMotion.RootName)
@@ -258,9 +258,14 @@ namespace VerletMotionCore
                 .Select(j => (j.name, j.verlet!))
                 .ToList();
             var drive = new MotionConstraint(simulation, motion, root, driven) { Strength = strength };
+            drive.AlignAtStart(scene.Constraints.Where(c => c.Type == SceneConstraintType.Angle && c.Joint != null)
+                .Select(c => (Find(simulation, scene, c.A), Find(simulation, scene, c.Joint!.Value), Find(simulation, scene, c.B)))
+                .Where(c => c.Item1 != null && c.Item2 != null && c.Item3 != null).Select(c => (c.Item1!, c.Item2!, c.Item3!)));
             simulation.Constraints.Insert(0, drive);
-            // En rörelse i 2D hålls i planet där kroppen står, med en constraint sist i varje varv; se KeepInPlane.
-            if (motion.Planar) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)], root.Position.Z));
+            // En rörelse i 2D hålls i planet där kroppen står, med en constraint sist i varje varv; se KeepInPlane. En fri
+            // kropp hålls inte: då kan kollisioner vrida den, och gången följer den, se MotionConstraint.FollowBody.
+            drive.FollowBody = free;
+            if (motion.Planar && !free) simulation.Constraints.Add(new KeepInPlane([.. drive.Body.Select(b => b.Verlet)], root.Position.Z));
             // Sist: tar bort hastigheten som ett hopp till ett nytt varv annars ger lederna; se MotionConstraint.SettleAfterJump.
             simulation.Constraints.Add(drive.CreateSettle());
             return drive;
@@ -280,7 +285,7 @@ namespace VerletMotionCore
                 if (MotionConstraints.MotionOf(constraint) is not { } motion || constraint.Joints is not { } joints
                     || !joints.TryGetValue(SceneMotion.RootName, out int root) || scene.Find(root) == null) continue;
                 var present = joints.Where(kv => scene.Find(kv.Value) != null).ToDictionary(kv => kv.Key, kv => kv.Value);
-                if (DriveTowardsMotion(simulation, scene, present, motion, MotionConstraints.StrengthOf(constraint)) is not { } drive) continue;
+                if (DriveTowardsMotion(simulation, scene, present, motion, MotionConstraints.StrengthOf(constraint), free: true) is not { } drive) continue;
                 // Styrkan och dämpningen läses från rörelsen i scenen i varje delsteg, så att en ändring gäller direkt.
                 drive.Settings = constraint;
                 built.Add((constraint, drive));

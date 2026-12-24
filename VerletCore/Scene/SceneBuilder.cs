@@ -15,13 +15,14 @@ namespace VerletCore
             var verlets = new List<Verlet>();
             foreach (var v in scene.Verlets)
             {
-                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsPinned = v.Pinned, IsTransparent = v.Transparent };
+                var verlet = new Verlet(v.X, v.Y, v.Z, v.Radius, v.Mass, v.Color) { IsPinned = v.Pinned };
                 verlets.Add(verlet);
                 byId[v.Id] = verlet;
             }
 
             var constraints = new List<Constraint>();
-            var containers = new HashSet<Verlet>();
+            // En Verlet med inre Verlets är också en behållare, även utan en constraint för inuti.
+            var containers = scene.Verlets.Where(v => v.Parent is int p && byId.ContainsKey(p)).Select(v => byId[v.Parent!.Value]).ToHashSet();
             foreach (var c in scene.Constraints)
             {
                 Verlet a = byId[c.A], b = byId[c.B];

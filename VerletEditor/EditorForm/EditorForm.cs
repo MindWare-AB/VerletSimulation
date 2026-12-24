@@ -37,32 +37,27 @@ namespace VerletEditor
         // till en TrackBar direkt i statusraden, som inte går att bygga.
         private readonly TrackBar zoomTrackBar;
         private readonly ToolStripControlHost zoomHost;
+        // Knapparna på var sida om reglaget, som ändrar zoomen ett steg.
+        private readonly ToolStripButton zoomOutButton, zoomInButton;
 
         /// <param name="scenePath">En scenfil att öppna från start, eller null för en tom scen.</param>
         public EditorForm(string? scenePath = null)
         {
             InitializeComponent();
 
-            zoomTrackBar = new TrackBar { AutoSize = false, Name = "zoomTrackBar", Size = new Size(160, 22), TickStyle = TickStyle.None };
+            zoomTrackBar = new TrackBar { AutoSize = false, Name = "zoomTrackBar", Size = new Size(320, 22), TickStyle = TickStyle.None };
             zoomHost = new ToolStripControlHost(zoomTrackBar)
             {
                 AutoSize = false,
                 Name = "zoomHost",
-                Size = new Size(160, 22),
-                // Ingen ToolTipText här: statusradens egen tooltip för platsen kunde visas ovanpå reglaget. Texten
-                // sitter i stället som en vanlig tooltip på själva reglaget, se zoomToolTip nedan.
+                Size = new Size(320, 22),
+                // Ingen hjälptext, varken här, på reglaget eller på knapparna: den lade sig ovanpå dem.
                 AutoToolTip = false
             };
-            statusStrip.Items.Add(zoomHost);
+            zoomOutButton = ZoomButton("zoomOutButton", "−", -1, "Zooma ut");
+            zoomInButton = ZoomButton("zoomInButton", "+", 1, "Zooma in");
+            statusStrip.Items.AddRange([zoomOutButton, zoomHost, zoomInButton]);
             InitMousePosition(); // musens position i pixlar och meter, före zoomtexten; se EditorForm.MousePosition.cs
-            components ??= new System.ComponentModel.Container(); // tas bort med formuläret, se Dispose
-            // ShowAlways: utan den visas tooltipen bara när editorn är det aktiva fönstret, och inte om man nyss har
-            // klickat i ett annat fönster.
-            var zoomToolTip = new ToolTip(components) { ShowAlways = true };
-            zoomToolTip.SetToolTip(zoomTrackBar, "Zoom: dra åt höger för att förstora vyn och åt vänster för att förminska den.");
-            // Ett klick döljer en tooltip tills pekaren har lämnat kontrollen; startas den om när knappen släpps visas
-            // den igen medan pekaren står kvar på reglaget.
-            zoomTrackBar.MouseUp += (_, _) => { zoomToolTip.Active = false; zoomToolTip.Active = true; };
             // Statustexten får en fast bredd, det som blir över när zoomtexten och reglaget har fått sin plats, och
             // kortas av med "…" (FitStatusLabel). Med Spring räknade statusraden med hela textens bredd, så att en
             // lång text kunde knuffa ut reglaget eller hamna över det, och då gick det inte att dra i.
@@ -97,6 +92,7 @@ namespace VerletEditor
             testIterateMenuItem.Click += (_, _) => StartSceneTest();
             InitSceneTest();
             show3DMenuItem.CheckedChanged += (_, _) => sceneView.Show3D = show3DMenuItem.Checked;
+            showGridMenuItem.CheckedChanged += (_, _) => sceneView.ShowAllGrids = showGridMenuItem.Checked;
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
@@ -250,6 +246,8 @@ namespace VerletEditor
                 SetScrollBar(vScrollBar, sceneView.ViewCenter.Y, visible.Height);
                 zoomTrackBar.Value = Math.Clamp((int)MathF.Round(MathF.Log2(sceneView.Zoom) * ZoomTicksPerDoubling),
                                                 zoomTrackBar.Minimum, zoomTrackBar.Maximum);
+                zoomOutButton.Enabled = zoomTrackBar.Value > zoomTrackBar.Minimum;
+                zoomInButton.Enabled = zoomTrackBar.Value < zoomTrackBar.Maximum;
                 string zoomText = $"Zoom {sceneView.Zoom * 100f:0} %";
                 if (zoomLabel.Text != zoomText)
                 {
@@ -261,6 +259,44 @@ namespace VerletEditor
             {
                 _updatingControls = false;
             }
+        }
+
+        /// <summary>
+        /// En knapp i statusraden som flyttar zoomreglaget ett steg, <paramref name="step"/>: ett klick är ett steg, och hålls
+        /// knappen nere fortsätter den efter en kort stund.
+        /// </summary>
+        private ToolStripButton ZoomButton(string name, string text, int step, string accessibleName)
+        {
+            var button = new ToolStripButton(text)
+            {
+                Name = name, DisplayStyle = ToolStripItemDisplayStyle.Text, AutoToolTip = false, AccessibleName = accessibleName
+            };
+            components ??= new System.ComponentModel.Container();
+            var repeat = new System.Windows.Forms.Timer(components);
+            bool repeated = false;
+            void Step() => zoomTrackBar.Value = Math.Clamp(zoomTrackBar.Value + step, zoomTrackBar.Minimum, zoomTrackBar.Maximum);
+            button.MouseDown += (_, e) =>
+            {
+                repeated = false;
+                if (e.Button != MouseButtons.Left) return;
+                repeat.Interval = 400;
+                repeat.Start();
+            };
+            button.MouseUp += (_, _) => repeat.Stop();
+            button.MouseLeave += (_, _) => repeat.Stop();
+            repeat.Tick += (_, _) =>
+            {
+                if (!button.Enabled || MouseButtons != MouseButtons.Left) { repeat.Stop(); return; }
+                repeated = true;
+                repeat.Interval = 80;
+                Step();
+            };
+            button.Click += (_, _) =>
+            {
+                if (!repeated) Step(); // släpps knappen efter att ha hållits nere är stegen redan tagna
+                repeated = false;
+            };
+            return button;
         }
 
         private void SetScrollBar(ScrollBar bar, float center, float visible)

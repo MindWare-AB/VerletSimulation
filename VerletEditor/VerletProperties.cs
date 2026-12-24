@@ -49,19 +49,11 @@ namespace VerletEditor
         }
 
         [Category("Egenskaper"), DisplayName("Pinned"), RefreshProperties(RefreshProperties.All)] // Mass döljs eller visas
-        [Description("En fäst (pinned) Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. Den ritas som en blå ring utan fyllning, och en Verlet som inte är fäst fylls med ljusare blått inom den blå ringen; gult när den är markerad. Hette förut Heavy; äldre scenfiler med \"heavy\" läses fortfarande in.")]
+        [Description("En fäst (pinned) Verlet påverkas varken av gravitation, kollisioner eller constraints och rör sig därför aldrig i simuleringen. En fäst Verlet med något inuti ritas som en blå ring utan fyllning. En tom Verlet, och en som inte är fäst, fylls med ljusare blått; gult när den är markerad. Hette förut Heavy; äldre scenfiler med \"heavy\" läses fortfarande in.")]
         public bool Pinned
         {
             get => _verlet.Pinned;
             set => _verlet.Pinned = value;
-        }
-
-        [Category("Egenskaper"), DisplayName("Transparent")]
-        [Description("En genomskinlig Verlet ritas bara som en kantlinje utan fyllning i simuleringens egen vy, så att det som ligger inuti syns. I editorn ritas alla Verlets som ringar utan fyllning, så där gör den ingen skillnad. Påverkar inte själva simuleringen.")]
-        public bool Transparent
-        {
-            get => _verlet.Transparent;
-            set => _verlet.Transparent = value;
         }
 
         [Category("Egenskaper"), DisplayName("Visa rutnät")]

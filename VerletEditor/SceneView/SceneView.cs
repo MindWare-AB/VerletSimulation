@@ -54,6 +54,26 @@ namespace VerletEditor
 
         private bool _show3D;
 
+        /// <summary>
+        /// View > Show Grid: alla Verlets får ett klotrutnät, i 2D och 3D, utom de som ligger inuti en omslutande Verlet, alltså
+        /// gubbens leder; där räcker rutnätet på den omslutande, se SceneRenderer.HasGrid. När den är av avgör varje Verlets egen egenskap,
+        /// SceneVerlet.ShowGrid, som inte ändras av menyvalet.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowAllGrids
+        {
+            get => _showAllGrids;
+            set
+            {
+                if (value == _showAllGrids) return;
+                _showAllGrids = value;
+                Invalidate();
+            }
+        }
+
+        private bool _showAllGrids;
+
         protected override void Dispose(bool disposing)
         {
             if (disposing) _renderer?.Dispose();

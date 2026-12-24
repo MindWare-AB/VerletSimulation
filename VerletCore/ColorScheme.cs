@@ -9,10 +9,10 @@ namespace VerletCore
     /// </summary>
     public static class ColorScheme
     {
-        /// <summary>Ringen runt en Verlet: blå, mitt på djupet i scenen, se <see cref="VerletAt"/>.</summary>
+        /// <summary>Ringen runt en Verlet: blå, på samma djup som origo, se <see cref="VerletAt"/>.</summary>
         public static readonly Color Verlet = Color.FromArgb(0, 0, 255);
 
-        /// <summary>Ringen runt den Verlet som är närmast betraktaren, mörkblå, och runt den som är längst bort, ljusblå.</summary>
+        /// <summary>Ringen runt en Verlet långt framför origo, mot betraktaren, mörkblå, och långt bakom, ljusblå.</summary>
         public static readonly Color VerletNear = Color.FromArgb(0, 0, 80), VerletFar = Color.FromArgb(70, 130, 255);
 
         /// <summary>
@@ -28,7 +28,7 @@ namespace VerletCore
             return Color.FromArgb(Mix(Verlet.R, to.R), Mix(Verlet.G, to.G), Mix(Verlet.B, to.B));
         }
 
-        /// <summary>Fyllningen i en Verlet som inte är fäst (Pinned false): ljusare blå. En fäst Verlet fylls inte.</summary>
+        /// <summary>Fyllningen i en Verlet som inte är fäst (Pinned false) eller som är tom: ljusare blå. En fäst Verlet med något inuti fylls inte.</summary>
         public static readonly Color VerletFill = Color.FromArgb(120, 160, 255);
 
         /// <summary>Det som är markerat, en Verlet eller en constraint, så länge det är markerat: gul.</summary>

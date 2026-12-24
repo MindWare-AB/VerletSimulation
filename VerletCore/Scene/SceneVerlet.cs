@@ -48,12 +48,6 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// En genomskinlig Verlet ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns.
-        /// Påverkar bara hur den ritas, inte simuleringen. Saknas fältet i en äldre scenfil är det false.
-        /// </summary>
-        public bool Transparent { get; set; }
-
-        /// <summary>
         /// Id för den sammansatta Verlet som den här Verleten ingår i, eller null. En sammansatt Verlet
         /// är en vanlig Verlet, en ring, som de Verlets som pekar på den ligger inuti. Simuleringen
         /// bryr sig inte om fältet, utan använder bara Verlets och constraints; editorn behandlar den
@@ -101,6 +95,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Transparent = Transparent, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid };
     }
 }

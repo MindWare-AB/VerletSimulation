@@ -46,13 +46,5 @@ namespace VerletEditor
             get => verlet.Pinned;
             set => verlet.Pinned = value;
         }
-
-        [Category("Ny Verlet"), DisplayName("Transparent")]
-        [Description("Om nästa nya Verlet ska vara genomskinlig: den ritas bara som en kantlinje utan fyllning, så att det som ligger inuti syns.")]
-        public bool Transparent
-        {
-            get => verlet.Transparent;
-            set => verlet.Transparent = value;
-        }
     }
 }

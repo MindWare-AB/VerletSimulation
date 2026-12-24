@@ -27,6 +27,7 @@ namespace VerletEditor
 
             // Med View > Show 3D ritas Verlets och constraints som solida former; det som är text och tecken ritas ovanpå.
             bool solid = _owner.Show3D && _owner.Scene != null;
+            if (_owner.Scene != null) FindEnclosed(_owner.Scene);
             if (solid) (_scene3D ??= new Scene3DRenderer(_owner)).Paint(g);
 
             DrawAxes(g);
@@ -37,7 +38,6 @@ namespace VerletEditor
             var containers = _owner.Scene.ContainerIds();
             containers.ExceptWith(composites); // en sammansatt Verlet ritas som en ring, inte som en behållare
             float width = LineWidth;
-            MeasureDepth(composites, containers);
 
             // Först det som inte ingår i en sammansatt Verlet, sedan de inre, så att det en sammansatt
             // Verlet innehåller syns ovanpå det som ligger bakom den. Sist ringarna runt de sammansatta.
@@ -127,7 +127,7 @@ namespace VerletEditor
 
         /// <summary>
         /// Ritar Verlets: behållare först, de största längst bak, och sedan övriga, sorterade efter den dolda koordinaten.
-        /// Alla ritas som ringar utan fyllning, se <see cref="DrawRing"/>.
+        /// De övriga har inget i sig, är tomma, och fylls alltid, se <see cref="DrawRing"/>.
         /// </summary>
         private void DrawVerlets(Graphics g, IEnumerable<SceneVerlet> verlets, HashSet<int> containers, float width)
         {
@@ -135,44 +135,33 @@ namespace VerletEditor
             foreach (var v in list.Where(v => containers.Contains(v.Id)).OrderByDescending(v => v.Radius))
                 DrawRing(g, v, width);
             foreach (var v in list.Where(v => !containers.Contains(v.Id)).OrderBy(v => _owner.Viewport.NearDepth(v.Position)))
-                DrawRing(g, v, 1.5f * _owner.DeviceDpi / 96f);
+                DrawRing(g, v, 1.5f * _owner.DeviceDpi / 96f, empty: true);
         }
 
-        /// <summary>Så stor skillnad i djup, i meter, som minst behövs för hela skalan från mörkblå till ljusblå.</summary>
-        private const float MinimumDepthSpan = 1f;
-
-        // Mitten av djupet i scenen, mot betraktaren, och halva dess omfång; se MeasureDepth.
-        private float _middleDepth, _halfDepth = MinimumDepthSpan / 2f;
+        /// <summary>Så långt från origo på djupet, i meter, som ringen har kommit halvvägs till den mörkaste eller ljusaste blå.</summary>
+        private const float HalfShadeDepth = 1f;
 
         /// <summary>
-        /// Mäter hur djup scenen är i den nuvarande vyn, från mitten av den bortersta Verleten till mitten av den närmaste,
-        /// så att ringarnas nyans visar djupet (<see cref="ColorScheme.VerletAt"/>). Står allt på samma djup blir allt
-        /// vanligt blått, och en liten skillnad syns lite, se <see cref="MinimumDepthSpan"/>. Behållare, som skålen, räknas
-        /// inte med, eftersom deras mitt kan ligga långt från det som är i dem.
+        /// Ringens färg efter Verletens djup i den nuvarande vyn, räknat från scenens origo: vanligt blå där, mörkare närmare
+        /// betraktaren och ljusare längre bort (<see cref="ColorScheme.VerletAt"/>). Skalan är fast, så att färgen bara ändras
+        /// när Verleten själv rör sig på djupet eller vyn vrids. Förut gick den från den bortersta till den närmaste Verleten,
+        /// och då bytte även det som stod still färg när något annat rörde sig. Skillnaden syns mest nära origo och tar
+        /// aldrig slut längre bort.
         /// </summary>
-        private void MeasureDepth(HashSet<int> composites, HashSet<int> containers)
+        private Color RingColor(SceneVerlet v)
         {
-            float near = float.MinValue, far = float.MaxValue;
-            foreach (var v in _owner.Scene!.Verlets)
-            {
-                if (!v.Enclosing && (composites.Contains(v.Id) || containers.Contains(v.Id))) continue;
-                float depth = _owner.Viewport.NearDepth(v.Position);
-                near = MathF.Max(near, depth);
-                far = MathF.Min(far, depth);
-            }
-            if (near < far) near = far = 0f; // bara behållare
-            _middleDepth = (near + far) / 2f;
-            _halfDepth = MathF.Max(near - far, MinimumDepthSpan) / 2f;
+            float depth = _owner.Viewport.NearDepth(v.Position) - _owner.Viewport.NearDepth(Vector3.Zero);
+            return ColorScheme.VerletAt(depth / (MathF.Abs(depth) + HalfShadeDepth));
         }
 
         /// <summary>
         /// En Verlet med en blå ring, mörkare ju närmare betraktaren den är och ljusare ju längre bort, även när den är markerad, och klotrutnätet om det visas. En Verlet som inte är fäst
-        /// (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill; en fäst (Pinned true) ritas bara som en ring
-        /// utan fyllning. En markerad Verlet fylls gul, fäst eller inte, och behåller sin blå ring. En sammansatt Verlet
+        /// (Pinned false) fylls med en ljusare blå, ColorScheme.VerletFill, och det gör också alltid en tom, utan något inuti
+        /// (<paramref name="empty"/>). En fäst (Pinned true) med något inuti, som skålen, ritas bara som en ring utan fyllning. En markerad Verlet fylls gul, fäst eller inte, och behåller sin blå ring. En sammansatt Verlet
         /// ritas ovanpå det den innehåller (<paramref name="overContents"/>) och fylls därför inte gul, så att innehållet
         /// syns; markerad får den i stället en gul ring innanför den blå.
         /// </summary>
-        private void DrawRing(Graphics g, SceneVerlet v, float width, bool overContents = false)
+        private void DrawRing(Graphics g, SceneVerlet v, float width, bool overContents = false, bool empty = false)
         {
             var c = _owner.Viewport.ToScreen(v);
             float r = _owner.Viewport.ScreenRadius(v);
@@ -182,7 +171,7 @@ namespace VerletEditor
                 using var fill = new SolidBrush(ColorScheme.Selected);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
             }
-            else if (!v.Pinned)
+            else if (!v.Pinned || empty)
             {
                 using var fill = new SolidBrush(ColorScheme.VerletFill);
                 g.FillEllipse(fill, c.X - r, c.Y - r, 2 * r, 2 * r);
@@ -193,10 +182,10 @@ namespace VerletEditor
                 float ri = MathF.Max(1f, r - width);
                 g.DrawEllipse(inner, c.X - ri, c.Y - ri, 2 * ri, 2 * ri);
             }
-            var color = ColorScheme.VerletAt((_owner.Viewport.NearDepth(v.Position) - _middleDepth) / _halfDepth);
+            var color = RingColor(v);
             using var pen = new Pen(color, width);
             g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-            if (v.ShowGrid) DrawSphereGrid(g, v, color, back: true);
+            if (HasGrid(v)) DrawSphereGrid(g, v, color, back: true);
         }
 
         /// <summary>
@@ -207,6 +196,32 @@ namespace VerletEditor
         internal bool IsVisible(SceneConstraint constraint) =>
             _owner.VisibleConstraintTypes.Contains(constraint.Type) ||
             (_owner.Adding.Picking._pendingFirst != null && constraint.Type == _owner.Adding.Picking._pendingConstraint && constraint.Involves(_owner.Adding.Picking._pendingFirst.Id));
+
+        /// <summary>
+        /// Om Verleten ritas med klotrutnät: när dess egen egenskap är på, eller när View > Show Grid är på och den inte
+        /// ligger inuti en omslutande Verlet (<see cref="SceneVerlet.Enclosing"/>), som gubbens leder. Gäller både 2D och 3D;
+        /// <see cref="FindEnclosed"/> anropas en gång per bild.
+        /// </summary>
+        internal bool HasGrid(SceneVerlet v) => v.ShowGrid || _owner.ShowAllGrids && !_enclosed.Contains(v.Id);
+
+        private readonly HashSet<int> _enclosed = [];
+
+        /// <summary>Samlar de Verlets som ligger inuti en omslutande, genom en constraint för inuti eller som dess inre, i alla led.</summary>
+        internal void FindEnclosed(Scene scene)
+        {
+            _enclosed.Clear();
+            if (!_owner.ShowAllGrids) return;
+            var inside = scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id).ToHashSet();
+            if (inside.Count == 0) return;
+            for (bool found = true; found;)
+            {
+                found = false;
+                foreach (var c in scene.Constraints)
+                    if (c.Type == SceneConstraintType.Inside && inside.Contains(c.B) && _enclosed.Add(c.A)) found |= inside.Add(c.A);
+                foreach (var v in scene.Verlets)
+                    if (v.Parent is int parent && inside.Contains(parent) && _enclosed.Add(v.Id)) found |= inside.Add(v.Id);
+            }
+        }
 
         /// <summary>Grader mellan breddgraderna och mellan längdgraderna i klotrutnätet.</summary>
         private const int SphereGridDegrees = 15;

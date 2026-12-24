@@ -38,7 +38,7 @@ namespace VerletEditor
         /// </summary>
         private sealed record SceneTestSnapshot(string SceneJson, VerletSimulation.Simulation Simulation,
                                                 VerletSimulation.SimulationState State, bool Dirty, float Zoom, Vector2 Center,
-                                                Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, Vector3? Velocity, bool Released)> Steers);
+                                                Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, (System.Numerics.Vector3, float) Grip, bool Released)> Steers);
 
         private SceneTest? _sceneTest;
         private SceneTestSnapshot? _sceneTestSnapshot;
@@ -155,7 +155,7 @@ namespace VerletEditor
         private void SaveSceneTestSnapshot(SceneTest test) =>
             _sceneTestSnapshot = new SceneTestSnapshot(_scene.ToJson(), test.Simulation, test.Simulation.SaveState(), _dirty,
                                                        sceneView.Zoom, sceneView.ViewCenter,
-                                                       test.Drives, test.Drives.ToDictionary(d => d.Key, d => (d.Value.Steer, d.Value.SteerVelocity, d.Value.Released)));
+                                                       test.Drives, test.Drives.ToDictionary(d => d.Key, d => (d.Value.Steer, d.Value.GripState, d.Value.Released)));
 
         /// <summary>
         /// Bygger simuleringen ur editorns scen som den är nu, med kollisionerna från <see cref="TestCollisions"/>.
@@ -195,10 +195,7 @@ namespace VerletEditor
         private Dictionary<int, MotionConstraint> AddMotionConstraints(VerletSimulation.Simulation simulation)
         {
             var motions = MotionConstraints.In(_scene).ToList();
-            var drives = TestScene.AddMotionConstraints(simulation, _scene).ToDictionary(b => motions.IndexOf(b.Source), b => b.Drive);
-            // Kroppen vänder gångriktningen mjukt mot sin hastighet, den svarta pilen; se MotionConstraint.FollowVelocity.
-            foreach (var drive in drives.Values) drive.FollowVelocity = true;
-            return drives;
+            return TestScene.AddMotionConstraints(simulation, _scene).ToDictionary(b => motions.IndexOf(b.Source), b => b.Drive);
         }
 
         /// <summary>Ett steg med timern: simuleringen går fram den tid som har gått, högst 1/30 s.</summary>
@@ -332,7 +329,7 @@ namespace VerletEditor
                 drive.Settings = index >= 0 && index < motions.Count ? motions[index] : null;
                 // Kroppen går åt det håll den gick när läget sparades, se MotionConstraint.Steer, och en rörelse som har
                 // stängts av efteråt är på igen, se ReleaseMotion.
-                (drive.Steer, drive.SteerVelocity, drive.Released) = snapshot.Steers.GetValueOrDefault(index);
+                (drive.Steer, drive.GripState, drive.Released) = snapshot.Steers.GetValueOrDefault(index);
             }
             _steppedSinceSnapshot = false;
 

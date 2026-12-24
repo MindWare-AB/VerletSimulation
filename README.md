@@ -22,8 +22,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.8
+## Nytt i version 4.9
 
-I VerletEditor: View > Show 3D ritar Verlets som klot och fast avstånd som cylindrar, med ljus och skuggor, och zoomen går upp till 102 400 %.
+I VerletEditor: gubben går i kroppens egen riktning och rör sig fritt efter kollisionerna, View > Show Grid ger rutnät på alla Verlets i 2D och 3D, och zoomreglaget är bredare med knappar för − och +.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
