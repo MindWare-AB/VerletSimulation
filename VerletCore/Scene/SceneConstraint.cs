@@ -43,7 +43,7 @@ namespace VerletCore
         // ---- Rörelse (SceneConstraintType.Motion) ----
 
         /// <summary>
-        /// Rörelsedatan för en rörelse: skelettet och alla bildrutor, som VerletMotionCore läser som en SceneMotion. Den
+        /// Rörelsedatan för en rörelse: skelettet och alla bildrutor, som läses som en SceneMotion. Den
         /// ändras inte efter att constrainten har skapats; skalan, lederna, styrkan och dämpningen står i egna fält.
         /// Används inte för de andra typerna.
         /// </summary>

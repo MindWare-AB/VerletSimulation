@@ -13,7 +13,7 @@ namespace VerletEditor
         /// </summary>
         private sealed class SceneTest
         {
-            public required VerletSimulation.Simulation Simulation { get; init; }
+            public required Simulation Simulation { get; init; }
 
             /// <summary>Editorns Verlets som simuleringen byggdes ur, i samma ordning som simuleringens.</summary>
             public required List<SceneVerlet> Targets { get; set; }
@@ -36,8 +36,8 @@ namespace VerletEditor
         /// Verlets, deras positioner, radier och övriga egenskaper, och alla constraints; simuleringens tillstånd, med
         /// varje Verlets position, förra position och hastighet och tiden; om scenen var ändrad; och vyns zoom och mitt.
         /// </summary>
-        private sealed record SceneTestSnapshot(string SceneJson, VerletSimulation.Simulation Simulation,
-                                                VerletSimulation.SimulationState State, bool Dirty, float Zoom, Vector2 Center,
+        private sealed record SceneTestSnapshot(string SceneJson, Simulation Simulation,
+                                                SimulationState State, bool Dirty, float Zoom, Vector2 Center,
                                                 Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, (System.Numerics.Vector3, float) Grip, bool Released)> Steers,
                                                 IReadOnlyDictionary<int, System.Numerics.Vector3>? Velocities, Dictionary<int, SceneFacing.State> Facing);
 
@@ -177,7 +177,7 @@ namespace VerletEditor
             try
             {
                 var built = SceneBuilder.Build(_scene);
-                var simulation = new VerletSimulation.Simulation();
+                var simulation = new Simulation();
                 simulation.Verlets.AddRange(built.Verlets);
                 simulation.Constraints.AddRange(built.Constraints);
                 if (!TestCollisions.Install(simulation, _scene))
@@ -198,7 +198,7 @@ namespace VerletEditor
         /// rörelsens skala, styrka och dämpning, och flyttar kroppen framåt längs filens väg; se
         /// <see cref="TestScene.AddMotionConstraints"/>. En rörelse vars rot inte längre finns får ingen.
         /// </summary>
-        private Dictionary<int, MotionConstraint> AddMotionConstraints(VerletSimulation.Simulation simulation)
+        private Dictionary<int, MotionConstraint> AddMotionConstraints(Simulation simulation)
         {
             var motions = MotionConstraints.In(_scene).ToList();
             return TestScene.AddMotionConstraints(simulation, _scene).ToDictionary(b => motions.IndexOf(b.Source), b => b.Drive);

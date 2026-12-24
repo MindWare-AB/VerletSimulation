@@ -19,7 +19,7 @@ namespace VerletCore
         /// <summary>
         /// Rörelsen för en kropp: A är kroppens omslutande Verlet och B dess rot-Verlet. Constrainten håller rörelsefilen
         /// (Motion), vilken Verlet varje led är (Joints), skalan, styrkan på dragningen och dämpningen. SceneBuilder bygger
-        /// den som en SceneOnlyConstraint, som inte gör något; i testerna blir den en MotionConstraint i VerletMotionCore.
+        /// den som en SceneOnlyConstraint, som inte gör något; i testerna blir den en MotionConstraint.
         /// </summary>
         Motion
     }
