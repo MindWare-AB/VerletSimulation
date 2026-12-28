@@ -58,7 +58,9 @@ namespace VerletCore
         // Om Shift hölls nere när vänster knapp trycktes och någon lyssnar på ShiftDragged.
         private bool _shiftDrag;
 
-        private const int DragThreshold = 4;     // pixlar innan ett klick räknas som drag
+        // Hur långt musen får röra sig, i pixlar, innan ett klick räknas som drag. Följer skärmens skalning, som i VerletEditor:
+        // med 300 % är 4 pixlar så lite att nästan varje klick blev ett drag.
+        private int DragThreshold => 4 * DeviceDpi / 96;
         private const float RotateSpeed = 0.008f; // radianer per pixel
         private Point _mouseDownAt;
         private Point _lastMouse;

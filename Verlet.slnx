@@ -6,4 +6,5 @@
   <Project Path="VerletSimulation/VerletSimulation.csproj">
     <BuildType Project="Release" />
   </Project>
+  <Project Path="VerletTest/VerletTest.csproj" />
 </Solution>
