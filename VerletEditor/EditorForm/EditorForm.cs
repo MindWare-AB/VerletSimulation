@@ -66,7 +66,8 @@ namespace VerletEditor
             testIterateMenuItem.Click += (_, _) => StartSceneTest();
             InitSceneTest();
             show3DMenuItem.CheckedChanged += (_, _) => sceneView.Show3D = show3DMenuItem.Checked;
-            showGridMenuItem.CheckedChanged += (_, _) => sceneView.ShowAllGrids = showGridMenuItem.Checked;
+            showGrid2DMenuItem.CheckedChanged += (_, _) => sceneView.ShowPlaneGrid = showGrid2DMenuItem.Checked;
+            showGridMenuItem.CheckedChanged += (_, _) => sceneView.ShowSphereGrids = showGridMenuItem.Checked;
             showDirectionMenuItem.CheckedChanged += (_, _) => sceneView.ShowDirection = showDirectionMenuItem.Checked;
             showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();

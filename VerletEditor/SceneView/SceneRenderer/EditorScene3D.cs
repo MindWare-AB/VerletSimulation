@@ -20,6 +20,7 @@ namespace VerletEditor
         public bool IsVisible(SceneConstraint constraint) => owner.Renderer.IsVisible(constraint);
         public bool HasGrid(SceneVerlet verlet) => owner.Renderer.HasGrid(verlet);
         public float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => owner.Facing.YawOf(verlet, byId);
+        public IReadOnlyList<BackdropLine> BackdropLines => owner.Renderer.PlaneGridLines();
         public void Invalidate() => owner.Invalidate();
     }
 }

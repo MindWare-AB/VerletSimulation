@@ -20,8 +20,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.16
+## Nytt i version 4.17
 
-I VerletSimulation krockar gubbarna med varandra med hela kroppen, 3D-vyn ritas på grafikkortet, och menyn View växlar mellan 2D och 3D.
+Editorn har två rutnät i menyn View: Show Grid 2D visar vyns plan, och Show Grid 3D visar ett rutnät på varje Verlet som har andra inuti sig. En ändrad egenskap gäller bara den valda Verleten.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

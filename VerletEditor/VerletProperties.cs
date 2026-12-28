@@ -56,15 +56,6 @@ namespace VerletEditor
             set => _verlet.Pinned = value;
         }
 
-        [Category("Egenskaper"), DisplayName("Visa rutnät")]
-        [Description("Ritar ett klotrutnät på Verletens yta, med längd- och breddgrader kring y-axeln, som vrids med kameran, så att det syns från vilket håll Verleten visas. Av som standard. Sparas med scenen och påverkar inte simuleringen.")]
-        [DefaultValue(false)]
-        public bool ShowGrid
-        {
-            get => _verlet.ShowGrid;
-            set => _verlet.ShowGrid = value;
-        }
-
         [Category("Texture"), DisplayName("Texture"), DefaultValue(null)]
         [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. Påverkar inte simuleringen.")]
         [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
@@ -75,6 +66,7 @@ namespace VerletEditor
         }
 
         [Category("Position"), DisplayName("x (m)")]
+        [Description("Mittpunkten i meter. Bara den valda Verleten flyttas, inte de som ligger inuti den. Dra den med musen för att ta med dem.")]
         public float X
         {
             get => _verlet.X;

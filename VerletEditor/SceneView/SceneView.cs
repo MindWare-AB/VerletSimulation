@@ -20,7 +20,7 @@ namespace VerletEditor
             set
             {
                 _scene = value;
-                Composites.ResetCompositePositions();
+                Composites.KeepAsIs(); // scenen visas som den är sparad
                 Adding.CancelPending();
                 Selection.Selected = null;
                 Viewport.ResetRotation();
@@ -55,24 +55,42 @@ namespace VerletEditor
         private bool _show3D;
 
         /// <summary>
-        /// View > Show Grid: alla Verlets får ett klotrutnät, i 2D och 3D, utom de som ligger inuti en omslutande Verlet, alltså
-        /// gubbens leder; där räcker rutnätet på den omslutande, se SceneRenderer.HasGrid. När den är av avgör varje Verlets egen egenskap,
-        /// SceneVerlet.ShowGrid, som inte ändras av menyvalet.
+        /// View > Show Grid 2D: ett rutnät i vyns plan, xy i From Side och xz i From Top, med rutor som är ungefär en tiondel av vyn, bakom allt i scenen, se
+        /// SceneRenderer.PlaneGridLines. Av från start och sparas inte.
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool ShowAllGrids
+        public bool ShowPlaneGrid
         {
-            get => _showAllGrids;
+            get => _showPlaneGrid;
             set
             {
-                if (value == _showAllGrids) return;
-                _showAllGrids = value;
+                if (value == _showPlaneGrid) return;
+                _showPlaneGrid = value;
                 Invalidate();
             }
         }
 
-        private bool _showAllGrids;
+        private bool _showPlaneGrid;
+
+        /// <summary>
+        /// View > Show Grid 3D: klotrutnätet ritas på de Verlets som har andra Verlets inuti sig, i 2D och 3D, se SceneRenderer.HasGrid.
+        /// Av från start, och sparas inte.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowSphereGrids
+        {
+            get => _showSphereGrids;
+            set
+            {
+                if (value == _showSphereGrids) return;
+                _showSphereGrids = value;
+                Invalidate();
+            }
+        }
+
+        private bool _showSphereGrids;
 
         /// <summary>
         /// View > Show Direction: den svarta pilen med hastighetens x, y och z ritas under Test > Iterate, se
@@ -187,11 +205,13 @@ namespace VerletEditor
         /// Anropas när Verletarnas positioner eller radier har ändrats utifrån, t.ex. av ett simuleringssteg i
         /// huvudfönstret: de sammansatta Verlets följer sina inre i stället för att flytta dem, vyn zoomar ut om
         /// något hamnar utanför, och vyn och egenskapsfönstrets koordinater ritas om. Scenen räknas inte som
-        /// ändrad av vyn; det sköter den som anropar.
+        /// ändrad av vyn; det sköter den som anropar. Med <paramref name="keep"/> visas allt precis som det är, till exempel
+        /// ett sparat läge, och de sammansatta Verlets följer inte sina inre.
         /// </summary>
-        public void PositionsChanged()
+        public void PositionsChanged(bool keep = false)
         {
-            Composites.ResetCompositePositions();
+            if (keep) Composites.KeepAsIs();
+            else Composites.ResetCompositePositions();
             Viewport.GrowToFit();
             Invalidate();
         }
@@ -216,10 +236,13 @@ namespace VerletEditor
         /// </summary>
         public void ScaleContents(SceneVerlet verlet, float factor) => Composites.ScaleContents(verlet, factor);
 
-        /// <summary>Anropas av panelen när något ändrats utanför vyn, t.ex. en position.</summary>
+        /// <summary>
+        /// Anropas när en egenskap har ändrats i egenskapsfönstret, t.ex. en position. Bara den valda Verleten ändras: varken
+        /// de som ligger inuti den eller de som den ligger i, se SceneComposites.KeepAsIs.
+        /// </summary>
         public void OnEdited()
         {
-            Composites.SyncComposites(); // en sammansatt Verlet som fått ny position tar med sig sina inre
+            Composites.KeepAsIs();
             Viewport.GrowToFit();
             Invalidate();
         }

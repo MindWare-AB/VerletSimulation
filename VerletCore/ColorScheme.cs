@@ -58,6 +58,9 @@ namespace VerletCore
         /// <summary>Bakgrunden i editorns vy: mellangrå, så att den blå färgen syns tydligt utan att de ljusa färgerna försvinner.</summary>
         public static readonly Color Background = Color.FromArgb(140, 140, 140);
 
+        /// <summary>Rutnätet i View > Show Grid 2D, lite mörkare än bakgrunden, och linjerna genom origo, ännu mörkare.</summary>
+        public static readonly Color PlaneGrid = Color.FromArgb(108, 108, 108), PlaneGridAxis = Color.FromArgb(75, 75, 75);
+
         /// <summary>Insidan av en skål i View > Show 3D: ljusgrå, innan ljuset och rutnätet.</summary>
         public static readonly Color Bowl3D = Color.FromArgb(205, 208, 215);
 

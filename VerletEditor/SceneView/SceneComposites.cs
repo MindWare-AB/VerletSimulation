@@ -86,7 +86,7 @@ namespace VerletEditor
 
         /// <summary>
         /// Ändrar radien för bara <paramref name="verlet"/>, se <see cref="AllowedRadius"/>. Dess inre Verlets behåller sin
-        /// storlek och sina positioner. En omslutande Verlet minns den valda radien (<see cref="SceneVerlet.MinRadius"/>),
+        /// storlek och sina positioner, och den som den ligger i ändras inte heller. En omslutande Verlet minns den valda radien (<see cref="SceneVerlet.MinRadius"/>),
         /// så att <see cref="FitEnclosing"/> inte krymper den igen; görs den så liten som möjligt glöms den.
         /// </summary>
         internal void SetRadius(SceneVerlet verlet, float radius)
@@ -98,7 +98,7 @@ namespace VerletEditor
                 float needed = NeededRadius(verlet);
                 verlet.MinRadius = needed > 0f && radius > needed * (1f + 1e-5f) ? radius : null;
             }
-            SyncComposites(); // en omslutande Verlet utanför får sin storlek efter den nya radien
+            KeepAsIs(); // varken det som ligger inuti eller en omslutande Verlet utanför ändras
         }
 
         /// <summary>
@@ -166,13 +166,50 @@ namespace VerletEditor
         }
 
         /// <summary>
+        /// En egenskap hos en Verlet har ändrats, till exempel positionen eller radien i egenskapsfönstret, eller en scen har
+        /// öppnats: allt annat ligger kvar som det är. De inre flyttas inte efter den ändrade, och de omslutande runt den får
+        /// inte ny storlek eller plats, varken nu eller när något annat flyttas senare; se <see cref="FitEnclosing"/>.
+        /// </summary>
+        internal void KeepAsIs()
+        {
+            _compositePositions.Clear();
+            _fitted.Clear();
+            if (_owner.Scene == null) return;
+            var composites = CompositeIds();
+            foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id))) _compositePositions[v] = v.Position;
+            var children = _owner.Scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value);
+            foreach (var v in _owner.Scene.Verlets.Where(v => v.Enclosing)) _fitted[v] = ContentsAround(v, children[v.Id]);
+        }
+
+        /// <summary>
+        /// Hur de närmaste inre låg i varje omslutande Verlet, räknat från dess mitt, och hur stora de var, när den senast fick
+        /// sin storlek eller lämnades som den var.
+        /// </summary>
+        private readonly Dictionary<SceneVerlet, List<(int Id, Vector3 Offset, float Radius)>> _fitted = new(ReferenceEqualityComparer.Instance);
+
+        private static List<(int Id, Vector3 Offset, float Radius)> ContentsAround(SceneVerlet enclosing, IEnumerable<SceneVerlet> inner) =>
+            [.. inner.Select(v => (v.Id, v.Position - enclosing.Position, v.Radius))];
+
+        /// <summary>Om de inre ligger som förut i den omslutande, bortsett från avrundningar när hela kroppen har flyttats.</summary>
+        private bool IsUnchanged(SceneVerlet enclosing, IEnumerable<SceneVerlet> inner)
+        {
+            const float tolerance = 1e-4f;
+            if (!_fitted.TryGetValue(enclosing, out var before)) return false;
+            var now = ContentsAround(enclosing, inner);
+            return now.Count == before.Count && now.Zip(before).All(p => p.First.Id == p.Second.Id
+                && Vector3.DistanceSquared(p.First.Offset, p.Second.Offset) <= tolerance * tolerance
+                && MathF.Abs(p.First.Radius - p.Second.Radius) <= tolerance);
+        }
+
+        /// <summary>
         /// Håller varje omslutande Verlet (<see cref="SceneVerlet.Enclosing"/>) så liten som möjligt: den minsta
         /// ringen som helt omsluter dess inre Verlets, med radierna medräknade, som har en constraint inuti mot den. Har
         /// en större radie valts för den (<see cref="SceneVerlet.MinRadius"/>) behåller den den radien.
         /// De innersta räknas först, så att en omslutande Verlet inuti en annan har sin nya storlek när den yttre
         /// räknas. Dess inre flyttas inte: positionen sparas som den senaste, så att <see cref="SyncComposites"/>
         /// inte tar den nya mittpunkten för ett drag. Anropas efter varje flytt, så att ringen följer kroppen när den
-        /// ändras, t.ex. av Iterate.
+        /// ändras, t.ex. av Iterate. En vars inre ligger som förut i den lämnas som den är, så att en position eller radie som
+        /// har ställts för hand, se <see cref="KeepAsIs"/>, finns kvar tills kroppen i den ändras.
         /// </summary>
         internal void FitEnclosing()
         {
@@ -187,11 +224,13 @@ namespace VerletEditor
             }
             foreach (var enclosing in _owner.Scene.Verlets.Where(v => v.Enclosing && children[v.Id].Any()).OrderByDescending(Depth).ToList())
             {
+                if (IsUnchanged(enclosing, children[enclosing.Id])) continue;
                 var (center, radius) = SceneRoot.Enclosing(children[enclosing.Id]);
                 if (radius <= 0f) continue;
                 enclosing.Position = center;
                 enclosing.Radius = MathF.Max(radius, enclosing.MinRadius ?? 0f);
                 _compositePositions[enclosing] = center;
+                _fitted[enclosing] = ContentsAround(enclosing, children[enclosing.Id]);
             }
         }
 

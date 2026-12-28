@@ -115,6 +115,7 @@ namespace VerletCore
 
             BuildShadowMap();
             Bands(_height, (from, to) => { Trace(from, to); Shade(from, to); });
+            DrawBackdrop(factor);
             Smooth();
             foreach (var shell in _glass.OrderBy(s => s.Center.Z)) DrawGlass(shell);
 
@@ -347,6 +348,37 @@ namespace VerletCore
             }
         }
 
+        /// <summary>
+        /// Vyns streck på bakgrunden, <see cref="IScene3DView.BackdropLines"/>: varje pixel på strecket där inget annat syns blir
+        /// mörkare, så att bakgrundens toning är kvar.
+        /// </summary>
+        private void DrawBackdrop(int factor)
+        {
+            var lines = _owner.BackdropLines;
+            if (lines.Count == 0) return;
+            int thick = Math.Max(1, (int)MathF.Round(_owner.DeviceDpi / 96f / factor));
+            var background = Linear(ColorScheme.Background);
+            foreach (var line in lines.OrderBy(l => l.IsAxis))
+            {
+                float share = Linear(line.IsAxis ? ColorScheme.PlaneGridAxis : ColorScheme.PlaneGrid).X / background.X;
+                Vector2 a = new Vector2(line.A.X, line.A.Y) / factor, b = new Vector2(line.B.X, line.B.Y) / factor, d = b - a;
+                bool flat = MathF.Abs(d.X) >= MathF.Abs(d.Y);
+                if (flat ? a.X > b.X : a.Y > b.Y) (a, b) = (b, a);
+                float start = flat ? a.X : a.Y, end = flat ? b.X : b.Y, slope = flat ? d.Y / d.X : d.X / d.Y;
+                int size = flat ? _width : _height;
+                for (int i = Math.Max(0, (int)start); i < Math.Min(size, end); i++)
+                {
+                    int j = (int)MathF.Floor((flat ? a.Y : a.X) + (i + 0.5f - start) * slope - (thick - 1) / 2f);
+                    for (int k = j; k < j + thick; k++)
+                    {
+                        int x = flat ? i : k, y = flat ? k : i;
+                        if (x < 0 || y < 0 || x >= _width || y >= _height || _hit[y * _width + x] != 0) continue;
+                        _pixels[y * _width + x] = Pack(background * (1.25f - 0.5f * y / _height) * share);
+                    }
+                }
+            }
+        }
+
         private int ShadeSolid(in Solid s, Vector3 point)
         {
             Vector3 normal, surface = s.Color;
@@ -420,7 +452,7 @@ namespace VerletCore
 
         /// <summary>
         /// Hur mycket av pixeln på ett klot, i riktningen <paramref name="normal"/> från dess mitt, som täcks av en linje i
-        /// dess klotrutnät (SceneVerlet.ShowGrid), 0–1: bredd- och längdgrader var 15:e grad med polerna på y-axeln, som i
+        /// dess klotrutnät (IScene3DView.HasGrid), 0–1: bredd- och längdgrader var 15:e grad med polerna på y-axeln, som i
         /// 2D. <paramref name="radius"/> är klotets radie i pixlar. Där linjerna ligger för tätt, vid polerna och på små
         /// klot, tonas de bort.
         /// </summary>

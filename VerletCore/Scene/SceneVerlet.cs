@@ -81,13 +81,6 @@ namespace VerletCore
         public bool Locked { get; set; }
 
         /// <summary>
-        /// Ritar ett klotrutnät på Verletens yta i VerletEditor, med längd- och breddgrader kring y-axeln, som vrids med
-        /// kameran. Påverkar bara hur den ritas, inte simuleringen. Skrivs bara när det är true; saknas det är det false.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool ShowGrid { get; set; }
-
-        /// <summary>
         /// Bildfilen med texturen som klotet ritas med i 3D i VerletEditor, eller null för den vanliga färgen, som
         /// <see cref="SceneConstraint.Texture"/>.
         /// </summary>
@@ -102,6 +95,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, ShowGrid = ShowGrid, Texture = Texture };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture };
     }
 }

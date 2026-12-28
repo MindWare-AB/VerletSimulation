@@ -346,7 +346,7 @@ namespace VerletEditor
 
             sceneView.Velocities = snapshot.Velocities;
             sceneView.Facing.Restore(snapshot.Facing);
-            sceneView.PositionsChanged();
+            sceneView.PositionsChanged(keep: true);
             sceneView.Zoom = snapshot.Zoom;
             sceneView.ViewCenter = snapshot.Center;
             _dirty = snapshot.Dirty;

@@ -88,6 +88,7 @@ namespace VerletEditor
             undoViewSeparator = new ToolStripSeparator();
             viewSeparator = new ToolStripSeparator();
             show3DMenuItem = new ToolStripMenuItem();
+            showGrid2DMenuItem = new ToolStripMenuItem();
             showGridMenuItem = new ToolStripMenuItem();
             showDistanceMenuItem = new ToolStripMenuItem();
             showInsideMenuItem = new ToolStripMenuItem();
@@ -354,7 +355,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showDirectionMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showDirectionMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -447,11 +448,17 @@ namespace VerletEditor
             show3DMenuItem.Name = "show3DMenuItem";
             show3DMenuItem.Text = "Show &3D";
             // 
+            // showGrid2DMenuItem
+            // 
+            showGrid2DMenuItem.CheckOnClick = true;
+            showGrid2DMenuItem.Name = "showGrid2DMenuItem";
+            showGrid2DMenuItem.Text = "Show Grid &2D";
+            // 
             // showGridMenuItem
             // 
             showGridMenuItem.CheckOnClick = true;
             showGridMenuItem.Name = "showGridMenuItem";
-            showGridMenuItem.Text = "Show &Grid";
+            showGridMenuItem.Text = "Show &Grid 3D";
             // 
             // showDistanceMenuItem
             //
@@ -664,6 +671,7 @@ namespace VerletEditor
         private ToolStripSeparator undoViewSeparator;
         private ToolStripSeparator viewSeparator;
         private ToolStripMenuItem show3DMenuItem;
+        private ToolStripMenuItem showGrid2DMenuItem;
         private ToolStripMenuItem showGridMenuItem;
         private ToolStripMenuItem showDistanceMenuItem;
         private ToolStripMenuItem showInsideMenuItem;

@@ -220,7 +220,7 @@ namespace VerletCore
 
         bool IScene3DView.IsVisible(SceneConstraint constraint) => ShowConstraints && constraint.Type == SceneConstraintType.Distance;
 
-        bool IScene3DView.HasGrid(SceneVerlet verlet) => verlet.ShowGrid;
+        bool IScene3DView.HasGrid(SceneVerlet verlet) => false; // bara i editorn, med View > Show Grid 3D
 
         float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Facing.YawOf(verlet, byId);
 

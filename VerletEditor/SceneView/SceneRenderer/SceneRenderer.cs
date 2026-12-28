@@ -27,8 +27,9 @@ namespace VerletEditor
 
             // Med View > Show 3D ritas Verlets och constraints som solida former; det som är text och tecken ritas ovanpå.
             bool solid = _owner.Show3D && _owner.Scene != null;
-            if (_owner.Scene != null) FindEnclosed(_owner.Scene);
+            _withContents = _owner.ShowSphereGrids && _owner.Scene != null ? [.. _owner.Composites.CompositeIds(), .. _owner.Scene.ContainerIds()] : [];
             if (solid) (_scene3D ??= new Scene3DRenderer(new EditorScene3D(_owner))).Paint(g);
+            else if (_owner.ShowPlaneGrid) DrawPlaneGrid(g);
 
             DrawAxes(g);
             if (_owner.Scene == null) return;
@@ -205,19 +206,12 @@ namespace VerletEditor
             (_owner.Adding.Picking._pendingFirst != null && constraint.Type == _owner.Adding.Picking._pendingConstraint && constraint.Involves(_owner.Adding.Picking._pendingFirst.Id));
 
         /// <summary>
-        /// Om Verleten ritas med klotrutnät: när dess egen egenskap är på, eller när View > Show Grid är på och den inte
-        /// ligger inuti en omslutande Verlet (<see cref="SceneVerlet.Enclosing"/>), som gubbens leder. Gäller både 2D och 3D;
-        /// <see cref="FindEnclosed"/> anropas en gång per bild.
+        /// Om Verleten ritas med klotrutnät: när View > Show Grid 3D är på och den har andra Verlets inuti sig, som
+        /// dess inre (Parent) eller genom en constraint för inuti. En tom Verlet är bara en boll. Gäller både 2D och 3D.
         /// </summary>
-        internal bool HasGrid(SceneVerlet v) => v.ShowGrid || _owner.ShowAllGrids && !_enclosed.Contains(v.Id);
+        internal bool HasGrid(SceneVerlet v) => _withContents.Contains(v.Id);
 
-        private HashSet<int> _enclosed = [];
-
-        /// <summary>Samlar de Verlets som ligger inuti en omslutande, genom en constraint för inuti eller som dess inre, i alla led.</summary>
-        internal void FindEnclosed(Scene scene)
-        {
-            _enclosed = _owner.ShowAllGrids ? SceneComposites.ContentsOf(scene, scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id)) : [];
-        }
+        private HashSet<int> _withContents = []; // tom när menyvalet är av; samlas en gång per bild
 
         /// <summary>Grader mellan breddgraderna och mellan längdgraderna i klotrutnätet.</summary>
         private const int SphereGridDegrees = 15;
@@ -226,7 +220,7 @@ namespace VerletEditor
         private const int SphereGridSegments = 72;
 
         /// <summary>
-        /// Klotrutnätet på en Verlet med Visa rutnät (SceneVerlet.ShowGrid): breddgrader var 15:e grad och längdgrader var
+        /// Klotrutnätet på en Verlet, se <see cref="HasGrid"/>: breddgrader var 15:e grad och längdgrader var
         /// 15:e grad, med polerna på y-axeln, på klotets yta i scenen och vridna med kameran. Den del som vetter mot
         /// betraktaren ritas heldragen; baksidan, som syns genom en genomskinlig Verlet eller behållare, ritas svagare när
         /// <paramref name="back"/> är satt och annars inte alls, eftersom en fylld Verlet döljer den. Ritas inte när

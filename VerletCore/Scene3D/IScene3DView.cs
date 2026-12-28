@@ -47,6 +47,9 @@ namespace VerletCore
         /// <summary>Hur mycket texturen är vriden runt den lodräta axeln, se <see cref="SceneFacing"/>.</summary>
         float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId);
 
+        /// <summary>Streck på bakgrunden, bakom allt i scenen, som editorns View > Show Grid 2D. Ritas bara på processorn.</summary>
+        IReadOnlyList<BackdropLine> BackdropLines => [];
+
         void Invalidate();
     }
 }
