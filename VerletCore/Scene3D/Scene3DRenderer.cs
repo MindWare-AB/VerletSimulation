@@ -425,7 +425,7 @@ namespace VerletCore
         private Vector3 CoatAt(Coat coat, Vector3 normal, float radius, Vector3 selected, bool inside = false)
         {
             Vector3 n = FromScreenAxes(normal);
-            n = new Vector3(n.X * coat.Turn.X - n.Z * coat.Turn.Y, n.Y, n.X * coat.Turn.Y + n.Z * coat.Turn.X);
+            n = new Vector3(Vector3.Dot(n, coat.Right), Vector3.Dot(n, Vector3.Cross(coat.Front, coat.Right)), Vector3.Dot(n, coat.Front));
             float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z);
             float around = MathF.Atan2(n.X, inside ? -n.Z : n.Z) / (2f * MathF.PI), down = MathF.Atan2(ring, n.Y) / MathF.PI;
             float dense = coat.Repeat * coat.Texture.Width / (2f * MathF.PI * radius * MathF.Max(0.3f, MathF.Abs(normal.Z)) * MathF.Max(0.2f, ring));

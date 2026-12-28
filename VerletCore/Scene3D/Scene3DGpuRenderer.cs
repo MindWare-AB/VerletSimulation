@@ -155,6 +155,7 @@ namespace VerletCore
             Uniform("uColor", Linear(ColorScheme.Background));
             _gl.Uniform2(At("uSize"), _width, _height);
             glDrawArrays(Triangles, 0, 3);
+            if (DrawBackdrop()) Upload(light, out depth, out shadowDepth); // strecken låg i formernas buffert
 
             glEnable(DepthTest);
             glClear(DepthBit);
@@ -220,7 +221,25 @@ namespace VerletCore
             }
         }
 
-        private void DrawFlat(IReadOnlyList<FlatShape> shapes, Size size, bool soft)
+        /// <summary>
+        /// Vyns streck på bakgrunden, <see cref="IScene3DView.BackdropLines"/>, i scenens bild innan formerna ritas. Falskt om det inte finns
+        /// några. Bilden har sin översta rad först, så höjden räknas från andra hållet, och strecken har inget nummer som form.
+        /// </summary>
+        private bool DrawBackdrop()
+        {
+            var lines = _owner.BackdropLines;
+            if (lines.Count == 0) return false;
+            float width = MathF.Max(1f, MathF.Round(_owner.DeviceDpi / 96f));
+            PointF Turned(PointF p) => new(p.X, _height - p.Y);
+            _gl.DrawBuffers(1, [ColorAttachment]);
+            DrawFlat([.. lines.OrderBy(l => l.IsAxis).Select(l =>
+                FlatShape.Line(Turned(l.A), Turned(l.B), width, l.IsAxis ? ColorScheme.PlaneGridAxis : ColorScheme.PlaneGrid))],
+                new Size(_width, _height), soft: false, backdrop: true);
+            _gl.DrawBuffers(2, [ColorAttachment, ColorAttachment + 1]);
+            return true;
+        }
+
+        private void DrawFlat(IReadOnlyList<FlatShape> shapes, Size size, bool soft, bool backdrop = false)
         {
             if (shapes.Count == 0 || size.Width <= 0 || size.Height <= 0) return;
             const int numbers = 12, stride = numbers * sizeof(float);
@@ -238,6 +257,7 @@ namespace VerletCore
             Use(_flatProgram);
             _gl.Uniform2(At("uSize"), size.Width, size.Height);
             _gl.Uniform1i(At("uSoft"), soft ? 1 : 0);
+            _gl.Uniform1i(At("uBackdrop"), backdrop ? 1 : 0);
             _gl.BindVertexArray(_shapeArray);
             _gl.BindBuffer(ArrayBuffer, _shapeBuffer);
             _gl.BufferData(ArrayBuffer, shapes.Count * stride, _data, StreamDraw);
@@ -284,10 +304,10 @@ namespace VerletCore
             {
                 if (!IsFinite(s.A, s.RadiusA) || !IsFinite(s.B, s.RadiusB)) continue;
                 var texture = TextureOf(s);
-                var place = s.Coat is { } coat ? new Vector4(coat.Turn, 0f, coat.Repeat) : s.Skin is { } skin ? new Vector4(skin.Front, skin.Repeat) : default;
+                var place = s.Coat is { } coat ? new Vector4(coat.Right, coat.Repeat) : s.Skin is { } skin ? new Vector4(skin.Front, skin.Repeat) : default;
                 bool selected = s.Coat?.Selected ?? s.Skin?.Selected ?? false;
                 Add(new Vector4(s.A, s.RadiusA), new Vector4(s.B, s.RadiusB), new Vector4(s.Color, s.IsSphere ? 0f : 1f), place,
-                    new Vector4(s.Skin?.Right ?? default, selected ? 1f : 0f),
+                    new Vector4(s.Coat?.Front ?? s.Skin?.Right ?? default, selected ? 1f : 0f),
                     new Vector4(texture != null ? 1f : 0f, s.Grid ? 1f : 0f, s.Shadow ? 1f : 0f, index + 1), texture, _solidBatches);
                 near = MathF.Max(near, MathF.Max(s.A.Z + s.RadiusA, s.B.Z + s.RadiusB));
                 far = MathF.Min(far, MathF.Min(s.A.Z - s.RadiusA, s.B.Z - s.RadiusB));
@@ -320,7 +340,7 @@ namespace VerletCore
         private bool AddShell(in Shell s, int number, List<Batch> batches)
         {
             if (!IsFinite(s.Center, s.Radius)) return false;
-            var place = s.Coat is { } coat ? new Vector4(coat.Turn, 0f, coat.Repeat) : default;
+            var place = s.Coat is { } coat ? new Vector4(coat.Right, coat.Repeat) : default;
             Add(new Vector4(s.Center, s.Radius), new Vector4(CellOf(s.Radius), 0f, 0f, 0f), new Vector4(s.Color, 0f), place, new Vector4(0f, 0f, 0f, s.Selected ? 1f : 0f),
                 new Vector4(s.Coat != null ? 1f : 0f, s.Grid ? 1f : 0f, 0f, number), s.Coat?.Texture, batches);
             return true;

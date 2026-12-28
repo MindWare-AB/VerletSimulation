@@ -144,6 +144,18 @@ namespace VerletCore
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool ShowAngles { get; set; }
 
+        /// <summary>View > Show Grid 2D: xy-planet med z = 0 som ett rutnät bakom allt i scenen, i 3D, se <see cref="PlaneGrid"/>. Av från början.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowPlaneGrid { get; set { field = value; Invalidate(); } }
+
+        /// <summary>View > Show Grid 3D: ett klotrutnät på varje Verlet som har andra Verlets inuti sig, som i editorn. Av från början.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowSphereGrids { get; set { field = value; Invalidate(); } }
+
+        private HashSet<int> _withContents = []; // tom utan ShowSphereGrids; samlas en gång per bild
+
         /// <summary>Hur lång tid den senaste ritningen av scenen tog, i millisekunder.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -164,6 +176,8 @@ namespace VerletCore
             base.OnPaint(e);
             if (Simulation == null) return;
 
+            _withContents = ShowSphereGrids && Scene != null
+                ? [.. Scene.ContainerIds(), .. Scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value)] : [];
             var flat = _show3D ? [] : FlatScene.ShapesOf(this);
             if (ShowAngles) flat.AddRange(AngleLines());
             if (_gpu != null)
@@ -222,7 +236,17 @@ namespace VerletCore
 
         bool IScene3DView.IsVisible(SceneConstraint constraint) => ShowConstraints && constraint.Type == SceneConstraintType.Distance;
 
-        bool IScene3DView.HasGrid(SceneVerlet verlet) => false; // bara i editorn, med View > Show Grid 3D
+        bool IScene3DView.HasGrid(SceneVerlet verlet) => _withContents.Contains(verlet.Id);
+
+        IReadOnlyList<BackdropLine> IScene3DView.BackdropLines => ShowPlaneGrid ? PlaneGrid.LinesOf(this, Vector3.UnitY) : [];
+
+        Quaternion? IScene3DView.RotationOf(SceneVerlet verlet)
+        {
+            if (Simulation is not { RollingBalls.Count: > 0 } simulation || Scene == null) return null;
+            int index = Scene.Verlets.IndexOf(verlet);
+            return index < 0 || index >= simulation.Verlets.Count ? null
+                : simulation.RollingBalls.Find(b => b.Ball == simulation.Verlets[index])?.Rotation;
+        }
 
         float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Facing.YawOf(verlet, byId);
 

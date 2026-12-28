@@ -20,8 +20,8 @@ namespace VerletCore
         /// </summary>
         public sealed record Skin(SceneTexture Texture, Vector3 Front, Vector3 Right, float Repeat, bool Selected);
 
-        /// <summary>En textur på ett klot, som upprepas <paramref name="Repeat"/> gånger runt det och är vriden <paramref name="Turn"/> (cosinus och sinus) med kroppen, se <see cref="CoatAt"/> och <see cref="SceneFacing"/>.</summary>
-        public sealed record Coat(SceneTexture Texture, float Repeat, bool Selected, Vector2 Turn);
+        /// <summary>En textur på ett klot, som upprepas <paramref name="Repeat"/> gånger runt det och är vriden med kroppen: <paramref name="Right"/> och <paramref name="Front"/> är bildens x- och z-axel i scenen, se <see cref="CoatAt"/> och <see cref="SceneFacing"/>.</summary>
+        public sealed record Coat(SceneTexture Texture, float Repeat, bool Selected, Vector3 Right, Vector3 Front);
 
         /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
         public readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat);
@@ -62,16 +62,17 @@ namespace VerletCore
                 bool grid = _owner.HasGrid(v);
                 // Bilden går från pol till pol och ett helt antal gånger runt, så att den behåller sina proportioner vid ekvatorn.
                 var coat = v.Texture != null && SceneTexture.Get(v.Texture) is { } texture
-                    ? new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected, TurnOf(v)) : null;
+                    ? CoatOf(v, texture, selected) : null;
                 if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat));
                 else if (v.Pinned) Bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat));
                 else Glass.Add(new Shell(position, v.Radius, color, selected, grid, coat));
             }
 
-            Vector2 TurnOf(SceneVerlet v)
+            Coat CoatOf(SceneVerlet v, SceneTexture texture, bool selected)
             {
-                float yaw = _owner.YawOf(v, byId);
-                return new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
+                var turn = _owner.RotationOf(v) ?? Quaternion.CreateFromAxisAngle(Vector3.UnitY, _owner.YawOf(v, byId));
+                return new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected,
+                    Vector3.Transform(Vector3.UnitX, turn), Vector3.Transform(Vector3.UnitZ, turn));
             }
 
             float thread = 0.75f * _owner.DeviceDpi / 96f / pixelsPerMeter;

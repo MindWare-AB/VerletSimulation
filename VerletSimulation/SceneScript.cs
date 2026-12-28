@@ -15,10 +15,16 @@ public abstract class SceneScript
     public abstract void Run(Scene scene);
 
     /// <summary>
-    /// Körs när man klickar på en Verlet som inte är fäst, sedan skriptet har körts från menyn. Gör ingenting om skriptet inte har
-    /// en egen Click.
+    /// Körs varje gång simuleringen startar från början med Iterate, även efter Reset, sedan skriptet har körts från menyn. Här kan
+    /// skriptet ge Verlets fart, som inte finns i en scenfil. Gör inget om skriptet inte har en egen Start.
     /// </summary>
-    public virtual void Click(RunningScene running, SceneVerlet verlet) { }
+    public virtual void Start(RunningScene running) { }
+
+    /// <summary>
+    /// Körs när man klickar på en Verlet som inte är fäst, sedan skriptet har körts från menyn. Har skriptet ingen egen Click tappar
+    /// kroppen som Verleten hör till sin rörelse och faller ihop, som när inget skript har körts.
+    /// </summary>
+    public virtual void Click(RunningScene running, SceneVerlet verlet) => running.ReleaseMotions(verlet);
 
     /// <summary>Ett av varje skript i projektet, i bokstavsordning.</summary>
     public static IReadOnlyList<SceneScript> All() =>

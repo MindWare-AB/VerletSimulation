@@ -10,18 +10,29 @@ namespace VerletSimulation;
 public class SimulationForm : Form
 {
     private readonly SimulationView _view = new() { Dock = DockStyle.Fill, ShowConstraints = true };
+    private readonly HScrollBar _hScroll = new() { Dock = DockStyle.Bottom };
+    private readonly VScrollBar _vScroll = new() { Dock = DockStyle.Left };
     private readonly StatusStrip _statusStrip = new();
     private readonly ViewStatusBar _statusBar;
-    private readonly ToolStripMenuItem _save, _saveAs, _iterate, _reset;
+    private readonly ToolStripMenuItem _save, _saveAs, _iterate, _reset, _center;
     private readonly ToolStripMenuItem _scripts = new("&Script");
 
     private Scene _scene = new();
     private Simulation _simulation = new();
 
+    // Klotet runt scenen när den öppnades, som rullningslisterna går över, och om de just nu ställs efter vyn.
+    private Vector3 _middle;
+    private float _extent = 1f;
+    private bool _updatingScroll;
+    private const int ScrollResolution = 100_000;
+
     // Filen som scenen öppnades från eller senast sparades i, och om Save får skriva över den utan att fråga efter namn.
     private string? _path;
     private bool _canOverwrite;
     private bool _changed;
+
+    // Vyn som varje fil lämnades med, se RememberView.
+    private readonly SavedViews _views;
 
     // Scenen som den var när simuleringen startade, som Reset ställer tillbaka, eller null om den inte har gått.
     private string? _beforeIterate;
@@ -32,12 +43,19 @@ public class SimulationForm : Form
     // Om användaren har valt att simulera den öppna scenen utan skript, så att varningen inte kommer igen.
     private bool _withoutScript;
 
+    // Om simuleringen har startat sedan scenen visades, så att skriptets Start bara körs från början och inte efter en paus.
+    private bool _started;
+
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 15 };
     private readonly Stopwatch _clock = new();
     private const float MaxStep = 1f / 30f; // sekunder, som i editorn
 
-    public SimulationForm(string? path = null)
+    /// <param name="path">Scenen som öppnas från start, eller null.</param>
+    /// <param name="viewsFile">Var vyerna sparas, eller null för <see cref="SavedViews.DefaultFile"/>.</param>
+    public SimulationForm(string? path = null, string? viewsFile = null)
     {
+        _views = new SavedViews(viewsFile ?? SavedViews.DefaultFile);
+
         // Måtten gäller 100 % och skalas med skärmen.
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = LogicalToDeviceUnits(new Size(1150, 620));
@@ -47,6 +65,12 @@ public class SimulationForm : Form
         {
             var item = new ToolStripMenuItem(text) { ShortcutKeys = keys };
             item.Click += (_, _) => action();
+            return item;
+        }
+        static ToolStripMenuItem Toggle(string text, Action<bool> show)
+        {
+            var item = new ToolStripMenuItem(text) { CheckOnClick = true };
+            item.CheckedChanged += (_, _) => show(item.Checked);
             return item;
         }
         var file = new ToolStripMenuItem("&File");
@@ -65,20 +89,34 @@ public class SimulationForm : Form
         var simulation = new ToolStripMenuItem("S&imulation");
         simulation.DropDownItems.AddRange([
             _iterate = Item("&Iterate", Keys.F5, ToggleIterate),
-            _reset = Item("&Reset", Keys.F7, Reset)]);
+            _reset = Item("&Reset", Keys.F7, Reset),
+            new ToolStripSeparator(),
+            _center = Item("&Center", Keys.None, CenterView)]);
+        _center.ToolTipText = "Ställer vyn utan rotation, med zoom 1 och origo mitt i vyn";
+        var view = new ToolStripMenuItem("&View");
+        view.DropDownItems.AddRange([
+            Toggle("Show Grid &2D", show => _view.ShowPlaneGrid = show),
+            Toggle("Show &Grid 3D", show => _view.ShowSphereGrids = show)]);
         var menu = new MenuStrip();
-        menu.Items.AddRange([file, _scripts, simulation]);
+        menu.Items.AddRange([file, view, _scripts, simulation]);
 
-        Controls.AddRange([_view, _statusStrip, menu]);
+        Controls.AddRange([_view, _vScroll, _hScroll, _statusStrip, menu]);
         MainMenuStrip = menu;
 
         _statusBar = new ViewStatusBar(_statusStrip, () => _timer.Enabled);
         _statusBar.Follow(_view, _view.WorldAt);
         _statusBar.ZoomChosen += zoom => _view.Camera.Zoom = zoom;
-        _view.Camera.Changed += () => { _statusBar.ShowZoom(_view.Camera.Zoom); _statusBar.UpdateMousePosition(); };
+        _view.Camera.Changed += () => { _statusBar.ShowZoom(_view.Camera.Zoom); _statusBar.UpdateMousePosition(); UpdateScroll(); };
+        _view.Resize += (_, _) => UpdateScroll();
+        _hScroll.ValueChanged += (_, _) => ApplyScroll();
+        _vScroll.ValueChanged += (_, _) => ApplyScroll();
         _view.RayClicked += OnRayClicked;
         _timer.Tick += (_, _) => Step();
-        FormClosing += (_, e) => e.Cancel = !MayDiscard();
+        FormClosing += (_, e) =>
+        {
+            e.Cancel = !MayDiscard();
+            if (!e.Cancel) RememberView();
+        };
         FormClosed += (_, _) => _timer.Dispose();
 
         Show(new Scene(), "File > Open öppnar en scen från VerletEditor.");
@@ -94,6 +132,7 @@ public class SimulationForm : Form
         var simulation = Build(scene);
         _timer.Stop();
         _beforeIterate = null;
+        _started = false;
         _scene = scene;
         _simulation = simulation;
         _view.Facing.Clear();
@@ -118,7 +157,107 @@ public class SimulationForm : Form
     private void ShowWholeScene()
     {
         var (center, radius) = _scene.Verlets.Count == 0 ? (Vector3.Zero, 4f) : SceneRoot.Enclosing(_scene.Verlets);
-        _view.Camera.ShowWhole(center, MathF.Max(radius, 1f) * 3f);
+        radius = MathF.Max(radius, 1f);
+        (_middle, _extent) = (center, radius * 1.1f);
+        _view.Camera.ShowWhole(center, radius * 3f);
+    }
+
+    /// <summary>Sparar rullningen, zoomen och vridningen för den öppna filen, när den lämnas eller programmet stängs.</summary>
+    private void RememberView()
+    {
+        if (_path == null) return;
+        var camera = _view.Camera;
+        _views.Remember(_path, new SavedView([camera.Target.X, camera.Target.Y, camera.Target.Z], camera.Yaw, camera.Pitch, camera.Zoom,
+                                             camera.Zoom * camera.Distance, [_middle.X, _middle.Y, _middle.Z], _extent));
+    }
+
+    /// <summary>Ställer vyn som den var när filen lämnades.</summary>
+    private void ShowView(SavedView view)
+    {
+        var camera = _view.Camera;
+        (_middle, _extent) = (new Vector3(view.Middle[0], view.Middle[1], view.Middle[2]), view.Extent);
+        (camera.Yaw, camera.Pitch) = (view.Yaw, view.Pitch);
+        camera.ShowWhole(new Vector3(view.Target[0], view.Target[1], view.Target[2]), view.WholeDistance);
+        camera.Zoom = view.Zoom;
+    }
+
+    /// <summary>
+    /// Simulation > Center: som View > Center i VerletEditor. Vyn ställs utan rotation, med zoom 1 och origo mitt i vyn, i samma skala
+    /// som där: scenen syns åt alla håll från origo, minst 5 m. Inga Verlets flyttas, och simuleringen går vidare.
+    /// </summary>
+    private void CenterView()
+    {
+        var camera = _view.Camera;
+        float extent = 5f;
+        foreach (var v in _simulation.Verlets)
+            extent = MathF.Max(extent, (MathF.Max(MathF.Abs(v.Position.X), MathF.Abs(v.Position.Y)) + v.Radius) * 1.15f);
+        (_middle, _extent) = (Vector3.Zero, extent);
+        (camera.Yaw, camera.Pitch) = (0f, 0f);
+        float height = Math.Max(1, _view.ClientSize.Height), smallest = Math.Max(1, Math.Min(_view.ClientSize.Width, _view.ClientSize.Height));
+        camera.ShowWhole(Vector3.Zero, extent * height / smallest / MathF.Tan(camera.FieldOfView / 2f));
+    }
+
+    // ---- Rullningslisterna ----
+
+    /// <summary>
+    /// Vyns mitt räknat från scenens, åt höger och nedåt på skärmen, och hur mycket som syns, allt i meter. Rullningslisterna följer
+    /// alltså skärmen, hur vyn än är vriden.
+    /// </summary>
+    private (Vector2 Center, Vector2 Visible) Seen()
+    {
+        var camera = _view.Camera;
+        var from = camera.Target - _middle;
+        float scale = camera.PixelsPerMeter(Math.Max(1, _view.ClientSize.Height));
+        return (new(Vector3.Dot(from, camera.Right), -Vector3.Dot(from, camera.Up)),
+                new Vector2(_view.ClientSize.Width, _view.ClientSize.Height) / scale);
+    }
+
+    /// <summary>Det man kan rulla över längs en axel: hela scenen, och alltid det som syns nu, så att listen inte hoppar.</summary>
+    private (float Min, float Max) ScrollRange(float center, float visible) =>
+        (MathF.Min(-_extent, center - visible / 2f), MathF.Max(_extent, center + visible / 2f));
+
+    /// <summary>Ställer rullningslisterna efter vyn.</summary>
+    private void UpdateScroll()
+    {
+        if (_updatingScroll || _view.ClientSize.Width <= 0 || _view.ClientSize.Height <= 0) return;
+        var (center, visible) = Seen();
+        _updatingScroll = true;
+        try
+        {
+            Set(_hScroll, center.X, visible.X);
+            Set(_vScroll, center.Y, visible.Y);
+        }
+        finally { _updatingScroll = false; }
+
+        void Set(ScrollBar bar, float middle, float size)
+        {
+            var (min, max) = ScrollRange(middle, size);
+            double total = max - min;
+            int large = Math.Clamp((int)Math.Round(size / total * ScrollResolution), 1, ScrollResolution);
+            bar.Maximum = ScrollResolution;
+            bar.LargeChange = large;
+            bar.SmallChange = Math.Max(1, large / 10);
+            bar.Value = Math.Clamp((int)Math.Round((middle - size / 2.0 - min) / total * ScrollResolution), 0, ScrollResolution - large + 1);
+        }
+    }
+
+    /// <summary>En rullningslist har flyttats: flyttar vyn, i skärmens plan. Inga Verlets flyttas.</summary>
+    private void ApplyScroll()
+    {
+        if (_updatingScroll) return;
+        var (center, visible) = Seen();
+        float x = From(_hScroll, center.X, visible.X) - center.X, y = From(_vScroll, center.Y, visible.Y) - center.Y;
+        var camera = _view.Camera;
+        // Listen som användaren drar i ställs inte om medan den dras.
+        _updatingScroll = true;
+        try { camera.Target += camera.Right * x - camera.Up * y; }
+        finally { _updatingScroll = false; }
+
+        float From(ScrollBar bar, float middle, float size)
+        {
+            var (min, max) = ScrollRange(middle, size);
+            return (float)(min + bar.Value / (double)ScrollResolution * (max - min) + size / 2.0);
+        }
     }
 
     /// <summary>Flyttar scenens Verlets till där de är i simuleringen, så att det som sparas eller ändras är det som syns.</summary>
@@ -136,7 +275,7 @@ public class SimulationForm : Form
     private void UpdateWindow(string message)
     {
         Text = $"{(_changed ? "*" : "")}{(_path == null ? "" : Path.GetFileName(_path) + " - ")}VerletSimulation";
-        _save.Enabled = _saveAs.Enabled = _scripts.Enabled = _iterate.Enabled = _scene.Verlets.Count > 0;
+        _save.Enabled = _saveAs.Enabled = _scripts.Enabled = _iterate.Enabled = _center.Enabled = _scene.Verlets.Count > 0;
         _iterate.Checked = _timer.Enabled;
         foreach (ToolStripMenuItem item in _scripts.DropDownItems) item.Checked = item.Tag == _active && _active != null; // det som får klicken
         _reset.Enabled = _beforeIterate != null;
@@ -174,15 +313,12 @@ public class SimulationForm : Form
     }
 
     /// <summary>
-    /// Ett klick i vyn, utan drag, går till skriptet som senast kördes, med den första Verleten under muspekaren som inte är fäst.
+    /// Ett klick i vyn, utan drag, gäller den första Verleten under muspekaren som inte är fäst. Det går till skriptet som senast
+    /// kördes; utan skript, eller om skriptet inte har en egen Click, tappar gubben sin rörelse, se <see cref="RunningScene.ReleaseMotions"/>.
     /// </summary>
     private void OnRayClicked(Vector3 origin, Vector3 direction)
     {
-        if (_active == null)
-        {
-            if (_scene.Verlets.Count > 0) UpdateWindow("Kör ett skript i menyn Script först; det är skriptet som bestämmer vad ett klick gör.");
-            return;
-        }
+        if (_scene.Verlets.Count == 0) return;
         var movable = _simulation.Verlets.Where((_, i) => !_scene.Verlets[i].Pinned).ToList();
         if (Simulation.FirstHit(movable, origin, direction) is not { } hit)
         {
@@ -192,16 +328,28 @@ public class SimulationForm : Form
         var verlet = _scene.Verlets[_simulation.Verlets.IndexOf(hit)];
         try
         {
-            _active.Click(new RunningScene(_scene, _simulation), verlet);
-            bool hasClick = _active.GetType().GetMethod(nameof(SceneScript.Click))!.DeclaringType != typeof(SceneScript);
-            UpdateWindow(!hasClick ? $"Skriptet {_active.Name} har ingen Click, så ett klick gör ingenting." : $"{_active.Name}: klick på Verlet {verlet.Id}." + (_timer.Enabled ? "" : " Det syns när simuleringen går; starta den med Iterate (F5)."));
+            var running = new RunningScene(_scene, _simulation);
+            int motions = MotionConstraints.In(_scene).Count();
+            string? before = motions > 0 ? _beforeIterate ?? _scene.ToJson() : null;
+            if (_active != null) _active.Click(running, verlet);
+            else running.ReleaseMotions(verlet);
+
+            string later = _timer.Enabled ? "" : " Det syns när simuleringen går; starta den med Iterate (F5).";
+            if (MotionConstraints.In(_scene).Count() < motions)
+            {
+                (_beforeIterate, _changed) = (before, true); // Reset ger tillbaka rörelsen, även om simuleringen inte har startat
+                UpdateWindow($"Gubben tappade sin rörelse. Reset (F7) ger tillbaka den.{later}");
+            }
+            else if (_active?.GetType().GetMethod(nameof(SceneScript.Click))!.DeclaringType is { } type && type != typeof(SceneScript))
+                UpdateWindow($"{_active.Name}: klick på Verlet {verlet.Id}.{later}");
+            else UpdateWindow($"Verlet {verlet.Id} har ingen rörelse att tappa.");
         }
         // Skriptet är användarens egen kod och kan kasta vad som helst.
         catch (Exception ex)
         {
             _timer.Stop();
-            UpdateWindow($"{_active.Name} avbröts vid klicket.");
-            ShowError($"Skriptet {_active.Name} avbröts när du klickade.", ex);
+            UpdateWindow($"{_active?.Name ?? "Programmet"} avbröts vid klicket.");
+            ShowError(_active == null ? "Klicket gick inte att utföra." : $"Skriptet {_active.Name} avbröts när du klickade.", ex);
         }
     }
 
@@ -218,7 +366,7 @@ public class SimulationForm : Form
         }
         if (_active == null && !_withoutScript && _scripts.DropDownItems.Count > 0)
         {
-            if (MessageBox.Show(this, "Du har inte kört något skript på den här scenen. Välj ett i menyn Script först, annars gör klick på Verletarna ingenting.\n\n" +
+            if (MessageBox.Show(this, "Du har inte kört något skript på den här scenen. Välj ett i menyn Script först om du vill ändra scenen.\n\n" +
                                 "Vill du starta simuleringen ändå?", "Inget skript har körts", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                                 MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
@@ -229,6 +377,18 @@ public class SimulationForm : Form
         }
         _beforeIterate ??= _scene.ToJson();
         _changed = true;
+        if (!_started)
+        {
+            _started = true;
+            try { _active?.Start(new RunningScene(_scene, _simulation)); }
+            // Skriptet är användarens egen kod och kan kasta vad som helst.
+            catch (Exception ex)
+            {
+                UpdateWindow($"{_active!.Name} avbröts när simuleringen skulle starta.");
+                ShowError($"Skriptet {_active.Name} avbröts när simuleringen skulle starta.", ex);
+                return;
+            }
+        }
         _clock.Restart();
         _timer.Start();
         UpdateWindow("Simuleringen går. Iterate (F5) stoppar den, och Reset (F7) går tillbaka till före starten.");
@@ -280,6 +440,7 @@ public class SimulationForm : Form
         {
             var opened = EditorSceneFile.Load(path);
             Build(opened.Scene); // kastar innan något har ändrats
+            RememberView(); // den förra filens
             _path = path;
             // En fil som det tidigare VerletSimulation, till och med version 4.20, har sparat har mer än scenen i sig, så den skrivs inte över, och en äldre .json får ett nytt namn.
             _canOverwrite = !opened.FromSimulation && !SceneFileName.IsOld(path);
@@ -288,6 +449,7 @@ public class SimulationForm : Form
             _withoutScript = false;
             Show(opened.Scene, "Välj ett skript i menyn Script, eller simulera scenen med Iterate (F5).");
             ShowWholeScene();
+            if (_views.Find(path) is { } view) ShowView(view);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
                                        or InvalidOperationException or KeyNotFoundException)

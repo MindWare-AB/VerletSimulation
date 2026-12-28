@@ -117,7 +117,7 @@ namespace VerletCore
             vec3 coatAt(vec3 normal, float radius, bool inside)
             {
                 vec3 n = uToScene * normal;
-                n = vec3(n.x * front.x - n.z * front.y, n.y, n.x * front.y + n.z * front.x);
+                n = vec3(dot(n, front.xyz), dot(n, cross(right.xyz, front.xyz)), dot(n, right.xyz)); // front och right är bildens x- och z-axel
                 float ring = length(n.xz);
                 float around = atan(n.x, inside ? -n.z : n.z) / (2.0 * Pi), down = atan(ring, n.y) / Pi;
                 float dense = front.w * float(textureSize(uTexture, 0).x) / (2.0 * Pi * radius * max(0.3, abs(normal.z)) * max(0.2, ring));
@@ -353,6 +353,8 @@ namespace VerletCore
             flat in vec4 ends, color, size;
             in vec2 at;
             uniform int uSoft; // 1 med mjuk kant; annars får varje pixel en av de rena färgerna, som i editorns 2D-vy
+            uniform vec2 uSize;
+            uniform int uBackdrop; // 1 för streck på bakgrunden, som får samma toning som den
             out vec4 outColor;
             void main()
             {
@@ -370,7 +372,7 @@ namespace VerletCore
                 float covered = clamp(0.5 - outside, 0.0, 1.0);
                 if (uSoft == 0) covered = step(0.5, covered);
                 if (covered <= 0.0) discard;
-                outColor = vec4(color.rgb, covered);
+                outColor = uBackdrop == 1 ? vec4(color.rgb * sqrt(1.25 - 0.5 * floor(gl_FragCoord.y) / uSize.y), 1.0) : vec4(color.rgb, covered);
             }
             """;
     }

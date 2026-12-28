@@ -19,6 +19,9 @@ namespace VerletCore
         public List<Verlet> Verlets { get; } = new();
         public List<Constraint> Constraints { get; } = new();
 
+        /// <summary>De Verlets som studsar och rullar som bollar.</summary>
+        public List<RollingBall> RollingBalls { get; } = new();
+
         public int SubSteps { get; set; } = 8;
         /// <summary>Hur många gånger alla constraints löses i varje delsteg. Minst 10, så att kroppens leder håller ihop.</summary>
         public int SolverIterations { get; set; } = 10;
@@ -98,6 +101,7 @@ namespace VerletCore
                 SubStepLength = h;
                 long t = Stopwatch.GetTimestamp();
 
+                foreach (var ball in RollingBalls) ball.Begin();
                 foreach (var verlet in all)
                 {
                     if (verlet.InverseMass == 0f) continue;
@@ -105,6 +109,7 @@ namespace VerletCore
                     verlet.PreviousPosition = verlet.Position;
                     verlet.Position += displacement + Gravity * h * h;
                 }
+                foreach (var ball in RollingBalls) ball.Moved(h);
 
                 long now = Stopwatch.GetTimestamp();
                 integration += now - t;
@@ -129,6 +134,7 @@ namespace VerletCore
                     t = now;
                 }
 
+                foreach (var ball in RollingBalls) ball.End(h);
                 foreach (var verlet in all)
                 {
                     if (verlet.InverseMass == 0f) continue;

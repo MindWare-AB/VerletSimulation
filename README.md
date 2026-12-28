@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.21
+## Nytt i version 4.22
 
-VerletTest heter nu VerletSimulation och ersätter det tidigare simuleringsprogrammet. Skriptet Bodies fyller en skål med gubbar, och gubbar som importeras behåller djupet i 3D i stället för att vara platta.
+Skriptet Bodies kastar in en fotboll som studsar och rullar som en riktig boll, och gubbarna har hudtextur. Ett klick på en gubbe får honom att falla ihop. VerletSimulation har fått rullningslister, Center och rutnät som editorn, och minns vyn för varje scen.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
