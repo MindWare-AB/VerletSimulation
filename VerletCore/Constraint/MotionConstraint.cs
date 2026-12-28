@@ -378,7 +378,7 @@ namespace VerletCore
         /// Sist i varje delsteg, efter alla constraints: en Verlet i kroppen som går fortare än <see cref="MaxSpeed"/> får
         /// sin förflyttning under delsteget kortad till den farten, genom att förra positionen flyttas. Positionen ändras inte,
         /// så inga constraints bryts. Det som kortas bort fördelas på hela kroppen, så att dess gemensamma hastighet är
-        /// densamma: annars gav en arm eller fot som ryckte till en knuff åt hela kroppen, i Body1.json 1,3 m/s bakåt redan
+        /// densamma: annars gav en arm eller fot som ryckte till en knuff åt hela kroppen, i Body1 1,3 m/s bakåt redan
         /// i luften. Bara när kroppen som helhet går fortare än gränsen bromsas den.
         /// </summary>
         private void LimitSpeed()

@@ -40,6 +40,51 @@ namespace VerletCore
         /// <summary>Ett Id som ingen Verlet i scenen har ännu.</summary>
         public int NextId() => Verlets.Count == 0 ? 1 : Verlets.Max(v => v.Id) + 1;
 
+        /// <summary>
+        /// Numrerar om Verletarna från 1 och uppåt utan luckor, i samma ordning som förut, och ändrar allt som pekar på dem:
+        /// föräldrar, constraints, vridningar och ledernas Verlets i en rörelse. Returnerar hur många som fick ett nytt nummer.
+        /// </summary>
+        public int RenumberVerlets()
+        {
+            var map = Verlets.OrderBy(v => v.Id).Select((v, i) => (v.Id, New: i + 1)).ToDictionary(p => p.Id, p => p.New);
+            // Ett id som inte finns, till exempel en led som har tagits bort, får inte råka peka på en annan Verlet.
+            int missing = 0;
+            int Map(int id)
+            {
+                if (!map.TryGetValue(id, out int mapped)) map[id] = mapped = --missing;
+                return mapped;
+            }
+            int changed = Verlets.Count(v => map[v.Id] != v.Id);
+            foreach (var v in Verlets)
+            {
+                v.Id = map[v.Id];
+                if (v.Parent is int parent) v.Parent = Map(parent);
+            }
+            foreach (var c in Constraints) c.PointTo(Map);
+            return changed;
+        }
+
+        /// <summary>Numrerar om alla constraints från 1 och uppåt, i scenens ordning. Returnerar hur många som fick ett nytt nummer.</summary>
+        public int RenumberConstraints()
+        {
+            int changed = 0;
+            for (int i = 0; i < Constraints.Count; i++)
+            {
+                if (Constraints[i].Id != i + 1) changed++;
+                Constraints[i].Id = i + 1;
+            }
+            return changed;
+        }
+
+        /// <summary>Ger varje constraint som saknar nummer, eller har samma som en tidigare, nästa lediga. De andra behåller sina.</summary>
+        public void NumberConstraints()
+        {
+            var taken = new HashSet<int>();
+            var without = Constraints.Where(c => c.Id <= 0 || !taken.Add(c.Id)).ToList();
+            int next = taken.Count == 0 ? 1 : taken.Max() + 1;
+            foreach (var c in without) c.Id = next++;
+        }
+
         public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
 
         /// <summary>Tar bort en Verlet och alla constraints den ingår i.</summary>

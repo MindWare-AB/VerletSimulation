@@ -22,8 +22,14 @@ namespace VerletEditor
         // Scenen som trädet byggdes ur senast.
         private Scene? _treeScene;
 
-        // Bakgrundsfärg för det markerade i trädet som inte är trädets egen markerade nod.
-        private static readonly Color TreeSelectedBackColor = Color.FromArgb(204, 228, 247);
+        // Det som är markerat i bilden, och som därför ritas som markerat i trädet; se DrawTreeNode.
+        private readonly HashSet<object> _treeSelection = new(ReferenceEqualityComparer.Instance);
+
+        // Sant medan ett val i trädet förs över till bilden. Då rullas trädet inte, eftersom man redan ser det man klickar på.
+        private bool _selectingFromTree;
+
+        // Verleten eller constrainten som Shift-klick i trädet markerar från: den som klickades senast utan Shift.
+        private object? _treeAnchor;
 
         // Textfärg för constraints i trädet, och för en rörelse.
         private static readonly Color TreeConstraintColor = Color.FromArgb(90, 90, 90);
@@ -32,14 +38,24 @@ namespace VerletEditor
         private void InitVerletTree()
         {
             // Ett klick markerar nodens Verlet eller constraint i bilden, även ett klick på noden som redan är markerad i
-            // trädet, t.ex. när flera är markerade och bara den ska vara det.
+            // trädet, t.ex. när flera är markerade och bara den ska vara det. Ctrl och Shift markerar flera.
             verletTree.NodeMouseClick += (_, e) =>
             {
-                if (e.Button == MouseButtons.Left) SelectFromTree(e.Node);
+                // Plustecknet fäller bara ut noden.
+                if (e.Button == MouseButtons.Left && verletTree.HitTest(e.Location).Location != TreeViewHitTestLocations.PlusMinus)
+                    ClickInTree(e.Node, (ModifierKeys & Keys.Control) != 0, (ModifierKeys & Keys.Shift) != 0);
             };
+            // Ett klick under den sista noden avmarkerar allt, som på en tom plats i bilden.
+            verletTree.MouseDown += (_, e) =>
+            {
+                if (e.Button == MouseButtons.Left && (ModifierKeys & (Keys.Control | Keys.Shift)) == 0 && verletTree.GetNodeAt(e.Location) == null)
+                    sceneView.ClearSelection();
+            };
+            verletTree.DrawMode = TreeViewDrawMode.OwnerDrawText;
+            verletTree.DrawNode += DrawTreeNode;
             verletTree.AfterSelect += (_, e) =>
             {
-                if (!_updatingTree && e.Action == TreeViewAction.ByKeyboard) SelectFromTree(e.Node);
+                if (!_updatingTree && e.Action == TreeViewAction.ByKeyboard) ClickInTree(e.Node, false, false);
             };
 
             // Dra och släpp: en Verlet som släpps på en annan läggs in i den, se TreeDragOver och TreeDragDrop.
@@ -116,7 +132,7 @@ namespace VerletEditor
             if (ReferenceEquals(node, _dropTarget)) return;
             ClearDropTarget();
             _dropTarget = node;
-            if (node != null) node.BackColor = TreeDropBackColor;
+            verletTree.Invalidate();
         }
 
         /// <summary>Tar bort framhävningen av noden som en dragen Verlet skulle släppas på.</summary>
@@ -124,27 +140,64 @@ namespace VerletEditor
         {
             if (_dropTarget == null) return;
             _dropTarget = null;
-            ShowSelectionInTree(); // ger noderna sin vanliga bakgrund igen
+            verletTree.Invalidate();
         }
 
         /// <summary>
-        /// Markerar nodens Verlet eller constraint i bilden, och bara den; egenskapsfönstret visar då dess egenskaper. Det
-        /// gäller även en constraint inuti en sammansatt Verlet, som inte kan klickas på i bilden.
+        /// Ett klick på en nod markerar dess Verlet eller constraint i bilden, och bara den; egenskapsfönstret visar då dess
+        /// egenskaper. Det gäller även en constraint inuti en sammansatt Verlet, som inte kan klickas på i bilden. Med Ctrl
+        /// läggs den till i markeringen eller tas bort ur den, som i bilden, och med Shift markeras alla synliga noder från den
+        /// som klickades senast.
         /// </summary>
-        private void SelectFromTree(TreeNode? node)
+        private void ClickInTree(TreeNode? node, bool ctrl, bool shift)
         {
-            if (_updatingTree) return;
-            switch (node?.Tag)
+            if (_updatingTree || node?.Tag is not (SceneVerlet or SceneConstraint)) return;
+            object item = node.Tag;
+            _selectingFromTree = true;
+            try
             {
-                case SceneConstraint constraint:
-                    if (!ReferenceEquals(sceneView.Selected, constraint) || sceneView.SelectedConstraints.Count != 1 || sceneView.SelectedVerlets.Count > 0)
-                        sceneView.Selected = constraint;
-                    break;
-                case SceneVerlet verlet:
-                    if (!ReferenceEquals(sceneView.Selected, verlet) || sceneView.SelectedVerlets.Count != 1 || sceneView.SelectedConstraints.Count > 0)
-                        sceneView.Selected = verlet;
-                    break;
+                if (shift && NodeRange(_treeAnchor ?? sceneView.Selected, item) is { } range)
+                {
+                    sceneView.RestoreSelection([.. range.OfType<SceneVerlet>()], [.. range.OfType<SceneConstraint>()], item);
+                    return;
+                }
+                _treeAnchor = item;
+                if (ctrl) sceneView.ToggleSelected(item);
+                else sceneView.Selected = item;
             }
+            finally
+            {
+                _selectingFromTree = false;
+            }
+        }
+
+        /// <summary>Det som de synliga noderna från <paramref name="from"/> till <paramref name="to"/> visar, eller null om en av dem inte syns.</summary>
+        private List<object>? NodeRange(object? from, object to)
+        {
+            if (from == null) return null;
+            var visible = new List<object>();
+            for (var node = verletTree.Nodes.Count > 0 ? verletTree.Nodes[0] : null; node != null; node = node.NextVisibleNode)
+                if (node.Tag != null) visible.Add(node.Tag);
+            int a = visible.FindIndex(o => ReferenceEquals(o, from)), b = visible.FindIndex(o => ReferenceEquals(o, to));
+            return a < 0 || b < 0 ? null : visible.GetRange(Math.Min(a, b), Math.Abs(a - b) + 1);
+        }
+
+        /// <summary>
+        /// Ritar en nods text. En TreeView kan själv bara visa en markerad nod, så här ritas alla som är markerade i bilden
+        /// likadant, och trädets egen markerade nod bara om den är markerad i bilden. Då visar trädet alltid samma sak som bilden.
+        /// </summary>
+        private void DrawTreeNode(object? sender, DrawTreeNodeEventArgs e)
+        {
+            if (e.Node is not { } node || e.Bounds.IsEmpty) return;
+            bool marked = node.Tag != null && _treeSelection.Contains(node.Tag);
+            var back = ReferenceEquals(node, _dropTarget) ? TreeDropBackColor : marked ? SystemColors.Highlight : verletTree.BackColor;
+            var fore = ReferenceEquals(node, _dropTarget) ? verletTree.ForeColor
+                : marked ? SystemColors.HighlightText : node.ForeColor.IsEmpty ? verletTree.ForeColor : node.ForeColor;
+            using var brush = new SolidBrush(back);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, node.Text, node.NodeFont ?? verletTree.Font, e.Bounds, fore, back,
+                                  TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix
+                                  | TextFormatFlags.SingleLine | TextFormatFlags.NoClipping);
         }
 
         /// <summary>
@@ -153,6 +206,7 @@ namespace VerletEditor
         /// </summary>
         private void UpdateVerletTree()
         {
+            _scene.NumberConstraints(); // en rörelse läggs till efter kroppen, när panelen redan är uppdaterad
             var names = JointNames();
             var shape = _scene.Verlets.Select(v => (v, v.Id, v.Parent, TreeText(v, names))).ToList();
             var parents = _scene.Verlets.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First().Parent);
@@ -183,7 +237,7 @@ namespace VerletEditor
             names.TryGetValue(id, out var name) ? $"{name} ({id})" : $"Verlet {id}";
 
         /// <summary>
-        /// En constraints text i trädet: typnamnet, som i egenskapsfönstret, och vilka Verlets den gäller. En rörelse
+        /// En constraints text i trädet: typnamnet, numret och vilka Verlets den gäller. En rörelse
         /// visar i stället rörelsefilens namn, eller viloställning.
         /// </summary>
         private static string ConstraintText(SceneConstraint c, Dictionary<int, string> names)
@@ -191,10 +245,10 @@ namespace VerletEditor
             string a = NameOf(c.A, names), b = NameOf(c.B, names);
             return c.Type switch
             {
-                SceneConstraintType.Motion => $"Motion: {MotionFileOf(c)}",
-                SceneConstraintType.Inside => $"Inside: {a} i {b}",
-                SceneConstraintType.Angle when c.Joint is int joint => $"Angle: {a} – {NameOf(joint, names)} – {b}",
-                _ => $"{c.Type}: {a} – {b}"
+                SceneConstraintType.Motion => $"Motion {c.Id}: {MotionFileOf(c)}",
+                SceneConstraintType.Inside => $"Inside {c.Id}: {a} i {b}",
+                SceneConstraintType.Angle when c.Joint is int joint => $"Angle {c.Id}: {a} – {NameOf(joint, names)} – {b}",
+                _ => $"{c.Type} {c.Id}: {a} – {b}"
             };
         }
 
@@ -240,7 +294,8 @@ namespace VerletEditor
                                        List<(SceneConstraint Constraint, int? Owner, string Text)> constraints)
         {
             // Utfällda noder förblir utfällda, och trädet står kvar där det var rullat.
-            var expanded = _treeNodes.Where(kv => kv.Value.IsExpanded).Select(kv => kv.Key).ToHashSet();
+            // Efter Verletarnas id nu, som kan vara nya efter Verlet > Renumber.
+            var expanded = _treeNodes.Values.Where(n => n.IsExpanded).Select(n => ((SceneVerlet)n.Tag!).Id).ToHashSet();
             var topTag = verletTree.TopNode?.Tag;
             bool first = !ReferenceEquals(_treeScene, _scene); // en ny eller öppnad scen visas med översta nivån utfälld
 
@@ -305,35 +360,42 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Markerar i trädet det som är markerat i bilden: det senast markerade, en Verlet eller en constraint, blir trädets
-        /// markerade nod, och trädet rullas så att den syns; de andra markerade får en ljus bakgrund.
+        /// Markerar i trädet precis det som är markerat i bilden. Har markeringen ändrats, och inte i trädet, fälls föräldrarna
+        /// till det markerade ut, så att allt syns, och trädet rullas till det senast markerade.
         /// </summary>
         private void ShowSelectionInTree()
         {
+            var selection = sceneView.SelectedVerlets.Cast<object>().Concat(sceneView.SelectedConstraints).ToList();
+            bool changed = !_treeSelection.SetEquals(selection);
+            if (changed)
+            {
+                _treeSelection.Clear();
+                _treeSelection.UnionWith(selection);
+                verletTree.Invalidate();
+            }
+            if (_selectingFromTree) return;
+
             _updatingTree = true;
             try
             {
-                var primary = sceneView.Selected ?? sceneView.SelectedVerlet;
-                var selectedSet = sceneView.SelectedVerlets.Cast<object>().Concat(sceneView.SelectedConstraints)
-                    .ToHashSet(ReferenceEqualityComparer.Instance);
-                foreach (var node in _treeNodes.Values.Concat(_constraintNodes.Values))
-                {
-                    bool marked = node.Tag != null && selectedSet.Contains(node.Tag) && !ReferenceEquals(node.Tag, primary);
-                    var color = marked ? TreeSelectedBackColor : Color.Empty;
-                    if (node.BackColor != color) node.BackColor = color;
-                }
-                var selected = primary switch
-                {
-                    SceneVerlet v when _treeNodes.TryGetValue(v.Id, out var n) => n,
-                    SceneConstraint c when _constraintNodes.TryGetValue(c, out var n) => n,
-                    _ => null
-                };
+                if (changed)
+                    foreach (var parent in selection.Select(o => NodeOf(o)?.Parent).OfType<TreeNode>().Distinct().ToList())
+                        for (var node = parent; node != null; node = node.Parent)
+                            if (!node.IsExpanded) node.Expand();
+                var selected = NodeOf(sceneView.Selected);
                 if (!ReferenceEquals(verletTree.SelectedNode, selected)) verletTree.SelectedNode = selected;
             }
             finally
             {
                 _updatingTree = false;
             }
+
+            TreeNode? NodeOf(object? item) => item switch
+            {
+                SceneVerlet v => _treeNodes.GetValueOrDefault(v.Id),
+                SceneConstraint c => _constraintNodes.GetValueOrDefault(c),
+                _ => null
+            };
         }
     }
 }

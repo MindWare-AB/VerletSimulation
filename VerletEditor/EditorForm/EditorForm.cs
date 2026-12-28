@@ -2,12 +2,10 @@ namespace VerletEditor
 {
     /// <summary>
     /// Editor för scener till VerletSimulation. En scen består bara av Verlets och constraints
-    /// mellan dem; de placeras och kopplas ihop i 2D, ovanifrån eller från sidan, och sparas som JSON.
+    /// mellan dem; de placeras och kopplas ihop i 2D, ovanifrån eller från sidan, och sparas som JSON i en .verlet-fil, se <see cref="SceneFileName"/>.
     /// </summary>
     public partial class EditorForm : Form
     {
-        private const string SceneFileFilter = "Verlet-scen (*.json)|*.json|Alla filer (*.*)|*.*";
-
         /// <summary>Fler constraints än så av en typ ritas inte från start, eftersom de bara blir ett nystan.</summary>
         private const int MaxShownPerType = 200;
 
@@ -93,6 +91,9 @@ namespace VerletEditor
             copyVerletMenuItem.Click += (_, _) => sceneView.CopySelected();
             pasteVerletMenuItem.Click += (_, _) => sceneView.Paste();
             verletMenu.DropDownOpening += (_, _) => UpdateMenus(); // Ctrl+C ändrar urklippet men inte scenen
+            resizeVerletMenuItem.Click += (_, _) => sceneView.ResizeSelected();
+            renumberVerletsMenuItem.Click += (_, _) => sceneView.RenumberVerlets();
+            renumberConstraintsMenuItem.Click += (_, _) => sceneView.RenumberConstraints();
             importVerletsMenuItem.Click += (_, _) => ImportWithDialog();
             importMotionMenuItem.Click += (_, _) => ImportMotionWithDialog();
             retargetingMenuItem.Click += (_, _) => Retarget();
@@ -148,22 +149,8 @@ namespace VerletEditor
             var ids = sceneView.AddSkeleton(body.Joints, body.Bones, body.Braces, body.Angles, MotionJointRadius, body.JointMass,
                                             MotionTotalMass, $"{Path.GetFileName(asf)}, viloställning", sceneView.SelectedVerlet);
             // Test > Iterate drar kroppen mot viloställningen, så att den håller formen: en rörelse-constraint med den.
-            AddMotionConstraint(_scene, body.Motion, ids);
+            MotionConstraints.AddTo(_scene, body.Motion, ids);
             MarkDirty();
-        }
-
-        /// <summary>
-        /// Lägger till rörelsen för en kropp som en constraint i scenen (SceneConstraintType.Motion, se MotionConstraints),
-        /// kopplad till kroppens omslutande Verlet, rot-Verletens förälder: rörelsedatan, vilken Verlet varje led är,
-        /// skalan, styrkan och dämpningen. Den markeras i trädet under den omslutande Verleten, och dess egenskaper
-        /// ändras i egenskapsfönstret. Returnerar null om roten inte ligger i en omslutande Verlet.
-        /// </summary>
-        private static SceneConstraint? AddMotionConstraint(Scene scene, SceneMotion motion, IReadOnlyDictionary<string, int> ids)
-        {
-            if (!ids.TryGetValue(SceneMotion.RootName, out int rootId) || scene.Find(rootId)?.Parent is not int ring) return null;
-            var constraint = MotionConstraints.Create(motion, ring, ids);
-            scene.Constraints.Add(constraint);
-            return constraint;
         }
 
         /// <summary>
@@ -265,6 +252,7 @@ namespace VerletEditor
         {
             _scene = scene;
             _path = path;
+            _saveAsNew = false;
             _dirty = false;
 
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
@@ -315,18 +303,10 @@ namespace VerletEditor
             {
                 // Ett test av den förra scenen avslutas innan den nya läses in.
                 EndSceneTest();
-                // Scenens egen Verlet tas bort medan scenen redigeras; Save lägger tillbaka den.
-                var scene = Scene.Load(path);
-                // En fil som sparades innan rörelsen blev en constraint, före 19 december, har rörelsen i fältet "motion".
-                var motion = MotionConstraints.In(scene).Any() ? null : SceneMotion.ReadFrom(path);
-                SceneRoot.Detach(scene);
-                var turned = AlignOpenedBody(scene, motion);
-                var ring = AddMissingEnclosing(scene, motion);
-                // Den gamla rörelsen blir en rörelse-constraint på kroppens omslutande Verlet.
-                SceneConstraint? converted = null;
-                if (motion != null)
-                    converted = AddMotionConstraint(scene, motion, motion.Joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet));
+                // Scenens egen Verlet tas bort medan scenen redigeras; Save lägger tillbaka den. En äldre fil görs om till dagens form.
+                var (scene, motion, turned, ring, converted, fromSimulation) = EditorSceneFile.Load(path);
                 SetScene(scene, path); // de omslutande Verlets får här sin plats och radie efter de vridna lederna
+                _saveAsNew = fromSimulation || SceneFileName.IsOld(path);
                 var notes = new List<string>();
                 if (converted != null)
                     notes.Add($"rörelsen är nu en constraint på kroppens omslutande Verlet, Verlet {converted.A}");
@@ -357,64 +337,10 @@ namespace VerletEditor
             }
         }
 
-        /// <summary>
-        /// En fil som sparades innan Import Motion vred rörelsen till x-led, före 19 december, har kroppen i rörelsefilens
-        /// egen riktning, ofta längs z, så att den går rakt mot betraktaren i editorns 2D-vy. Då vrids rörelsen som vid
-        /// Import Motion, med <see cref="SceneMotion.AlignWalkWithX"/>, och kroppens leder lika mycket kring rot-Verleten,
-        /// och alla läggs i z = 0. Returnerar vridningen i grader, eller null om rörelsen redan ligger i planet eller
-        /// inte alla leder finns.
-        /// </summary>
-        private static float? AlignOpenedBody(Scene scene, SceneMotion? motion)
-        {
-            if (motion is not { Planar: false, Joints.Count: > 0 }) return null;
-            var root = motion.Joints.FirstOrDefault(j => j.Name == SceneMotion.RootName) is { } r ? scene.Find(r.Verlet) : null;
-            var verlets = motion.Joints.Select(j => scene.Find(j.Verlet)).ToList();
-            if (root == null || verlets.Any(v => v == null)) return null;
-
-            // Kroppen byggs om som vid Import Motion, ur första bildrutan i den vridna, platta rörelsen: varje led på
-            // sin plats räknat från roten, som står kvar där den stod men i z = 0. Fasta avstånd mellan lederna får
-            // de nya längderna och vinklarna nya gränser, ur rörelsens alla bildrutor i planet; de gamla kom från
-            // ställningen i 3D och skulle annars dra kroppen ur form.
-            motion.AlignWalkWithX();
-            var ids = motion.Joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet);
-            var pose = motion.JointPositions(0);
-            if (!pose.TryGetValue(SceneMotion.RootName, out var poseRoot)) return null;
-            float scale = (float)motion.Scale;
-            var rootAt = new System.Numerics.Vector3(root.X, root.Y, 0f);
-            foreach (var (name, id) in ids)
-                if (pose.TryGetValue(name, out var p) && scene.Find(id) is { } v)
-                    v.Position = rootAt + (p - poseRoot) * scale;
-
-            var body = ids.Values.ToHashSet();
-            foreach (var c in scene.Constraints.Where(c => c.Type == SceneConstraintType.Distance && body.Contains(c.A) && body.Contains(c.B)))
-                c.Distance = MathF.Max(0.001f, System.Numerics.Vector3.Distance(scene.Find(c.A)!.Position, scene.Find(c.B)!.Position));
-            scene.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Angle && c.Joint is int j && body.Contains(j));
-            TestScene.AddAnglesTo(scene, motion.JointAngles().Where(a => ids.ContainsKey(a.A) && ids.ContainsKey(a.Joint) && ids.ContainsKey(a.B)
-                                                                       && (a.Twist is not { } t || (ids.ContainsKey(t.Origin) && ids.ContainsKey(t.Left) && ids.ContainsKey(t.Right)))).ToList(), ids);
-            return (float)(motion.Heading * 180.0 / Math.PI);
-        }
-
-        /// <summary>
-        /// En fil som sparades innan File > Import Motion lade kroppen i en omslutande Verlet, före 15 december, har
-        /// kroppens leder lösa på översta nivån; den ring som omslöt dem i filen var scenens egen, som
-        /// <see cref="SceneRoot.Detach"/> just har tagit bort. Då läggs lederna i en ny omslutande Verlet, som vid Import
-        /// Motion: den minsta ringen runt dem, med kroppens massa, som var och en har en constraint inuti mot och som hålls
-        /// så liten som möjligt. Lederna är de Verlets som rörelsens leder pekar på. Det görs bara när alla finns och
-        /// ingen av dem redan ligger i en annan Verlet. Returnerar den nya Verleten, eller null om inget behövdes.
-        /// </summary>
-        private static SceneVerlet? AddMissingEnclosing(Scene scene, SceneMotion? motion)
-        {
-            if (motion?.Joints is not { Count: > 0 } joints) return null;
-            var ids = joints.Select(j => j.Verlet).Distinct().ToList();
-            var verlets = ids.Select(scene.Find).ToList();
-            if (verlets.Any(v => v == null || v.Parent != null || v.Enclosing)) return null;
-            return TestScene.AddEnclosing(scene, ids, MotionTotalMass);
-        }
-
         private void OpenWithDialog()
         {
             if (!ConfirmDiscard()) return;
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryOpen(dialog.FileName);
         }
@@ -450,7 +376,7 @@ namespace VerletEditor
                                             MotionTotalMass, Path.GetFileName(amc), sceneView.SelectedVerlet);
 
             // Rörelsen blir en constraint på kroppens omslutande Verlet, som sparas med scenen; varje kropp har sin egen.
-            AddMotionConstraint(_scene, motion, ids);
+            MotionConstraints.AddTo(_scene, motion, ids);
             MarkDirty();
             // Rotens x och z i första och sista bildrutan, före och efter vridningen till x-led; se SceneMotion.AlignReport.
             sceneView.SetStatusMessage($"{sceneView.StatusMessage} {motion.AlignReport}");
@@ -493,7 +419,7 @@ namespace VerletEditor
         }
 
         /// <summary>Scenen i VerletData vars kropp är förebilden för File > Retargeting.</summary>
-        private const string RetargetingModel = "Human.json";
+        private const string RetargetingModel = "Human";
 
         /// <summary>
         /// File > Retargeting: gör om den markerade kroppen så att den ser ut som den i <see cref="RetargetingModel"/>, se
@@ -501,10 +427,10 @@ namespace VerletEditor
         /// </summary>
         private void Retarget()
         {
-            string folder = DataFolder.Find(DataFolder.Scenes) ?? "", path = Path.Combine(folder, RetargetingModel);
+            string folder = DataFolder.Find(DataFolder.Scenes) ?? "", path = SceneFileName.In(folder, RetargetingModel);
             if (!File.Exists(path))
             {
-                using var ask = new OpenFileDialog { Filter = SceneFileFilter, Title = $"{RetargetingModel} finns inte: välj scenen med kroppen som är förebild", InitialDirectory = folder };
+                using var ask = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = $"{Path.GetFileName(path)} finns inte: välj scenen med kroppen som är förebild", InitialDirectory = folder };
                 if (ask.ShowDialog(this) != DialogResult.OK) return;
                 path = ask.FileName;
             }
@@ -536,7 +462,7 @@ namespace VerletEditor
         /// <summary>Verlet > Import: väljer en scenfil och lägger till dess Verlets och constraints i den öppna scenen.</summary>
         private void ImportWithDialog()
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Importera Verlets från scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Importera Verlets från scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             Scene imported;
             try
@@ -552,17 +478,21 @@ namespace VerletEditor
             sceneView.ImportScene(imported, Path.GetFileName(dialog.FileName));
         }
 
-        private bool Save() => _path == null ? SaveAs() : SaveTo(_path);
+        // Om Save ska fråga efter namnet fast scenen har en fil: för en av VerletSimulations filer, så att simuleringens läge, som
+        // editorn inte sparar, inte skrivs över i misstag, och för en äldre .json-fil, så att den sparas som .verlet.
+        private bool _saveAsNew;
+
+        private bool Save() => _path == null || _saveAsNew ? SaveAs() : SaveTo(_path);
 
         private bool SaveAs()
         {
             using var dialog = new SaveFileDialog
             {
-                Filter = SceneFileFilter,
+                Filter = SceneFileName.SaveFilter,
                 Title = "Spara scen",
-                DefaultExt = "json",
+                DefaultExt = SceneFileName.Extension,
                 InitialDirectory = Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "",
-                FileName = _path != null ? Path.GetFileName(_path) : "scen.json"
+                FileName = SceneFileName.Suggest(_path, "scen.verlet")
             };
             return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
         }
@@ -585,6 +515,7 @@ namespace VerletEditor
             // Ett äldre format sparas alltid i den nya versionen.
             _scene.Version = Scene.CurrentVersion;
             _path = path;
+            _saveAsNew = false;
             _dirty = false;
             UpdateTitleAndStatus();
             return true;
@@ -662,6 +593,7 @@ namespace VerletEditor
             originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             removeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             duplicateVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            resizeVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             cutVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             copyVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             pasteVerletMenuItem.Enabled = sceneView.CanPaste;
@@ -674,6 +606,8 @@ namespace VerletEditor
             selectConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             var typesWithin = sceneView.ConstraintsWithinSelected().Select(c => c.Type).ToHashSet();
             foreach (var (item, type) in SelectTypeItems()) item.Enabled = typesWithin.Contains(type);
+            renumberVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
+            renumberConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
         }
@@ -686,6 +620,7 @@ namespace VerletEditor
         /// </summary>
         private void UpdatePanel()
         {
+            _scene.NumberConstraints(); // nya constraints, och de i en fil från en äldre version, har inget nummer än
             UpdatePropertyGrid();
             UpdateVerletTree();
             UpdateMenus();
@@ -727,7 +662,7 @@ namespace VerletEditor
             }
             var types = constraints.Select(c => c.Type).Distinct().ToList();
             string name = types.Count == 1 ? HeadingOf(types[0]) : "Flera typer";
-            propertyHeading.Text = constraints.Count == 1 ? name : $"{name} ({constraints.Count} markerade)";
+            propertyHeading.Text = constraints.Count == 1 ? $"{name} {constraints[0].Id}" : $"{name} ({constraints.Count} markerade)";
             propertyHeading.Visible = true;
         }
 

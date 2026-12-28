@@ -35,6 +35,12 @@ public sealed class SavedBody
     /// <summary>Aktuellt varv genom rörelsen, räknat från 1.</summary>
     public long Loop { get; set; }
 
+    /// <summary>Hur mycket rörelsen är vriden efter kroppen, i radianer, se MotionConstraint.Steer; 0 för en kropp som hålls i sitt plan.</summary>
+    public float Steer { get; set; }
+
+    /// <summary>Fötternas grepp: farten x, y och z och hur länge underlaget har burit, se MotionConstraint.GripState.</summary>
+    public float[] Grip { get; set; } = [0, 0, 0, 0];
+
     /// <summary>Rörelsen kroppen dras mot, med skelettet och alla bildrutor.</summary>
     public SceneMotion? Motion { get; set; }
 }

@@ -20,6 +20,13 @@ namespace VerletEditor
                 ("Alt + drag", "Vrider alltid världen, även när en Verlet fyller hela vyn."),
                 ("Shift + drag", "Ändrar storleken på den markerade Verleten."),
             ]),
+            ("Musen i trädet",
+            [
+                ("Klick", "Markerar samma Verlet eller constraint i vyn."),
+                ("Ctrl + klick", "Lägger till i markeringen eller tar bort ur den."),
+                ("Shift + klick", "Markerar alla rader från den som klickades senast."),
+                ("Drag till en annan Verlet", "Lägger in Verleten i den."),
+            ]),
             ("Tangenter i vyn",
             [
                 ("Delete", "Tar bort det markerade."),

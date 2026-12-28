@@ -4,14 +4,12 @@ using System.Numerics;
 namespace VerletSimulation
 {
     /// <summary>
-    /// Simulation > Balls: standardscenen, skålen med 100 bollar, eller en scenfil, som simuleras medan den visas. Ett klick
+    /// Simulation > Balls: standardscenen, skålen med 100 bollar, eller en scenfil, som står still tills <see cref="Running"/> sätts med Body > Iterate. Ett klick
     /// skjuter upp en Verlet, och statusraderna visar hur lång tid varje steg tar. Till och med version 4.12 var det ett eget
     /// program.
     /// </summary>
     public partial class SceneSimulation : UserControl
     {
-        private const string SceneFileFilter = "Verlet-scen (*.json)|*.json|Alla filer (*.*)|*.*";
-
         private Simulation _simulation = new();
 
         // Verlets som ett klick kan skjuta upp: rörliga och inte behållare för andra Verlets.
@@ -53,13 +51,12 @@ namespace VerletSimulation
         }
 
         /// <summary>
-        /// Laddar en scen och startar simuleringen. Utan <paramref name="scenePath"/>, eller om filen inte går att öppna, blir
+        /// Laddar en scen, som står still tills <see cref="Running"/> sätts. Utan <paramref name="scenePath"/>, eller om filen inte går att öppna, blir
         /// det standardscenen: skålen med 100 bollar, från mappen Verlets på skrivbordet.
         /// </summary>
-        public void Start(string? scenePath = null)
+        public void ShowScene(string? scenePath = null)
         {
             if (scenePath == null || !TryLoadSceneFile(scenePath)) LoadDefaultScene();
-            Running = true;
         }
 
         /// <summary>Vad som simuleras, till fönstrets titel.</summary>
@@ -71,6 +68,31 @@ namespace VerletSimulation
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Scene Scene { get; private set; } = new();
+
+        /// <summary>Filen som scenen öppnades från eller senast sparades i, eller null för standardscenen.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string? ScenePath { get; private set; }
+
+        /// <summary>
+        /// En kopia av scenen med varje Verlet där den är just nu i simuleringen, till File > Save. Farterna följer inte med,
+        /// så att en scen som sparas medan den går startar från vila när den öppnas.
+        /// </summary>
+        public Scene CurrentScene()
+        {
+            var copy = Scene.FromJson(Scene.ToJson());
+            // SceneBuilder gör simuleringens Verlets i samma ordning som scenens.
+            for (int i = 0; i < copy.Verlets.Count; i++) copy.Verlets[i].Position = _simulation.Verlets[i].Position;
+            return copy;
+        }
+
+        /// <summary>Sparar <paramref name="scene"/>, från <see cref="CurrentScene"/>, som en scenfil som VerletEditor kan öppna.</summary>
+        public void Save(Scene scene, string path)
+        {
+            SceneRoot.SaveWithRoot(scene, path);
+            ScenePath = path;
+            SceneName = Path.GetFileName(path);
+        }
 
         /// <summary>Vyn som scenen ritas i, till statusradens zoom och musposition.</summary>
         [System.ComponentModel.Browsable(false)]
@@ -98,11 +120,12 @@ namespace VerletSimulation
         }
 
         /// <summary>
-        /// Bygger en ny simulering ur scenens Verlets och constraints. Kameran riktas mot mitten
+        /// Bygger en ny simulering ur scenens Verlets och constraints, som står still. Kameran riktas mot mitten
         /// av alla Verlets och anpassas efter hur stor plats de tar.
         /// </summary>
         private void LoadScene(Scene scene, string? path)
         {
+            Running = false; // en ny scen står still före det första steget, tills Body > Iterate startar den
             var built = SceneBuilder.Build(scene);
 
             var simulation = new Simulation();
@@ -121,6 +144,7 @@ namespace VerletSimulation
 
             _recentSteps.Clear();
             _clock.Restart();
+            ScenePath = path;
             SceneName = path == null ? "standardscen" : Path.GetFileName(path);
             SceneLoaded?.Invoke(this, EventArgs.Empty);
             simulationView.Invalidate();
@@ -146,23 +170,21 @@ namespace VerletSimulation
         private static string DefaultSceneFolder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Verlets");
 
-        private const string BowlFile = "bowl.json", BallFile = "ball.json";
-
         /// <summary>
-        /// Standardscenen: skålen från bowl.json och bollen från ball.json i mappen Verlets på skrivbordet,
+        /// Standardscenen: skålen från bowl och bollen från ball, .verlet eller .json, i mappen Verlets på skrivbordet,
         /// med bollen kopierad 100 gånger inuti skålen. Går filerna inte att läsa visas varför, och
         /// simuleringen blir tom.
         /// </summary>
         private void LoadDefaultScene()
         {
-            string folder = DefaultSceneFolder;
+            string folder = DefaultSceneFolder, bowl = SceneFileName.In(folder, "bowl"), ball = SceneFileName.In(folder, "ball");
             try
             {
-                LoadScene(Scene.CreateDefault(Path.Combine(folder, BowlFile), Path.Combine(folder, BallFile)), null);
+                LoadScene(Scene.CreateDefault(bowl, ball), null);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                MessageBox.Show(this, $"Kunde inte bygga standardscenen av {BowlFile} och {BallFile} i {folder}:\n\n{ex.Message}",
+                MessageBox.Show(this, $"Kunde inte bygga standardscenen av {Path.GetFileName(bowl)} och {Path.GetFileName(ball)} i {folder}:\n\n{ex.Message}",
                                 "Standardscen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 LoadScene(new Scene(), null);
             }
@@ -173,7 +195,7 @@ namespace VerletSimulation
         {
             try
             {
-                LoadScene(Scene.Load(path), path);
+                LoadScene(EditorSceneFile.Load(path).Scene, path);
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -186,7 +208,7 @@ namespace VerletSimulation
 
         private void OpenSceneWithDialog()
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryLoadSceneFile(dialog.FileName);
         }

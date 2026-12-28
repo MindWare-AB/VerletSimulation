@@ -7,8 +7,8 @@ En scen består bara av Verlets, alltså klot med position, radie och massa, och
 ## Projekt
 
 - **VerletCore** är ett klassbibliotek med allt som programmen delar: Verlets, constraints, scener, fysiken, kropparna och deras rörelser.
-- **VerletEditor** bygger scener av Verlets och constraints och sparar dem som JSON-filer.
-- **VerletSimulation** simulerar kroppar som går i en skål, 100 bollar eller en scen från en JSON-fil.
+- **VerletEditor** bygger scener av Verlets och constraints och sparar dem som .verlet-filer.
+- **VerletSimulation** simulerar kroppar som går i en skål, 100 bollar eller en scen från en .verlet-fil.
 
 ## Kom igång
 
@@ -16,12 +16,12 @@ En scen består bara av Verlets, alltså klot med position, radie och massa, och
 
 ```
 dotnet run --project VerletSimulation
-dotnet run --project VerletSimulation -- scen.json
+dotnet run --project VerletSimulation -- scen.verlet
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.18
+## Nytt i version 4.19
 
-I editorn väljer man storleken på en ny Verlet genom att dra med musen. Select All behåller den Verlet som var markerad, och View > Undo ångrar bara det som syns: vyn, markeringen och kryssvalen.
+Scenfilerna heter .verlet, och de två programmen kan öppna varandras filer. VerletSimulation börjar med en tom scen. I editorn finns Resize och Renumber, trädet och bilden visar samma markering, en flyttad Verlet tar med allt inuti sig, och det finns en fotbollstextur.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

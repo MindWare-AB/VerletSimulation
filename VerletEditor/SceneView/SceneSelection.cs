@@ -160,6 +160,13 @@ namespace VerletEditor
 
         private readonly HashSet<SceneConstraint> _selectedConstraintSet = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>De markerade Verletarna har fått nya id.</summary>
+        internal void RefreshIds()
+        {
+            _selectedVerletIds.Clear();
+            _selectedVerletIds.UnionWith(_selectedVerlets.Select(v => v.Id));
+        }
+
         internal bool IsSelectedVerlet(int id) => _selectedVerletIds.Contains(id);
 
         internal bool IsSelectedConstraint(SceneConstraint constraint) => _selectedConstraintSet.Contains(constraint);

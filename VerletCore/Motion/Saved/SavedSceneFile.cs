@@ -25,6 +25,17 @@ public static class SavedSceneFile
         File.WriteAllText(path, JsonSerializer.Serialize(saved, JsonOptions) + Environment.NewLine);
 
     /// <summary>
+    /// Om filen <paramref name="path"/> är sparad av VerletSimulation, och inte till exempel en scenfil från VerletEditor.
+    /// Kastar JsonException om den inte är JSON.
+    /// </summary>
+    public static bool IsSaved(string path)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("format", out var format)
+            && format.ValueKind == JsonValueKind.String && format.GetString() is FormatName or OldFormatName;
+    }
+
+    /// <summary>
     /// Läser filen <paramref name="path"/>. Ger InvalidDataException om den inte är en VerletSimulation-fil, till
     /// exempel en scenfil från VerletEditor.
     /// </summary>

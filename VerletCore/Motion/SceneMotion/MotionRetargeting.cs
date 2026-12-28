@@ -3,7 +3,7 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// File > Retargeting: gör om en kropp i scenen så att den ser ut som en förebild, till exempel Human.json, men behåller
+    /// File > Retargeting: gör om en kropp i scenen så att den ser ut som en förebild, till exempel Human.verlet, men behåller
     /// sin egen rörelse. Benens riktningar i varje bildruta kommer från rörelsen, och deras längder från förebilden.
     /// </summary>
     public static class MotionRetargeting

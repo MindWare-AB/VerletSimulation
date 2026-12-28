@@ -354,6 +354,7 @@ namespace VerletEditor
                 _owner.RaiseDragStarted();
             }
             var plane = _owner.Viewport.ToPlane(e.Location);
+            _owner.Composites.RememberPositions();
             foreach (var (verlet, offset) in _drag)
                 verlet.Position = _owner.Viewport.WithPlane(verlet.Position, plane + offset);
             _owner.Composites.SyncComposites(); // de inre i en sammansatt Verlet följer med

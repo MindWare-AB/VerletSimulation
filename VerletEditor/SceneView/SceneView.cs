@@ -237,11 +237,13 @@ namespace VerletEditor
         public void ScaleContents(SceneVerlet verlet, float factor) => Composites.ScaleContents(verlet, factor);
 
         /// <summary>
-        /// Anropas när en egenskap har ändrats i egenskapsfönstret, t.ex. en position. Bara den valda Verleten ändras: varken
-        /// de som ligger inuti den eller de som den ligger i, se SceneComposites.KeepAsIs.
+        /// Anropas när en egenskap har ändrats i egenskapsfönstret. En ny position flyttar också allt inuti den valda Verleten lika
+        /// mycket, se SceneComposites.MoveContentsOfSelected. Annars ändras bara den valda: varken de som ligger inuti den eller
+        /// de som den ligger i, se SceneComposites.KeepAsIs.
         /// </summary>
         public void OnEdited()
         {
+            Composites.MoveContentsOfSelected();
             Composites.KeepAsIs();
             Viewport.GrowToFit();
             Invalidate();
@@ -420,6 +422,18 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneSelection.SelectedConstraints"/>
         [Browsable(false)]
         public IReadOnlyList<SceneConstraint> SelectedConstraints => Selection.SelectedConstraints;
+
+        /// <inheritdoc cref="SceneEditing.ResizeSelected"/>
+        public void ResizeSelected() => Editing.ResizeSelected();
+
+        /// <inheritdoc cref="SceneEditing.RenumberVerlets"/>
+        public void RenumberVerlets() => Editing.RenumberVerlets();
+
+        /// <inheritdoc cref="SceneEditing.RenumberConstraints"/>
+        public void RenumberConstraints() => Editing.RenumberConstraints();
+
+        /// <inheritdoc cref="SceneSelection.ToggleSelected"/>
+        internal void ToggleSelected(object item) => Selection.ToggleSelected(item);
 
         /// <inheritdoc cref="SceneSelection.DeselectAllVerlets"/>
         public void DeselectAllVerlets() => Selection.DeselectAllVerlets();

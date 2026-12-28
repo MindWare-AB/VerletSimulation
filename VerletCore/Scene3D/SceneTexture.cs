@@ -48,7 +48,7 @@ namespace VerletCore
         private const string ResourceFolder = "Textures/";
 
         /// <summary>
-        /// Namnen på texturerna som följer med programmet, skrivna som i <see cref="ITextured.Texture"/>: head, joint och skin.
+        /// Namnen på texturerna som följer med programmet, skrivna som i <see cref="ITextured.Texture"/>: football, head, joint och skin.
         /// </summary>
         public static IReadOnlyList<string> Resources { get; } =
             [.. typeof(SceneTexture).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourceFolder))

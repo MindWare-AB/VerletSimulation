@@ -40,7 +40,7 @@ namespace VerletCore
         public float RadiusOf(string joint) => Look?.RadiusOf(joint) ?? JointRadius;
 
         /// <summary>
-        /// Kroppen ur rörelsen i en scenfil, som Human.json, med utseendet som den har där, eller null om filen inte har någon rörelse.
+        /// Kroppen ur rörelsen i en scenfil, som Human.verlet, med utseendet som den har där, eller null om filen inte har någon rörelse.
         /// </summary>
         public static MotionBody? ReadFrom(string scenePath) =>
             SceneMotion.ReadFrom(scenePath) is { } motion ? FromMotion(motion) with { Look = BodyLook.ReadFrom(scenePath) } : null;

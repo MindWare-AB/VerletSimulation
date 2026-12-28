@@ -166,7 +166,43 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// En egenskap hos en Verlet har ändrats, till exempel positionen eller radien i egenskapsfönstret, eller en scen har
+        /// Minns var de sammansatta Verlets ligger som ännu inte finns med, till exempel en som nyss fick sin första inre.
+        /// Anropas innan något flyttas, så att de inre följer med från första början.
+        /// </summary>
+        internal void RememberPositions()
+        {
+            if (_owner.Scene == null) return;
+            var composites = CompositeIds();
+            foreach (var v in _owner.Scene.Verlets.Where(v => composites.Contains(v.Id))) _compositePositions.TryAdd(v, v.Position);
+        }
+
+        /// <summary>
+        /// De markerade Verletarna har kanske fått en ny position i egenskapsfönstret: allt inuti dem, på alla nivåer, flyttas
+        /// lika mycket. En inre som också är markerad har fått sin egen position där, och flyttas inte en gång till; det som
+        /// ligger i den följer den.
+        /// </summary>
+        internal void MoveContentsOfSelected()
+        {
+            if (_owner.Scene == null) return;
+            var moved = new Dictionary<int, Vector3>();
+            foreach (var v in _owner.Selection._selectedVerlets)
+                moved[v.Id] = _compositePositions.TryGetValue(v, out var old) ? v.Position - old : Vector3.Zero;
+            if (moved.Values.All(d => d == Vector3.Zero)) return;
+            var parents = _owner.Scene.Verlets.ToDictionary(v => v.Id, v => v.Parent);
+            foreach (var v in _owner.Scene.Verlets.Where(v => !moved.ContainsKey(v.Id)))
+            {
+                int steps = 0;
+                for (var p = v.Parent; p is int id && steps++ <= parents.Count; p = parents.GetValueOrDefault(id))
+                    if (moved.TryGetValue(id, out var delta))
+                    {
+                        v.Position += delta;
+                        break;
+                    }
+            }
+        }
+
+        /// <summary>
+        /// En egenskap hos en Verlet har ändrats, till exempel radien i egenskapsfönstret, eller en scen har
         /// öppnats: allt annat ligger kvar som det är. De inre flyttas inte efter den ändrade, och de omslutande runt den får
         /// inte ny storlek eller plats, varken nu eller när något annat flyttas senare; se <see cref="FitEnclosing"/>.
         /// </summary>

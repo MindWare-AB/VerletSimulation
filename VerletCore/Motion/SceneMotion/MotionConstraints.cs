@@ -45,6 +45,18 @@ namespace VerletCore
         }
 
         /// <summary>
+        /// Lägger till rörelsen för en kropp som en constraint i scenen, kopplad till kroppens omslutande Verlet, rot-Verletens
+        /// förälder. Returnerar null om roten inte ligger i en omslutande Verlet.
+        /// </summary>
+        public static SceneConstraint? AddTo(Scene scene, SceneMotion motion, IReadOnlyDictionary<string, int> joints)
+        {
+            if (!joints.TryGetValue(SceneMotion.RootName, out int root) || scene.Find(root)?.Parent is not int ring) return null;
+            var constraint = Create(motion, ring, joints);
+            scene.Constraints.Add(constraint);
+            return constraint;
+        }
+
+        /// <summary>
         /// Rörelsen i en rörelse-constraint, med constraintens skala och leder, eller null om det inte är en rörelse. Varje
         /// anrop ger en ny SceneMotion, som delar skelettet och bildrutorna med de andra, så att en simulering som byggts
         /// med den inte ändras när constrainten ändras efteråt.

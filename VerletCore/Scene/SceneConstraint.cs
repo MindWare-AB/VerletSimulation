@@ -8,6 +8,13 @@ namespace VerletCore
     /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint.</summary>
     public class SceneConstraint : ITextured
     {
+        /// <summary>
+        /// Constraintens nummer, som VerletEditor visar, eller 0 om den inte har fått något än; se <see cref="Scene.NumberConstraints"/>.
+        /// Numren är skilda från Verletarnas, och inget i scenen pekar på dem.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Id { get; set; }
+
         public SceneConstraintType Type { get; set; }
         public int A { get; set; }
         public int B { get; set; }
@@ -75,7 +82,9 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? Damping { get; set; }
 
-        /// <summary>En kopia som pekar på andra Verlets: varje id byts mot det som <paramref name="map"/> ger.</summary>
+        /// <summary>
+        /// En kopia som pekar på andra Verlets: varje id byts mot det som <paramref name="map"/> ger. Den har inget eget nummer än.
+        /// </summary>
         public SceneConstraint CopyFor(Func<int, int> map) => new()
         {
             Type = Type,
@@ -96,6 +105,16 @@ namespace VerletCore
             Strength = Strength,
             Damping = Damping,
         };
+
+        /// <summary>Byter id för varje Verlet som constrainten pekar på mot det som <paramref name="map"/> ger.</summary>
+        internal void PointTo(Func<int, int> map)
+        {
+            A = map(A);
+            B = map(B);
+            if (Joint is int joint) Joint = map(joint);
+            if (Twist is { } t) (t.Origin, t.Left, t.Right) = (map(t.Origin), map(t.Left), map(t.Right));
+            Joints = Joints?.ToDictionary(kv => kv.Key, kv => map(kv.Value));
+        }
 
         public bool Involves(int id) => A == id || B == id || Joint == id;
 

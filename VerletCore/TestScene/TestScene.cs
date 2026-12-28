@@ -41,7 +41,8 @@ namespace VerletCore
         /// Verlets på översta nivån som redan ligger inuti den får en constraint inuti, så att de inte skjuts ut ur den
         /// eller faller igenom den. En sammansatt Verlet, till exempel en kropp i sin omslutande Verlet, räknas efter
         /// sina innersta Verlets, de som stöter i skålen i testfönstret: ringen runt en kropp som står på botten
-        /// sticker ut under den, fast hela kroppen är inuti.
+        /// sticker ut under den, fast hela kroppen är inuti. Den ställs runt det som redan finns i scenen, så att det lägsta står
+        /// vid botten; är scenen tom, eller får innehållet inte plats, ligger den vid <see cref="BowlCenter"/>.
         /// </summary>
         public static SceneVerlet AddBowl(Scene scene, MotionBody body)
         {
@@ -58,6 +59,18 @@ namespace VerletCore
             var children = scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value);
             IEnumerable<SceneVerlet> Leaves(SceneVerlet v) =>
                 children[v.Id].Any() ? children[v.Id].SelectMany(Leaves) : [v];
+            var contents = scene.Verlets.Where(v => v.Parent == null).SelectMany(Leaves).Where(v => !v.Pinned).ToList();
+            if (contents.Count > 0)
+            {
+                var (middle, _) = SceneRoot.Enclosing(contents.Select(v => (v.Position, v.Radius)));
+                // Så högt upp som skålens mitt högst kan ligga med varje Verlet inuti den.
+                float height = contents.Min(v =>
+                {
+                    float free = bowl.Radius - v.Radius, dx = v.X - middle.X, dz = v.Z - middle.Z;
+                    return free <= 0f ? float.NaN : v.Y + MathF.Sqrt(free * free - dx * dx - dz * dz);
+                });
+                if (float.IsFinite(height) && height >= contents.Max(v => v.Y)) bowl.Position = new Vector3(middle.X, height, middle.Z);
+            }
             var enclosed = scene.Verlets
                 .Where(v => v.Parent == null && Leaves(v).All(l => Vector3.Distance(l.Position, bowl.Position) + l.Radius <= reach))
                 .ToList();

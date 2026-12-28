@@ -1,0 +1,132 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1,
+    "halfExtent": 8.283857,
+    "centerX": 0,
+    "centerY": 0,
+    "yaw": 0,
+    "pitch": 0
+  },
+  "verlets": [
+    {
+      "id": 10,
+      "x": 0,
+      "y": -0.028064966,
+      "z": 0,
+      "radius": 7.1881094,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 5,
+      "x": 0,
+      "y": -0.028064966,
+      "z": 0,
+      "radius": 7.1881094,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": true,
+      "parent": 10
+    },
+    {
+      "id": 6,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "radius": 0.8618751,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 5,
+      "texture": "football"
+    },
+    {
+      "id": 7,
+      "x": -0.23205876,
+      "y": 0.39111304,
+      "z": 0.08067085,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 6
+    },
+    {
+      "id": 8,
+      "x": 0.43353415,
+      "y": 0.01721239,
+      "z": -0.15836821,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 6
+    },
+    {
+      "id": 9,
+      "x": -0.20146012,
+      "y": -0.40829659,
+      "z": 0.07769193,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 6
+    }
+  ],
+  "constraints": [
+    {
+      "id": 8,
+      "type": "distance",
+      "a": 7,
+      "b": 8,
+      "distance": 0.8
+    },
+    {
+      "id": 9,
+      "type": "distance",
+      "a": 7,
+      "b": 9,
+      "distance": 0.8
+    },
+    {
+      "id": 10,
+      "type": "distance",
+      "a": 8,
+      "b": 9,
+      "distance": 0.8
+    },
+    {
+      "id": 11,
+      "type": "inside",
+      "a": 7,
+      "b": 6
+    },
+    {
+      "id": 12,
+      "type": "inside",
+      "a": 8,
+      "b": 6
+    },
+    {
+      "id": 13,
+      "type": "inside",
+      "a": 9,
+      "b": 6
+    },
+    {
+      "id": 14,
+      "type": "inside",
+      "a": 6,
+      "b": 5
+    },
+    {
+      "type": "inside",
+      "a": 5,
+      "b": 10
+    }
+  ]
+}

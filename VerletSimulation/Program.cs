@@ -4,7 +4,7 @@ static class Program
 {
     /// <summary>
     ///  The main entry point for the application.
-    ///  En scenfil (JSON från VerletEditor) kan ges som första argument; då visas och simuleras den, se SceneSimulation.
+    ///  En scenfil (.verlet från VerletEditor) kan ges som första argument; då visas och simuleras den, se SceneSimulation.
     /// </summary>
     [STAThread]
     static void Main(string[] args)

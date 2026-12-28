@@ -239,6 +239,87 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        // ---- Resize ----
+
+        /// <summary>
+        /// Verlet > Resize: ger varje markerad Verlet den minsta storlek som rymmer allt inuti den, eller, om den inte har något
+        /// inuti sig, den största som dess constraints tillåter; se <see cref="SceneResize"/>. Mitten flyttas också när det behövs.
+        /// Inget annat i scenen ändras.
+        /// </summary>
+        public void ResizeSelected()
+        {
+            if (_owner.Scene is not { } scene || _owner.Selection._selectedVerlets.Count == 0) return;
+            _owner.Adding.CancelPending();
+            // De minsta först, så att en Verlet som ligger i en annan markerad har sin nya storlek när den yttre räknas.
+            var verlets = _owner.Selection._selectedVerlets.OrderBy(v => v.Radius).ToList();
+            int resized = 0;
+            string message = "";
+            foreach (var v in verlets)
+            {
+                if ((_owner.Locks.ResizeBlocked(v) ?? _owner.Locks.MoveBlocked(v)) is { } blocked) message = blocked;
+                else if (SceneResize.Find(scene, v) is not { } size)
+                    message = $"Verlet {v.Id} har inget inuti sig och ingen constraint inuti eller utanför, så inget begränsar dess storlek.";
+                else if (!(size.Radius > 1e-4f)) message = $"Det finns ingen plats för Verlet {v.Id} med dess constraints, så den ändrades inte.";
+                else
+                {
+                    string kept = size.CenterKept ? " Mitten är kvar där den var." : "";
+                    message = $"Verlet {v.Id} har nu radien {size.Radius:0.###} m, den " +
+                              (size.Smallest ? "minsta som rymmer allt inuti den." : "största som dess constraints tillåter.") + kept;
+                    if (v.Position == size.Center && v.Radius == size.Radius) continue;
+                    v.Position = size.Center;
+                    _owner.Composites.SetRadius(v, size.Radius); // de inre följer inte med mitten
+                    if (size.Smallest && BreaksOutward(scene, v)) message += " Den går in i en annan Verlet eller sticker ut ur den som den ligger i.";
+                    resized++;
+                }
+            }
+            _owner.SetStatusMessage(verlets.Count == 1 ? message : $"Resize ändrade {resized} av {verlets.Count} markerade Verlets.");
+            if (resized == 0) return;
+            _owner.Viewport.GrowToFit();
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
+        /// <summary>Om Verleten bryter mot en constraint utanför, eller inuti mot en större.</summary>
+        private static bool BreaksOutward(Scene scene, SceneVerlet v) => scene.Constraints.Any(c =>
+        {
+            if (c.A != v.Id && c.B != v.Id || scene.Find(c.A == v.Id ? c.B : c.A) is not { } other) return false;
+            float distance = Vector3.Distance(v.Position, other.Position), tolerance = 1e-4f * MathF.Max(1f, other.Radius);
+            return c.Type == SceneConstraintType.Outside && distance < v.Radius + other.Radius - tolerance
+                || c.Type == SceneConstraintType.Inside && c.A == v.Id && distance + v.Radius > other.Radius + tolerance;
+        });
+
+        // ---- Renumber ----
+
+        /// <summary>
+        /// Verlet > Renumber: numrerar om alla Verlets i scenen från 1 och uppåt utan luckor (Scene.RenumberVerlets). Markeringen
+        /// och allt annat är som förut.
+        /// </summary>
+        public void RenumberVerlets()
+        {
+            if (_owner.Scene is not { } scene) return;
+            _owner.Adding.CancelPending();
+            int changed = scene.RenumberVerlets();
+            _owner.Selection.RefreshIds();
+            Renumbered(changed, scene.Verlets.Count, "Verlets");
+        }
+
+        /// <summary>Constraint > Renumber: numrerar om alla constraints i scenen från 1 och uppåt (Scene.RenumberConstraints).</summary>
+        public void RenumberConstraints()
+        {
+            if (_owner.Scene is not { } scene) return;
+            _owner.Adding.CancelPending();
+            Renumbered(scene.RenumberConstraints(), scene.Constraints.Count, "constraints");
+        }
+
+        private void Renumbered(int changed, int count, string what)
+        {
+            _owner.SetStatusMessage(changed == 0 ? $"Renumber: alla {what} har redan nummer 1–{count}."
+                                                 : $"{count} {what} har nu nummer 1–{count}, och {changed} av dem fick ett nytt.");
+            if (changed == 0) return;
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
         // ---- Retargeting ----
 
         /// <summary>

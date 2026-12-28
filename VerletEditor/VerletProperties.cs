@@ -66,7 +66,7 @@ namespace VerletEditor
         }
 
         [Category("Position"), DisplayName("x (m)")]
-        [Description("Mittpunkten i meter. Bara den valda Verleten flyttas, inte de som ligger inuti den. Dra den med musen för att ta med dem.")]
+        [Description("Mittpunkten i meter. Allt som ligger inuti den valda Verleten flyttas lika mycket.")]
         public float X
         {
             get => _verlet.X;
@@ -74,7 +74,7 @@ namespace VerletEditor
         }
 
         [Category("Position"), DisplayName("y (m)")]
-        [Description("Höjd i meter; y är uppåt och gravitationen verkar nedåt i y.")]
+        [Description("Höjd i meter; y är uppåt och gravitationen verkar nedåt i y. Allt som ligger inuti den valda Verleten flyttas lika mycket.")]
         public float Y
         {
             get => _verlet.Y;
@@ -82,6 +82,7 @@ namespace VerletEditor
         }
 
         [Category("Position"), DisplayName("z (m)")]
+        [Description("Djup i meter. Allt som ligger inuti den valda Verleten flyttas lika mycket.")]
         public float Z
         {
             get => _verlet.Z;

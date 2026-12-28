@@ -17,7 +17,7 @@ public sealed class SavedScene
     /// <summary>Scenen med skålen och kropparna, som simuleringen byggs ur, i VerletCores scenformat.</summary>
     public JsonNode? Scene { get; set; }
 
-    /// <summary>Skålens id i scenen.</summary>
+    /// <summary>Skålens id i scenen, eller 0 om den inte har någon skål.</summary>
     public int Bowl { get; set; }
 
     /// <summary>Kropparna, i den ordning de lades till.</summary>

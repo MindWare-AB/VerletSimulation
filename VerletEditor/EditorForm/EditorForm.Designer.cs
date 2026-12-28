@@ -44,12 +44,14 @@ namespace VerletEditor
             addVerletMenuItem = new ToolStripMenuItem();
             removeVerletMenuItem = new ToolStripMenuItem();
             duplicateVerletMenuItem = new ToolStripMenuItem();
+            resizeVerletMenuItem = new ToolStripMenuItem();
             verletCutSeparator = new ToolStripSeparator();
             verletSelectSeparator = new ToolStripSeparator();
             cutVerletMenuItem = new ToolStripMenuItem();
             copyVerletMenuItem = new ToolStripMenuItem();
             pasteVerletMenuItem = new ToolStripMenuItem();
             selectAllVerletsMenuItem = new ToolStripMenuItem();
+            renumberVerletsMenuItem = new ToolStripMenuItem();
             importVerletsMenuItem = new ToolStripMenuItem();
             verletImportSeparator = new ToolStripSeparator();
             constraintIterateSeparator = new ToolStripSeparator();
@@ -64,6 +66,7 @@ namespace VerletEditor
             selectMotionMenuItem = new ToolStripMenuItem();
             iterateConstraintsMenuItem = new ToolStripMenuItem();
             iterateSettingsMenuItem = new ToolStripMenuItem();
+            renumberConstraintsMenuItem = new ToolStripMenuItem();
             constraintMenu = new ToolStripMenuItem();
             addConstraintMenuItem = new ToolStripMenuItem();
             addDistanceMenuItem = new ToolStripMenuItem();
@@ -184,7 +187,7 @@ namespace VerletEditor
             //
             // verletMenu
             //
-            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, verletCutSeparator, cutVerletMenuItem, copyVerletMenuItem, pasteVerletMenuItem, verletSelectSeparator, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, importVerletsMenuItem });
+            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, resizeVerletMenuItem, verletCutSeparator, cutVerletMenuItem, copyVerletMenuItem, pasteVerletMenuItem, verletSelectSeparator, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, renumberVerletsMenuItem, importVerletsMenuItem });
             verletMenu.Name = "verletMenu";
             verletMenu.Text = "&Verlet";
             //
@@ -204,6 +207,11 @@ namespace VerletEditor
             duplicateVerletMenuItem.Name = "duplicateVerletMenuItem";
             duplicateVerletMenuItem.ShortcutKeys = Keys.Control | Keys.D;
             duplicateVerletMenuItem.Text = "&Duplicate";
+            //
+            // resizeVerletMenuItem
+            //
+            resizeVerletMenuItem.Name = "resizeVerletMenuItem";
+            resizeVerletMenuItem.Text = "Resi&ze";
             //
             // verletCutSeparator
             //
@@ -250,6 +258,11 @@ namespace VerletEditor
             //
             constraintIterateSeparator.Name = "constraintIterateSeparator";
             //
+            // renumberVerletsMenuItem
+            //
+            renumberVerletsMenuItem.Name = "renumberVerletsMenuItem";
+            renumberVerletsMenuItem.Text = "Re&number";
+            //
             // importVerletsMenuItem
             //
             importVerletsMenuItem.Name = "importVerletsMenuItem";
@@ -258,7 +271,7 @@ namespace VerletEditor
             //
             // constraintMenu
             //
-            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectConstraintsMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, iterateConstraintsMenuItem, iterateSettingsMenuItem });
+            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectConstraintsMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, renumberConstraintsMenuItem, iterateConstraintsMenuItem, iterateSettingsMenuItem });
             constraintMenu.Name = "constraintMenu";
             constraintMenu.Text = "&Constraint";
             //
@@ -340,6 +353,11 @@ namespace VerletEditor
             iterateConstraintsMenuItem.Name = "iterateConstraintsMenuItem";
             iterateConstraintsMenuItem.ShortcutKeys = Keys.Control | Keys.I;
             iterateConstraintsMenuItem.Text = "&Iterate";
+            //
+            // renumberConstraintsMenuItem
+            //
+            renumberConstraintsMenuItem.Name = "renumberConstraintsMenuItem";
+            renumberConstraintsMenuItem.Text = "Re&number";
             //
             // iterateSettingsMenuItem
             //
@@ -627,12 +645,14 @@ namespace VerletEditor
         private ToolStripMenuItem addVerletMenuItem;
         private ToolStripMenuItem removeVerletMenuItem;
         private ToolStripMenuItem duplicateVerletMenuItem;
+        private ToolStripMenuItem resizeVerletMenuItem;
         private ToolStripSeparator verletCutSeparator;
         private ToolStripSeparator verletSelectSeparator;
         private ToolStripMenuItem cutVerletMenuItem;
         private ToolStripMenuItem copyVerletMenuItem;
         private ToolStripMenuItem pasteVerletMenuItem;
         private ToolStripMenuItem selectAllVerletsMenuItem;
+        private ToolStripMenuItem renumberVerletsMenuItem;
         private ToolStripMenuItem importVerletsMenuItem;
         private ToolStripSeparator verletImportSeparator;
         private ToolStripSeparator constraintIterateSeparator;
@@ -646,6 +666,7 @@ namespace VerletEditor
         private ToolStripMenuItem selectAngleMenuItem;
         private ToolStripMenuItem selectMotionMenuItem;
         private ToolStripMenuItem iterateConstraintsMenuItem;
+        private ToolStripMenuItem renumberConstraintsMenuItem;
         private ToolStripMenuItem iterateSettingsMenuItem;
         private ToolStripMenuItem constraintMenu;
         private ToolStripMenuItem addConstraintMenuItem;
