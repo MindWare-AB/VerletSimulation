@@ -1,4 +1,4 @@
-namespace VerletTest;
+namespace VerletSimulation;
 
 /// <summary>
 /// Ett skript som ändrar den öppna scenen. Gör en ny klass i mappen Scripts som ärver den här, så dyker den upp i menyn Script

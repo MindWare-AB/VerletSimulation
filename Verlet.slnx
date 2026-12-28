@@ -3,8 +3,5 @@
     <BuildType Project="Release" />
   </Project>
   <Project Path="VerletEditor/VerletEditor.csproj" />
-  <Project Path="VerletSimulation/VerletSimulation.csproj">
-    <BuildType Project="Release" />
-  </Project>
-  <Project Path="VerletTest/VerletTest.csproj" />
+  <Project Path="VerletSimulation/VerletSimulation.csproj" />
 </Solution>

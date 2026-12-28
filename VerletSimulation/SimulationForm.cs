@@ -1,23 +1,16 @@
 using System.Diagnostics;
 
-namespace VerletTest;
+namespace VerletSimulation;
 
 /// <summary>
-/// Fönstret i VerletTest: öppnar en scen från VerletEditor, ändrar den med egna skript (<see cref="SceneScript"/>), simulerar den som
+/// Fönstret i VerletSimulation: öppnar en scen från VerletEditor, ändrar den med egna skript (<see cref="SceneScript"/>), simulerar den som
 /// Test > Iterate i editorn och sparar den igen. Byggs helt i kod, utan formulärdesignern.
 /// </summary>
 [System.ComponentModel.DesignerCategory("Code")]
-public class TestForm : Form
+public class SimulationForm : Form
 {
     private readonly SimulationView _view = new() { Dock = DockStyle.Fill, ShowConstraints = true };
     private readonly StatusStrip _statusStrip = new();
-
-    // Vad som hände senast och vad man kan göra, på en egen rad under menyn: i statusraden får texten inte plats på en skärm med stor skalning.
-    private readonly Label _message = new()
-    {
-        Dock = DockStyle.Top, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
-        TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.FromArgb(35, 35, 45), ForeColor = Color.White
-    };
     private readonly ViewStatusBar _statusBar;
     private readonly ToolStripMenuItem _save, _saveAs, _iterate, _reset;
     private readonly ToolStripMenuItem _scripts = new("&Script");
@@ -43,13 +36,11 @@ public class TestForm : Form
     private readonly Stopwatch _clock = new();
     private const float MaxStep = 1f / 30f; // sekunder, som i editorn
 
-    public TestForm(string? path = null)
+    public SimulationForm(string? path = null)
     {
         // Måtten gäller 100 % och skalas med skärmen.
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = LogicalToDeviceUnits(new Size(1150, 620));
-        _message.Height = LogicalToDeviceUnits(28);
-        _message.Padding = new Padding(LogicalToDeviceUnits(8), 0, LogicalToDeviceUnits(8), 0);
         StartPosition = FormStartPosition.CenterScreen;
 
         static ToolStripMenuItem Item(string text, Keys keys, Action action)
@@ -78,7 +69,7 @@ public class TestForm : Form
         var menu = new MenuStrip();
         menu.Items.AddRange([file, _scripts, simulation]);
 
-        Controls.AddRange([_view, _statusStrip, _message, menu]);
+        Controls.AddRange([_view, _statusStrip, menu]);
         MainMenuStrip = menu;
 
         _statusBar = new ViewStatusBar(_statusStrip, () => _timer.Enabled);
@@ -105,6 +96,7 @@ public class TestForm : Form
         _beforeIterate = null;
         _scene = scene;
         _simulation = simulation;
+        _view.Facing.Clear();
         _view.Scene = scene;
         _view.Simulation = simulation;
         _view.Invalidate();
@@ -143,17 +135,16 @@ public class TestForm : Form
 
     private void UpdateWindow(string message)
     {
-        Text = $"{(_changed ? "*" : "")}{(_path == null ? "" : Path.GetFileName(_path) + " - ")}VerletTest";
+        Text = $"{(_changed ? "*" : "")}{(_path == null ? "" : Path.GetFileName(_path) + " - ")}VerletSimulation";
         _save.Enabled = _saveAs.Enabled = _scripts.Enabled = _iterate.Enabled = _scene.Verlets.Count > 0;
         _iterate.Checked = _timer.Enabled;
         foreach (ToolStripMenuItem item in _scripts.DropDownItems) item.Checked = item.Tag == _active && _active != null; // det som får klicken
         _reset.Enabled = _beforeIterate != null;
-        _message.Text = message;
-        _statusBar.ShowText(_scene, "");
+        _statusBar.ShowText(_scene, message);
     }
 
     private void ShowError(string what, Exception ex) =>
-        MessageBox.Show(this, $"{what}\n\n{ex.Message}", "VerletTest", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(this, $"{what}\n\n{ex.Message}", "VerletSimulation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     // ---- Script ----
 
@@ -166,10 +157,11 @@ public class TestForm : Form
         {
             var copy = Scene.FromJson(_scene.ToJson());
             script.Run(copy);
+            bool changed = _changed || copy.ToJson() != _scene.ToJson(); // ett skript som inte ändrar något ger inget att spara
             copy.NumberConstraints();
             copy.Validate();
             var before = (_changed, _active);
-            (_changed, _active) = (true, script);
+            (_changed, _active) = (changed, script);
             try { Show(copy, $"{script.Name} är klart. Iterate (F5) simulerar scenen, och Save (Ctrl+S) sparar den."); }
             catch { (_changed, _active) = before; throw; }
         }
@@ -201,7 +193,8 @@ public class TestForm : Form
         try
         {
             _active.Click(new RunningScene(_scene, _simulation), verlet);
-            UpdateWindow($"{_active.Name}: klick på Verlet {verlet.Id}." + (_timer.Enabled ? "" : " Det syns när simuleringen går; starta den med Iterate (F5)."));
+            bool hasClick = _active.GetType().GetMethod(nameof(SceneScript.Click))!.DeclaringType != typeof(SceneScript);
+            UpdateWindow(!hasClick ? $"Skriptet {_active.Name} har ingen Click, så ett klick gör ingenting." : $"{_active.Name}: klick på Verlet {verlet.Id}." + (_timer.Enabled ? "" : " Det syns när simuleringen går; starta den med Iterate (F5)."));
         }
         // Skriptet är användarens egen kod och kan kasta vad som helst.
         catch (Exception ex)
@@ -246,8 +239,24 @@ public class TestForm : Form
         float seconds = MathF.Min((float)_clock.Elapsed.TotalSeconds, MaxStep);
         _clock.Restart();
         if (seconds <= 0f || WindowState == FormWindowState.Minimized) return;
+        var before = _simulation.Verlets.Select(v => v.Position).ToArray();
         _simulation.Step(seconds);
+        UpdateFacing(before, seconds);
         _view.Invalidate();
+    }
+
+    /// <summary>
+    /// Vrider huvudet, och allt annat i varje Verlet med inre Verlets, åt det håll den rör sig, som i VerletEditor. Farten är de inres
+    /// medelvärde på alla nivåer, räknad från deras positioner före steget, <paramref name="before"/>: en rörelse flyttar gubben utan
+    /// att det blir en hastighet i simuleringen.
+    /// </summary>
+    private void UpdateFacing(Vector3[] before, float seconds)
+    {
+        var own = _scene.Verlets.Select((v, i) => (v.Id, Velocity: (_simulation.Verlets[i].Position - before[i]) / seconds)).ToDictionary(v => v.Id, v => v.Velocity);
+        var inner = _scene.Verlets.Where(v => v.Parent != null).ToLookup(v => v.Parent!.Value, v => v.Id);
+        Vector3 VelocityOf(int id) =>
+            inner.Contains(id) ? inner[id].Aggregate(Vector3.Zero, (sum, i) => sum + VelocityOf(i)) / inner[id].Count() : own[id];
+        foreach (var group in inner) _view.Facing.Update(group.Key, VelocityOf(group.Key), seconds);
     }
 
     /// <summary>Simulation > Reset (F7): scenen som den var innan Iterate startade den.</summary>
@@ -272,7 +281,7 @@ public class TestForm : Form
             var opened = EditorSceneFile.Load(path);
             Build(opened.Scene); // kastar innan något har ändrats
             _path = path;
-            // En fil som VerletSimulation har sparat har mer än scenen i sig, så den skrivs inte över, och en äldre .json får ett nytt namn.
+            // En fil som det tidigare VerletSimulation, till och med version 4.20, har sparat har mer än scenen i sig, så den skrivs inte över, och en äldre .json får ett nytt namn.
             _canOverwrite = !opened.FromSimulation && !SceneFileName.IsOld(path);
             _changed = false;
             _active = null;
@@ -322,7 +331,7 @@ public class TestForm : Form
     private bool MayDiscard()
     {
         if (!_changed) return true;
-        return MessageBox.Show(this, "Scenen har ändrats. Vill du spara den?", "VerletTest", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question) switch
+        return MessageBox.Show(this, "Scenen har ändrats. Vill du spara den?", "VerletSimulation", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question) switch
         {
             DialogResult.Yes => Save(),
             DialogResult.No => true,

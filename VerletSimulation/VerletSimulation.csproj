@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -14,11 +14,7 @@
 
   <ItemGroup>
     <Using Include="VerletCore" />
-  </ItemGroup>
-
-  <!-- Body.cs är en del av Form1. Visual Studio skapar ibland en tom Body.resx till den, som krockar med Form1.resx. -->
-  <ItemGroup>
-    <EmbeddedResource Remove="Body.resx" />
+    <Using Include="System.Numerics" />
   </ItemGroup>
 
 </Project>

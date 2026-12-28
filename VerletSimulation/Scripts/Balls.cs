@@ -1,7 +1,7 @@
-namespace VerletTest.Scripts;
+namespace VerletSimulation.Scripts;
 
 /// <summary>
-/// Exempel: fyller skålen i Bowl.verlet med bollar. Bollen som redan finns där kopieras, med allt inuti den, till slumpvisa
+/// Exempel: fyller skålen i BallBowl.verlet med bollar. Bollen som redan finns där kopieras, med allt inuti den, till slumpvisa
 /// lediga platser tills det är så många som Count säger. Finns det fler tas de bort. Ett klick på en boll skjuter den uppåt.
 /// </summary>
 public class Balls : SceneScript

@@ -1,4 +1,4 @@
-namespace VerletTest;
+namespace VerletSimulation;
 
 /// <summary>Scenen medan den simuleras, för skript som gör något när man klickar, se <see cref="SceneScript.Click"/>.</summary>
 public class RunningScene(Scene scene, Simulation simulation)

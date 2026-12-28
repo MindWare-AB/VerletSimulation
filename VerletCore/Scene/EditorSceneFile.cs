@@ -91,7 +91,7 @@ namespace VerletCore
             // sin plats räknat från roten, som står kvar där den stod men i z = 0. Fasta avstånd mellan lederna får
             // de nya längderna och vinklarna nya gränser, ur rörelsens alla bildrutor i planet; de gamla kom från
             // ställningen i 3D och skulle annars dra kroppen ur form.
-            motion.AlignWalkWithX();
+            motion.AlignWalkWithX(planar: true);
             var ids = motion.Joints.GroupBy(j => j.Name).ToDictionary(g => g.Key, g => g.First().Verlet);
             var pose = motion.JointPositions(0);
             if (!pose.TryGetValue(SceneMotion.RootName, out var poseRoot)) return null;

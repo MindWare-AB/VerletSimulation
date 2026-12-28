@@ -75,16 +75,16 @@ namespace VerletCore
 
         /// <summary>
         /// Om ledernas positioner läggs i planet z = 0 efter vridningen, så att kroppen och dragningen mot rörelsen
-        /// hålls i 2D. False i äldre scenfiler.
+        /// hålls i 2D. True för kroppar som importerades före den 28 december 2026; därefter behåller de djupet.
         /// </summary>
         public bool Planar { get; set; }
 
         /// <summary>
         /// Vrider rörelsen runt Y-axeln, med <see cref="Heading"/>, så att rotens väg från första till sista
-        /// bildrutan går åt +x, och lägger den i planet z = 0 (<see cref="Planar"/>), så att kroppen går åt höger i
-        /// editorns 2D-vy. Står roten still i filen vrids inget. Görs före <see cref="MotionBody.FromMotion"/>.
+        /// bildrutan går åt +x, åt höger i editorns 2D-vy. Djupet behålls, om inte <paramref name="planar"/> lägger alla leder i
+        /// planet z = 0 (<see cref="Planar"/>), som för gamla scenfiler. Står roten still i filen vrids inget. Görs före <see cref="MotionBody.FromMotion"/>.
         /// </summary>
-        public void AlignWalkWithX()
+        public void AlignWalkWithX(bool planar = false)
         {
             Heading = 0;
             Planar = false;
@@ -98,7 +98,7 @@ namespace VerletCore
                 if (Math.Sqrt(dx * dx + dz * dz) > 1e-6) Heading = Math.Atan2(dz, dx);
                 _align = (last, a, b, JointPositions(0)[RootName], JointPositions(last)[RootName]);
             }
-            Planar = true;
+            Planar = planar;
         }
 
         // Rotens plats i första och sista bildrutan före och efter vridningen, i filens enheter; se AlignReport.
@@ -106,7 +106,7 @@ namespace VerletCore
 
         /// <summary>
         /// Vad <see cref="AlignWalkWithX"/> gjorde: rotens x och z i första och sista bildrutan före och efter
-        /// vridningen, innan z sätts till 0, och vridningen i grader. I meter när <see cref="Scale"/> är känd, annars i
+        /// vridningen, och vridningen i grader. I meter när <see cref="Scale"/> är känd, annars i
         /// filens enheter. Tom innan den har körts. Sparas inte i scenfilen.
         /// </summary>
         [JsonIgnore]
@@ -114,7 +114,7 @@ namespace VerletCore
         {
             get
             {
-                if (_align is not { } r) return Planar ? "Rörelsen har bara en bildruta och vreds inte." : "";
+                if (_align is not { } r) return Frames.Count == 1 ? "Rörelsen har bara en bildruta och vreds inte." : "";
                 double unit = Scale > 0 ? Scale : 1;
                 string Root(Vector3 a, Vector3 b) => string.Create(CultureInfo.InvariantCulture,
                     $"bildruta 0 x {a.X * unit:0.000} z {a.Z * unit:0.000}, bildruta {r.Last} x {b.X * unit:0.000} z {b.Z * unit:0.000}, förflyttning x {(b.X - a.X) * unit:0.000} z {(b.Z - a.Z) * unit:0.000}");

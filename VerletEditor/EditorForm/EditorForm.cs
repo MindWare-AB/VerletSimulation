@@ -393,7 +393,7 @@ namespace VerletEditor
             try
             {
                 motion = amc == null ? SceneMotion.LoadRestPose(asf) : SceneMotion.Load(asf, amc);
-                // Editorn och testet är i 2D: rörelsen vrids så att kroppen går åt höger, längs x, och läggs i z = 0.
+                // Rörelsen vrids så att kroppen går åt höger, längs x. Den behåller djupet, så att den syns rätt i 3D.
                 motion.AlignWalkWithX();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)

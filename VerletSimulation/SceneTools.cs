@@ -1,4 +1,4 @@
-namespace VerletTest;
+namespace VerletSimulation;
 
 /// <summary>Det som skript ofta behöver göra med en scen.</summary>
 public static class SceneTools
@@ -68,9 +68,9 @@ public static class SceneTools
 
     /// <summary>
     /// En slumpvis plats inuti <paramref name="container"/> för ett klot med radien <paramref name="radius"/>, där det inte går in
-    /// i någon av <paramref name="others"/>. Kastar InvalidOperationException om ingen ledig plats hittas.
+    /// i någon av <paramref name="others"/>. Med <paramref name="height"/> väljs helst en plats på den höjden (y). Kastar InvalidOperationException om ingen ledig plats hittas.
     /// </summary>
-    public static Vector3 FreePlace(SceneVerlet container, float radius, IEnumerable<SceneVerlet> others, Random random)
+    public static Vector3 FreePlace(SceneVerlet container, float radius, IEnumerable<SceneVerlet> others, Random random, float? height = null)
     {
         var occupied = others.ToList();
         float reach = container.Radius - radius;
@@ -80,6 +80,11 @@ public static class SceneTools
             var offset = new Vector3(Next(), Next(), Next());
             if (offset.LengthSquared() > 1f) continue; // i kuben men utanför klotet
             var place = container.Position + offset * reach;
+            if (height is float y && attempt < 50_000)
+            {
+                place.Y = y;
+                if (Vector3.Distance(place, container.Position) > reach) continue;
+            }
             if (occupied.All(v => Vector3.Distance(v.Position, place) >= v.Radius + radius)) return place;
         }
         throw new InvalidOperationException($"Det finns ingen ledig plats för ett klot med radien {radius:0.###} m inuti Verlet {container.Id}.");
