@@ -26,7 +26,7 @@ namespace VerletEditor
         public void BeginAddVerlet() => Placement.BeginAddVerlet();
 
         /// <inheritdoc cref="VerletPlacement.PlaceVerlet"/>
-        internal void PlaceVerlet(Point screen) => Placement.PlaceVerlet(screen);
+        internal SceneVerlet? PlaceVerlet(Point screen) => Placement.PlaceVerlet(screen);
 
         /// <inheritdoc cref="ConstraintPicking.BeginAddConstraint"/>
         public void BeginAddConstraint(SceneConstraintType type) => Picking.BeginAddConstraint(type);

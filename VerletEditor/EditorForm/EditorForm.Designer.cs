@@ -401,7 +401,7 @@ namespace VerletEditor
             //
             undoViewMenuItem.Name = "undoViewMenuItem";
             undoViewMenuItem.Text = "&Undo";
-            undoViewMenuItem.ToolTipText = "Ångrar den senaste förflyttningen, av vyn eller av Verlets. Radier och constraints ändras inte";
+            undoViewMenuItem.ToolTipText = "Ångrar den senaste ändringen av vyn, markeringen eller kryssvalen i menyn View. Verletarna ändras inte";
             //
             // originViewMenuItem
             //

@@ -427,6 +427,13 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneSelection.DeselectAllConstraints"/>
         public void DeselectAllConstraints() => Selection.DeselectAllConstraints();
 
+        /// <summary>View > Undo: markerar det som var markerat förut.</summary>
+        internal void RestoreSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary)
+        {
+            Adding.CancelPending();
+            Selection.SetSelection(verlets, constraints, primary);
+        }
+
         /// <inheritdoc cref="SceneSelection.SelectAllVerlets"/>
         public void SelectAllVerlets() => Selection.SelectAllVerlets();
 
@@ -462,9 +469,6 @@ namespace VerletEditor
 
         /// <inheritdoc cref="SceneEditing.DeleteSelected"/>
         public void DeleteSelected(bool verlets = true, bool constraints = true) => Editing.DeleteSelected(verlets, constraints);
-
-        /// <inheritdoc cref="SceneEditing.MoveBack"/>
-        public void MoveBack(IReadOnlyDictionary<int, (Vector3 before, Vector3 after)> moves) => Editing.MoveBack(moves);
 
         /// <inheritdoc cref="SceneEditing.MoveSelectedToOrigin"/>
         public void MoveSelectedToOrigin() => Editing.MoveSelectedToOrigin();

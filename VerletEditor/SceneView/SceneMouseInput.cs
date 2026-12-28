@@ -24,6 +24,10 @@ namespace VerletEditor
 
         private bool _resizeChanged;
 
+        // Storleken på en ny Verlet: draget börjar i dess mitt, och först när musen har lämnat punkten, så att ett
+        // vanligt klick ger den vanliga radien.
+        private bool _resizeAwaitsDrag;
+
         /// <summary>Den minsta radie, i meter, som Shift + drag kan ge en Verlet. Radien måste vara större än 0.</summary>
         private const float MinimumResizeRadius = 0.001f;
 
@@ -133,7 +137,12 @@ namespace VerletEditor
 
             if (_owner.Adding.Placement._placingVerlet)
             {
-                _owner.Adding.PlaceVerlet(e.Location);
+                // Hålls knappen nere och musen dras börjar radien från 0 och är musens avstånd från mitten, så att kanten följer pekaren.
+                _drag = null;
+                _resizeChanged = false;
+                _mouseDownAt = e.Location;
+                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? (placed, 0f, 0f) : null;
+                _resizeAwaitsDrag = _resize != null;
                 return;
             }
 
@@ -149,6 +158,7 @@ namespace VerletEditor
             // markeringen ändras inte.
             _resize = null;
             _resizeChanged = false;
+            _resizeAwaitsDrag = false;
             if (shift && !ctrl && ResizeTarget() is { } target)
             {
                 if (_owner.Locks.ResizeBlocked(target) is { } locked)
@@ -306,8 +316,10 @@ namespace VerletEditor
 
             if (_resize is { } resize)
             {
+                if (_resizeAwaitsDrag && SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
                 _owner.Cursor = Cursors.SizeNWSE;
                 if ((e.Button & MouseButtons.Left) == 0) return;
+                _resizeAwaitsDrag = false;
                 float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
                 radius = _owner.Composites.AllowedRadius(resize.verlet, radius);
                 if (radius == resize.verlet.Radius) return;

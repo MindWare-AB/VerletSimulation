@@ -1,28 +1,43 @@
-using System.Numerics;
-
 namespace VerletEditor
 {
-    // View > Undo: ångrar den senaste förflyttningen, av vyn eller av Verlets, men inga ändringar av konstruktionen.
+    // View > Undo: ångrar det senaste som bara ändrar det som syns: vyn, vad som är markerat och kryssvalen i menyn View.
+    // Verletarnas data ändras aldrig, så en flyttad Verlet flyttas inte tillbaka.
     public partial class EditorForm
     {
-        // Så många förflyttningar kan ångras; de äldsta glöms.
+        // Så många ändringar kan ångras; de äldsta glöms.
         private const int MaxViewUndo = 100;
 
         /// <summary>
-        /// En förflyttning att ångra: vyn före den, om vyn ändrades, och var varje flyttad Verlet var före och efter,
-        /// efter id, om Verlets flyttades. Origo ändrar båda.
+        /// En ändring att ångra: vyn, vad som var markerat eller kryssvalen, som det var före den. Bara ett av dem är satt.
         /// </summary>
-        private sealed record MoveUndo(SceneCamera? View, Dictionary<int, (Vector3 before, Vector3 after)>? Verlets);
+        private sealed record ViewUndoStep(SceneCamera? View = null, SelectionState? Selection = null, bool[]? Shown = null);
+
+        /// <summary>Det markerade. Objekten själva sparas, inte id, som kan ha återanvänts när något har tagits bort.</summary>
+        private sealed record SelectionState(List<SceneVerlet> Verlets, List<SceneConstraint> Constraints, object? Primary)
+        {
+            public bool SameItems(SelectionState other) =>
+                Verlets.SequenceEqual(other.Verlets) && Constraints.SequenceEqual(other.Constraints);
+        }
 
         // Den senaste sist.
-        private readonly List<MoveUndo> _viewUndo = [];
+        private readonly List<ViewUndoStep> _viewUndo = [];
 
         // Vyn efter den senaste avslutade ändringen, och om en ändring pågår just nu.
         private SceneCamera _settledView = new();
         private bool _viewChanging;
 
-        // Var alla Verlets var när ett drag, eller Origo, började, tills det är klart.
-        private Dictionary<int, Vector3>? _positionsBeforeMove;
+        // Det markerade och kryssvalen efter den senaste ändringen, och om det markerade håller på att ändras.
+        private SelectionState _settledSelection = new([], [], null);
+        private bool[] _settledShown = [];
+        private bool _selectionChanging;
+
+        // Kryssvalen i menyn View som bara ändrar hur scenen visas.
+        private ToolStripMenuItem[] ShownItems() =>
+        [
+            show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem,
+            showOutsideMenuItem, showAngleMenuItem, showDirectionMenuItem
+        ];
+
         private bool _undoing;
 
         // En rörelse, t.ex. ett drag med musen eller flera steg med zoomreglaget, är många små ändringar. De räknas som
@@ -36,12 +51,12 @@ namespace VerletEditor
             _viewSettleTimer.Tick += (_, _) => { if (MouseButtons == MouseButtons.None) SettleView(); };
             undoViewMenuItem.Click += (_, _) => UndoView();
             sceneView.ViewChanged += (_, _) => RememberView();
-            sceneView.DragStarted += (_, _) => BeginMove();
-            sceneView.SceneChanged += (_, _) => EndMove();
+            sceneView.SelectionChanged += (_, _) => RememberSelection();
+            foreach (var item in ShownItems()) item.CheckedChanged += (_, _) => RememberShown();
             ClearViewUndo();
         }
 
-        private void AddUndo(MoveUndo undo)
+        private void AddUndo(ViewUndoStep undo)
         {
             _viewUndo.Add(undo);
             if (_viewUndo.Count > MaxViewUndo) _viewUndo.RemoveAt(0);
@@ -55,7 +70,8 @@ namespace VerletEditor
             if (!_viewChanging)
             {
                 _viewChanging = true;
-                AddUndo(new MoveUndo(_settledView, null));
+                SettleSelection(); // det som markerades före vyn ångras för sig
+                AddUndo(new ViewUndoStep(View: _settledView));
             }
             _viewSettleTimer.Stop();
             _viewSettleTimer.Start();
@@ -68,74 +84,127 @@ namespace VerletEditor
             _viewChanging = false;
             _settledView = sceneView.Camera;
             // En rörelse som slutade där den började är inget att ångra.
-            if (_viewUndo.Count > 0 && _viewUndo[^1] is { Verlets: null } last && last.View == _settledView)
+            if (_viewUndo.Count > 0 && _viewUndo[^1] is { View: { } view } && view == _settledView)
                 _viewUndo.RemoveAt(_viewUndo.Count - 1);
         }
 
-        /// <summary>Verlets börjar flyttas med musen eller Origo. Skickas innan något har flyttats.</summary>
-        private void BeginMove()
+        /// <summary>
+        /// Det markerade har kanske ändrats. Ett klick kan ändra det i flera steg, så det jämförs först när klicket är
+        /// färdigbehandlat, och räknas som en enda ändring.
+        /// </summary>
+        private void RememberSelection()
         {
-            if (_undoing) return;
-            SettleView(); // en ändring av vyn före förflyttningen ångras för sig
-            _positionsBeforeMove = _scene.Verlets.ToDictionary(v => v.Id, v => v.Position);
+            if (_undoing || _selectionChanging) return;
+            if (!IsHandleCreated)
+            {
+                SettleSelection();
+                return;
+            }
+            _selectionChanging = true;
+            BeginInvoke(SettleSelection);
         }
 
-        /// <summary>Förflyttningen är klar. Ändrades bara en radie finns inget att ångra här.</summary>
-        private void EndMove()
+        private void SettleSelection()
         {
-            if (_undoing || _positionsBeforeMove is not { } before) return;
-            _positionsBeforeMove = null;
-            var moved = _scene.Verlets.Where(v => before.TryGetValue(v.Id, out var old) && old != v.Position)
-                .ToDictionary(v => v.Id, v => (before[v.Id], v.Position));
-            if (moved.Count == 0) return;
-            // Har vyn ändrats under förflyttningen, som av Origo, ångras de tillsammans.
-            if (_viewChanging && _viewUndo.Count > 0) _viewUndo[^1] = _viewUndo[^1] with { Verlets = moved };
-            else AddUndo(new MoveUndo(null, moved));
+            _selectionChanging = false;
+            var before = _settledSelection;
+            _settledSelection = CurrentSelection();
+            // Skickas även när bara egenskaperna hos det markerade har ändrats, och då är markeringen densamma.
+            if (_settledSelection.SameItems(before)) return;
             SettleView();
+            AddUndo(new ViewUndoStep(Selection: before));
         }
+
+        private SelectionState CurrentSelection() =>
+            new([.. sceneView.SelectedVerlets], [.. sceneView.SelectedConstraints], sceneView.Selected);
+
+        /// <summary>Ett kryssval i menyn View har ändrats av användaren, inte av att en scen öppnas.</summary>
+        private void RememberShown()
+        {
+            if (_undoing || _updatingControls) return;
+            SettleSelection();
+            SettleView();
+            AddUndo(new ViewUndoStep(Shown: _settledShown));
+            _settledShown = CurrentShown();
+        }
+
+        private bool[] CurrentShown() => [.. ShownItems().Select(item => item.Checked)];
 
         /// <summary>Glömmer historiken, när en annan scen visas.</summary>
         private void ClearViewUndo()
         {
-            _positionsBeforeMove = null;
             _viewUndo.Clear();
+            _settledSelection = CurrentSelection();
+            _settledShown = CurrentShown();
             SettleView();
         }
 
         /// <summary>
-        /// View > Undo: ångrar den senaste förflyttningen. Var det vyn ställs den tillbaka, med zoom, position och
-        /// vridning; var det Verlets flyttas de tillbaka. Flera i rad går längre tillbaka. Inget läggs till eller tas
-        /// bort, och radier och constraints ändras inte.
+        /// View > Undo: ångrar den senaste ändringen. Var det vyn ställs den tillbaka, med zoom, position och vridning; var
+        /// det markeringen eller ett kryssval blir det som förut. Flera i rad går
+        /// längre tillbaka. Verletarnas data ändras aldrig.
         /// </summary>
         private void UndoView()
         {
+            SettleSelection();
             SettleView();
-            if (_viewUndo.Count == 0)
+            while (_viewUndo.Count > 0)
             {
-                sceneView.SetStatusMessage("Undo: det finns ingen förflyttning att ångra.");
+                var undo = _viewUndo[^1];
+                _viewUndo.RemoveAt(_viewUndo.Count - 1);
+                string? done;
+                _undoing = true;
+                try
+                {
+                    done = Undo(undo);
+                }
+                finally
+                {
+                    _undoing = false;
+                }
+                _settledSelection = CurrentSelection();
+                _settledShown = CurrentShown();
+                SettleView();
+                if (done == null) continue;
+                sceneView.SetStatusMessage(done);
+                UpdateMenus();
                 return;
             }
-            var undo = _viewUndo[^1];
-            _viewUndo.RemoveAt(_viewUndo.Count - 1);
-            _undoing = true;
-            try
+            sceneView.SetStatusMessage("Undo: det finns inget att ångra.");
+            UpdateMenus();
+        }
+
+        /// <summary>Ångrar ett steg och ger texten till statusraden, eller null om det inte ändrade något.</summary>
+        private string? Undo(ViewUndoStep undo)
+        {
+            if (undo.Selection is { } selection)
             {
-                if (undo.Verlets != null) sceneView.MoveBack(undo.Verlets);
-                if (undo.View is { } view)
+                // Det som har tagits bort sedan dess kan inte markeras igen.
+                var verlets = selection.Verlets.Where(_scene.Verlets.Contains).ToList();
+                var constraints = selection.Constraints.Where(_scene.Constraints.Contains).ToList();
+                var target = new SelectionState(verlets, constraints, selection.Primary switch
                 {
-                    _settledView = view; // så att återställningen inte själv räknas som en ändring
-                    sceneView.Camera = view;
-                    UpdateViewMenuChecks();
-                }
+                    SceneVerlet v when verlets.Contains(v) => v,
+                    SceneConstraint c when constraints.Contains(c) => c,
+                    _ => (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault()
+                });
+                if (target.SameItems(CurrentSelection())) return null;
+                sceneView.RestoreSelection(target.Verlets, target.Constraints, target.Primary);
+                return "Undo: markeringen är som före den senaste ändringen.";
             }
-            finally
+            if (undo.Shown is { } shown)
             {
-                _undoing = false;
+                var items = ShownItems();
+                for (int i = 0; i < items.Length; i++) items[i].Checked = shown[i];
+                return "Undo: kryssvalen i menyn View är som före den senaste ändringen.";
             }
-            SettleView();
-            sceneView.SetStatusMessage(undo.Verlets != null
-                ? "Undo: Verletarna är tillbaka där de var före den senaste förflyttningen."
-                : "Undo: vyn är tillbaka som före den senaste ändringen. Scenen är inte ändrad.");
+            if (undo.View is { } view)
+            {
+                _settledView = view; // så att återställningen inte själv räknas som en ändring
+                sceneView.Camera = view;
+                UpdateViewMenuChecks();
+            }
+            return "Undo: vyn är tillbaka som före den senaste ändringen. Scenen är inte ändrad.";
         }
 
         private void UpdateViewMenuChecks()

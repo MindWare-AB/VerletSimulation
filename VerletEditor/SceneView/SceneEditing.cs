@@ -328,28 +328,6 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
-        /// <summary>
-        /// View > Undo: flyttar tillbaka Verlets, efter id, från en förflyttning. Har en Verlet flyttats igen sedan dess,
-        /// t.ex. av ett test, flyttas den tillbaka lika långt. Verlets som inte finns längre hoppas över.
-        /// </summary>
-        public void MoveBack(IReadOnlyDictionary<int, (Vector3 before, Vector3 after)> moves)
-        {
-            if (_owner.Scene == null) return;
-            _owner.Adding.CancelPending();
-            _owner.RaiseDragStarted(); // ett pågående test stannar innan något flyttas
-            foreach (var v in _owner.Scene.Verlets)
-            {
-                if (!moves.TryGetValue(v.Id, out var move)) continue;
-                var (before, after) = move;
-                v.Position = v.Position == after ? before : v.Position + before - after;
-            }
-            _owner.Composites.ResetCompositePositions(); // alla är redan flyttade, så ringarna tar inte med sig sina inre
-            _owner.Viewport.GrowToFit();
-            _owner.RaiseSceneChanged(EventArgs.Empty);
-            _owner.RaiseSelectionChanged(EventArgs.Empty);
-            _owner.Invalidate();
-        }
-
         // ---- Flytta in i en annan Verlet ----
 
         /// <summary>

@@ -20,8 +20,8 @@ dotnet run --project VerletSimulation -- scen.json
 dotnet run --project VerletEditor
 ```
 
-## Nytt i version 4.17
+## Nytt i version 4.18
 
-Editorn har två rutnät i menyn View: Show Grid 2D visar vyns plan, och Show Grid 3D visar ett rutnät på varje Verlet som har andra inuti sig. En ändrad egenskap gäller bara den valda Verleten.
+I editorn väljer man storleken på en ny Verlet genom att dra med musen. Select All behåller den Verlet som var markerad, och View > Undo ångrar bara det som syns: vyn, markeringen och kryssvalen.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

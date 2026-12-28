@@ -90,8 +90,8 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Markerar alla Verlets som ligger inuti de markerade, i alla led (SceneComposites.ContentsOf), i stället för de
-        /// markerade själva: med gubbens omslutande Verlet markerad blir det alla leder. Finns inget inuti, eller är ingen
+        /// Markerar alla Verlets som ligger inuti de markerade, i alla led (SceneComposites.ContentsOf), och behåller de
+        /// markerade själva: med gubbens omslutande Verlet markerad blir det den och alla leder. Finns inget inuti, eller är ingen
         /// Verlet markerad, ändras inte markeringen, och statusraden säger varför.
         /// </summary>
         public void SelectAllVerlets()
@@ -107,8 +107,10 @@ namespace VerletEditor
                 _owner.SetStatusMessage($"Select All: det finns inga Verlets inuti {where}.");
                 return;
             }
-            SetSelection(verlets, [], verlets[^1]);
-            _owner.SetStatusMessage($"{verlets.Count} Verlets inuti {where} markerade.");
+            // De ursprungliga först; en av dem som ligger inuti en annan räknas bara en gång.
+            var inside = verlets.Where(v => !_selectedVerletIds.Contains(v.Id)).ToList();
+            SetSelection([.. _selectedVerlets, .. inside], [], verlets[^1]);
+            _owner.SetStatusMessage($"{_selectedVerlets.Count} Verlets markerade, även den som var markerad från början.");
         }
 
         /// <summary>
