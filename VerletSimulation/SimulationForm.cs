@@ -442,8 +442,8 @@ public class SimulationForm : Form
             Build(opened.Scene); // kastar innan något har ändrats
             RememberView(); // den förra filens
             _path = path;
-            // En fil som det tidigare VerletSimulation, till och med version 4.20, har sparat har mer än scenen i sig, så den skrivs inte över, och en äldre .json får ett nytt namn.
-            _canOverwrite = !opened.FromSimulation && !SceneFileName.IsOld(path);
+            // Bara en .scen skrivs över av Save, se Save.
+            _canOverwrite = SceneFileName.IsSimulated(path) && !opened.FromSimulation;
             _changed = false;
             _active = null;
             _withoutScript = false;
@@ -458,15 +458,22 @@ public class SimulationForm : Form
         }
     }
 
-    private bool Save() => _path != null && _canOverwrite ? SaveTo(_path) : SaveAs();
+    /// <summary>
+    /// File > Save: en .scen skrivs över, och en scen från VerletEditor sparas bredvid som .scen med samma namn, så att editorns fil är
+    /// kvar som den var. Finns den .scen-filen redan får användaren välja namnet, eller säga ja till att den skrivs över.
+    /// </summary>
+    private bool Save()
+    {
+        if (_path == null) return SaveAs();
+        if (_canOverwrite) return SaveTo(_path);
+        string simulated = Path.ChangeExtension(_path, SceneFileName.SimulatedExtension);
+        return File.Exists(simulated) ? SaveAs() : SaveTo(simulated);
+    }
 
     private bool SaveAs()
     {
-        using var dialog = new SaveFileDialog
-        {
-            Title = "Save As", Filter = SceneFileName.SaveFilter, DefaultExt = SceneFileName.Extension, FileName = SceneFileName.Suggest(_path),
-            InitialDirectory = Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? ""
-        };
+        using var dialog = SceneFileName.SaveDialog("Save As", _path == null ? "" : Path.ChangeExtension(Path.GetFileName(_path), SceneFileName.SimulatedExtension),
+            Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "");
         return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
     }
 
@@ -482,6 +489,7 @@ public class SimulationForm : Form
             ShowError($"Kunde inte spara {Path.GetFileName(path)}:", ex);
             return false;
         }
+        RememberView(); // för filen som scenen kom från
         _path = path;
         _canOverwrite = true;
         _changed = false;

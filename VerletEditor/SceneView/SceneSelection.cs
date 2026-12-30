@@ -90,33 +90,32 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Markerar alla Verlets som ligger inuti de markerade, i alla led (SceneComposites.ContentsOf), och behåller de
-        /// markerade själva: med gubbens omslutande Verlet markerad blir det den och alla leder. Finns inget inuti, eller är ingen
-        /// Verlet markerad, ändras inte markeringen, och statusraden säger varför.
+        /// Markerar alla Verlets på nästa nivå, de som ligger direkt inuti de markerade (SceneComposites.DirectContentsOf), och behåller
+        /// de markerade själva: med skålen markerad blir det den och bollarna, och en gång till ger också det som är i bollarna. Finns
+        /// inget mer inuti, eller är ingen Verlet markerad, ändras inte markeringen, och statusraden säger varför.
         /// </summary>
         public void SelectAllVerlets()
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
             if (NoVerletToSelectIn()) return;
-            var contents = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
-            var verlets = _owner.Scene.Verlets.Where(v => contents.Contains(v.Id)).ToList();
+            var next = SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
+            var verlets = _owner.Scene.Verlets.Where(v => next.Contains(v.Id)).ToList();
             string where = SelectedName();
             if (verlets.Count == 0)
             {
-                _owner.SetStatusMessage($"Select All: det finns inga Verlets inuti {where}.");
+                _owner.SetStatusMessage($"Select All: det finns inga fler Verlets inuti {where}.");
                 return;
             }
-            // De ursprungliga först; en av dem som ligger inuti en annan räknas bara en gång.
-            var inside = verlets.Where(v => !_selectedVerletIds.Contains(v.Id)).ToList();
-            SetSelection([.. _selectedVerlets, .. inside], [], verlets[^1]);
-            _owner.SetStatusMessage($"{_selectedVerlets.Count} Verlets markerade, även den som var markerad från början.");
+            SetSelection([.. _selectedVerlets, .. verlets], [], verlets[^1]);
+            _owner.SetStatusMessage($"{verlets.Count} Verlets till markerades, så nu är {_selectedVerlets.Count} markerade." +
+                (SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds).Count > 0 ? " Select All igen tar med nästa nivå." : ""));
         }
 
         /// <summary>
         /// Markerar alla constraints inom de markerade Verlets: de där alla Verlets som ingår är markerade eller ligger inuti
         /// en markerad. En constraint mot något utanför, som inuti mot skålen när gubben är markerad, räknas inte.
-        /// Markerade constraints ritas även om deras typ är dold. Annars som <see cref="SelectAllVerlets"/>. Med en
+        /// Markerade constraints ritas även om deras typ är dold. Till skillnad från <see cref="SelectAllVerlets"/> gäller det alla nivåer på en gång. Med en
         /// <paramref name="type"/> markeras bara constraints av den typen, för Constraint > Select.
         /// </summary>
         public void SelectAllConstraints(SceneConstraintType? type = null)

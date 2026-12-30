@@ -9,7 +9,7 @@ namespace VerletEditor
     /// </summary>
     /// <summary>
     /// Det som egenskapsfönstret visar när inget är markerat: egenskaperna för nästa nya Verlet, som
-    /// Verlet > Add placerar. Positionen får den där man klickar, ett drag från punkten ger den en annan radie, och Id får den när den läggs till.
+    /// Verlet > Add New placerar. Positionen får den där man klickar, ett drag från punkten ger den en annan radie, och Id får den när den läggs till.
     /// </summary>
     public class NewVerletProperties(SceneVerlet verlet) : ConditionalProperties
     {

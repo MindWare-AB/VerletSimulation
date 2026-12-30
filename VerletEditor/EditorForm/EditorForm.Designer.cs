@@ -42,6 +42,7 @@ namespace VerletEditor
             exitMenuItem = new ToolStripMenuItem();
             verletMenu = new ToolStripMenuItem();
             addVerletMenuItem = new ToolStripMenuItem();
+            addFromFileMenuItem = new ToolStripMenuItem();
             removeVerletMenuItem = new ToolStripMenuItem();
             duplicateVerletMenuItem = new ToolStripMenuItem();
             resizeVerletMenuItem = new ToolStripMenuItem();
@@ -187,7 +188,7 @@ namespace VerletEditor
             //
             // verletMenu
             //
-            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, resizeVerletMenuItem, verletCutSeparator, cutVerletMenuItem, copyVerletMenuItem, pasteVerletMenuItem, verletSelectSeparator, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, renumberVerletsMenuItem, importVerletsMenuItem });
+            verletMenu.DropDownItems.AddRange(new ToolStripItem[] { addVerletMenuItem, addFromFileMenuItem, removeVerletMenuItem, duplicateVerletMenuItem, resizeVerletMenuItem, verletCutSeparator, cutVerletMenuItem, copyVerletMenuItem, pasteVerletMenuItem, verletSelectSeparator, selectAllVerletsMenuItem, deselectAllVerletsMenuItem, verletImportSeparator, renumberVerletsMenuItem, importVerletsMenuItem });
             verletMenu.Name = "verletMenu";
             verletMenu.Text = "&Verlet";
             //
@@ -195,7 +196,12 @@ namespace VerletEditor
             //
             addVerletMenuItem.Name = "addVerletMenuItem";
             addVerletMenuItem.ShortcutKeys = Keys.Control | Keys.B;
-            addVerletMenuItem.Text = "&Add";
+            addVerletMenuItem.Text = "Add &New";
+            // 
+            // addFromFileMenuItem
+            // 
+            addFromFileMenuItem.Name = "addFromFileMenuItem";
+            addFromFileMenuItem.Text = "&Add...";
             //
             // removeVerletMenuItem
             //
@@ -643,6 +649,7 @@ namespace VerletEditor
         private ToolStripMenuItem exitMenuItem;
         private ToolStripMenuItem verletMenu;
         private ToolStripMenuItem addVerletMenuItem;
+        private ToolStripMenuItem addFromFileMenuItem;
         private ToolStripMenuItem removeVerletMenuItem;
         private ToolStripMenuItem duplicateVerletMenuItem;
         private ToolStripMenuItem resizeVerletMenuItem;

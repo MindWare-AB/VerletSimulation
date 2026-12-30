@@ -62,6 +62,19 @@ namespace VerletEditor
             return contents;
         }
 
+        /// <summary>
+        /// Id för det som ligger direkt inuti de givna Verlets, alltså bara en nivå ner, utom de givna själva. Det som ligger i en
+        /// Verlet på den nivån räknas inte, även om det också har en constraint inuti mot en av de givna.
+        /// </summary>
+        internal static HashSet<int> DirectContentsOf(Scene scene, HashSet<int> verlets)
+        {
+            var direct = scene.Constraints.Where(c => c.Type == SceneConstraintType.Inside && verlets.Contains(c.B)).Select(c => c.A)
+                .Concat(scene.Verlets.Where(v => v.Parent is int parent && verlets.Contains(parent)).Select(v => v.Id))
+                .Where(id => !verlets.Contains(id)).ToHashSet();
+            var deeper = ContentsOf(scene, direct);
+            return direct.All(deeper.Contains) ? direct : [.. direct.Where(id => !deeper.Contains(id))];
+        }
+
         internal List<SceneVerlet> WithDescendants(IEnumerable<SceneVerlet> verlets)
         {
             var list = verlets.ToList();

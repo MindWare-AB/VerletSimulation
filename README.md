@@ -8,7 +8,7 @@ En scen består bara av Verlets, alltså klot med position, radie och massa, och
 
 - **VerletCore** är ett klassbibliotek med allt som programmen delar: Verlets, constraints, scener, fysiken, kropparna och deras rörelser.
 - **VerletEditor** bygger scener av Verlets och constraints och sparar dem som .verlet-filer.
-- **VerletSimulation** öppnar en scen, ändrar den med egna skript i C#, simulerar den och sparar den igen.
+- **VerletSimulation** öppnar en scen, ändrar den med egna skript i C#, simulerar den och sparar den som en .scen-fil, som båda programmen kan öppna.
 
 ## Kom igång
 

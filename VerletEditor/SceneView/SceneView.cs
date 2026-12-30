@@ -177,6 +177,9 @@ namespace VerletEditor
         /// <summary>Visas som ett felmeddelande, t.ex. när ingen av två Verlets omsluter den andra.</summary>
         public event EventHandler<string>? ErrorReported;
 
+        /// <summary>Visar en varning innan något tas bort och svarar true om det ska tas bort ändå, se <see cref="SceneEditing.DeleteSelected"/>.</summary>
+        internal Func<string, bool>? ConfirmRemoval;
+
         internal void ReportError(string message)
         {
             StatusMessage = message;
@@ -568,6 +571,9 @@ namespace VerletEditor
         /// </summary>
         public SceneVerlet? SelectedVerlet =>
             Selection._selected as SceneVerlet ?? (Selection._selectedVerlets.Count == 1 ? Selection._selectedVerlets[0] : null);
+
+        /// <inheritdoc cref="SceneEditing.AddFromFile"/>
+        public void AddFromFile(Scene source, string path) => Editing.AddFromFile(source, path);
 
         /// <inheritdoc cref="SceneEditing.ImportScene"/>
         public void ImportScene(Scene imported, string sourceName) => Editing.ImportScene(imported, sourceName);

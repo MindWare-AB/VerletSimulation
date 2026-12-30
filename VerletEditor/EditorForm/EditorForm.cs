@@ -45,6 +45,8 @@ namespace VerletEditor
             sceneView.SelectionChanged += (_, _) => UpdatePanel();
             sceneView.SceneChanged += OnSceneChanged;
             sceneView.StatusMessageChanged += (_, _) => UpdateTitleAndStatus();
+            sceneView.ConfirmRemoval = message => MessageBox.Show(this, message, "Ta bort Verlets",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ViewChanged += (_, _) => { UpdateViewControls(); _statusBar.UpdateMousePosition(); };
@@ -84,6 +86,7 @@ namespace VerletEditor
             exitMenuItem.Click += (_, _) => Close();
 
             addVerletMenuItem.Click += (_, _) => sceneView.BeginAddVerlet();
+            addFromFileMenuItem.Click += (_, _) => AddFromFileWithDialog();
             removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false);
             duplicateVerletMenuItem.Click += (_, _) => sceneView.DuplicateSelected();
             // Tangenterna Ctrl+X, Ctrl+C och Ctrl+V hanteras av vyn, se SceneMouseInput.
@@ -462,20 +465,31 @@ namespace VerletEditor
         /// <summary>Verlet > Import: väljer en scenfil och lägger till dess Verlets och constraints i den öppna scenen.</summary>
         private void ImportWithDialog()
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Importera Verlets från scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            Scene imported;
+            if (AskForScene("Importera Verlets från scen") is var (imported, path)) sceneView.ImportScene(imported, Path.GetFileName(path));
+        }
+
+        /// <summary>Verlet > Add...: väljer en scenfil och lägger till dess Verlets inuti den markerade Verleten.</summary>
+        private void AddFromFileWithDialog()
+        {
+            string where = sceneView.SelectedVerlet is { } selected ? $" i Verlet {selected.Id}" : "";
+            if (AskForScene($"Lägg till från fil{where}") is var (source, path)) sceneView.AddFromFile(source, path);
+        }
+
+        /// <summary>Frågar efter en scenfil och läser den. Null om användaren avbryter eller filen inte går att läsa.</summary>
+        private (Scene scene, string path)? AskForScene(string title)
+        {
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = title, InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return null;
             try
             {
-                imported = Scene.Load(dialog.FileName);
+                return (Scene.Load(dialog.FileName), dialog.FileName);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                MessageBox.Show(this, $"Kunde inte importera {Path.GetFileName(dialog.FileName)}:\n\n{ex.Message}",
-                                "Importera", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                MessageBox.Show(this, $"Kunde inte läsa {Path.GetFileName(dialog.FileName)}:\n\n{ex.Message}",
+                                title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
             }
-            sceneView.ImportScene(imported, Path.GetFileName(dialog.FileName));
         }
 
         // Om Save ska fråga efter namnet fast scenen har en fil: för en av VerletSimulations filer, så att simuleringens läge, som
@@ -486,14 +500,8 @@ namespace VerletEditor
 
         private bool SaveAs()
         {
-            using var dialog = new SaveFileDialog
-            {
-                Filter = SceneFileName.SaveFilter,
-                Title = "Spara scen",
-                DefaultExt = SceneFileName.Extension,
-                InitialDirectory = Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "",
-                FileName = SceneFileName.Suggest(_path, "scen.verlet")
-            };
+            using var dialog = SceneFileName.SaveDialog("Spara scen", SceneFileName.Suggest(_path, "scen.verlet"),
+                Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "");
             return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
         }
 

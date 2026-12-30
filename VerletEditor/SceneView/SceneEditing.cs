@@ -14,7 +14,8 @@ namespace VerletEditor
         /// <summary>
         /// Tar bort det markerade: de markerade constraints, och de markerade Verlets tillsammans med
         /// alla constraints de ingår i. Med <paramref name="verlets"/> eller <paramref name="constraints"/>
-        /// false tas bara den andra sorten bort, som Verlet > Remove och Constraint > Remove gör.
+        /// false tas bara den andra sorten bort, som Verlet > Remove och Constraint > Remove gör. Ligger de markerade
+        /// på olika nivåer frågar den först, se <see cref="RemovalConfirmed"/>.
         /// </summary>
         public void DeleteSelected(bool verlets = true, bool constraints = true)
         {
@@ -26,6 +27,7 @@ namespace VerletEditor
                 _owner.SetStatusMessage(blocked);
                 return;
             }
+            if (!RemovalConfirmed(removeVerlets)) return;
             int removedConstraints = constraints ? _owner.Scene.Constraints.RemoveAll(_owner.Selection.IsSelectedConstraint) : 0;
             if (removeVerlets.Count == 0 && removedConstraints == 0) return;
 
@@ -49,6 +51,36 @@ namespace VerletEditor
             _owner.Selection.SetSelection(keepVerlets, keepConstraints, (object?)keepConstraints.LastOrDefault() ?? keepVerlets.LastOrDefault());
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
+        }
+
+        /// <summary>
+        /// Varnar när Verlets som ska tas bort ligger på olika nivåer i trädet, till exempel skålen och bollarna i den efter Select All:
+        /// en yttre tar med sig allt inuti sig, även det som inte är markerat. False om användaren ångrar sig.
+        /// </summary>
+        private bool RemovalConfirmed(List<SceneVerlet> selected)
+        {
+            if (selected.Count < 2 || _owner.ConfirmRemoval == null) return true;
+            var byId = _owner.Scene!.Verlets.ToDictionary(v => v.Id);
+            int Level(SceneVerlet verlet)
+            {
+                int level = 1;
+                while (level <= byId.Count && verlet.Parent is int parent && byId.TryGetValue(parent, out var outer)) (verlet, level) = (outer, level + 1);
+                return level;
+            }
+
+            var levels = selected.GroupBy(Level).OrderBy(g => g.Key).ToList();
+            if (levels.Count < 2) return true;
+            var marked = selected.Select(v => v.Id).ToHashSet();
+            var unmarked = _owner.Composites.WithDescendants(selected).Where(v => !marked.Contains(v.Id)).Select(v => v.Id).Distinct().Order().ToList();
+
+            string Names(List<int> ids) => ids.Count <= 5 ? $"Verlet {string.Join(", ", ids)}" : $"{ids.Count} Verlets";
+            string message = "De markerade Verletarna ligger på olika nivåer:\n\n" +
+                string.Join("\n", levels.Select(g => $"    Nivå {g.Key}: {Names([.. g.Select(v => v.Id).Order()])}")) +
+                "\n\nEn yttre Verlet tas bort tillsammans med allt som ligger inuti den." +
+                (unmarked.Count > 0 ? $" Därför försvinner också {Names(unmarked)}, som inte är markerad{(unmarked.Count > 1 ? "e" : "")}." : "");
+            if (_owner.ConfirmRemoval(message + "\n\nVill du ta bort dem ändå?")) return true;
+            _owner.SetStatusMessage("Inget togs bort.");
+            return false;
         }
 
         // ---- Cut, Copy och Paste ----
@@ -86,6 +118,8 @@ namespace VerletEditor
                 _owner.SetStatusMessage(blocked);
                 return;
             }
+
+            if (!RemovalConfirmed(selected)) return;
 
             var (cut, involved, clipboard) = FillClipboard(selected);
             var ids = cut.Select(v => v.Id).ToHashSet();
@@ -175,19 +209,51 @@ namespace VerletEditor
                 return;
             }
 
-            var scene = _owner.Scene;
+            Insert(clipboard, _clipboardTwins, "klistrades in", "det inklistrade");
+        }
+
+        /// <summary>
+        /// De yttersta Verlets som Verlet > Add... senast har lagt till, och filen de kom från. Är en av dem markerad när
+        /// samma fil väljs igen läggs nästa bredvid den, som vid Paste, så att det går att lägga till flera i samma skål.
+        /// </summary>
+        private readonly HashSet<SceneVerlet> _fileTwins = new(ReferenceEqualityComparer.Instance);
+        private string? _fileTwinsPath;
+
+        /// <summary>
+        /// Verlet > Add...: lägger till allt i en scenfil, till exempel bollen i Ball.verlet, inuti den markerade Verleten, eller fristående
+        /// om ingen är markerad. Det blir som Copy i den filen följt av Paste här, men urklippet ändras inte.
+        /// </summary>
+        public void AddFromFile(Scene source, string path)
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            SceneRoot.Detach(source);
+            if (source.Verlets.Count == 0)
+            {
+                _owner.SetStatusMessage($"{Path.GetFileName(path)} innehåller inga Verlets, så inget lades till.");
+                return;
+            }
+            if (!string.Equals(_fileTwinsPath, path, StringComparison.OrdinalIgnoreCase)) _fileTwins.Clear();
+            _fileTwinsPath = path;
+            Insert(source, _fileTwins, $"från {Path.GetFileName(path)} lades till", "det tillagda");
+        }
+
+        /// <summary>Lägger kopior av allt i <paramref name="clipboard"/> i den markerade Verleten, se <see cref="Paste"/>.</summary>
+        private void Insert(Scene clipboard, HashSet<SceneVerlet> twins, string done, string inserted)
+        {
+            var scene = _owner.Scene!;
             var container = _owner.SelectedVerlet;
-            if (container != null && _clipboardTwins.Contains(container))
+            if (container != null && twins.Contains(container))
                 container = container.Parent is int outer ? scene.Find(outer) : null;
             string note = "";
             if (container != null && _owner.Locks.IsLocked(container))
             {
-                note = $" Verlet {container.Id} är låst och tar inte emot något, så det inklistrade ligger fristående.";
+                note = $" Verlet {container.Id} är låst och tar inte emot något, så {inserted} ligger fristående.";
                 container = null;
             }
             else if (container is { Enclosing: true })
             {
-                note = $" Verlet {container.Id} omsluter en kropp och tar inte emot något mer, så det inklistrade ligger fristående.";
+                note = $" Verlet {container.Id} omsluter en kropp och tar inte emot något mer, så {inserted} ligger fristående.";
                 container = null;
             }
 
@@ -221,16 +287,16 @@ namespace VerletEditor
             scene.Verlets.AddRange(copies);
             scene.Constraints.AddRange(constraints);
             scene.DropBrokenTwists();
-            _clipboardTwins.UnionWith(top);
+            twins.UnionWith(top);
 
             string what = top.Count == 1 ? $"Verlet {top[0].Id}" : $"{top.Count} Verlets";
             string where = container == null ? "fristående" : $"inuti Verlet {container.Id}";
             if (container != null && radius > container.Radius)
                 note += $" Verlet {container.Id} är för liten ({container.Radius:0.###} m mot {radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större.";
             else if (container != null && !free)
-                note += $" Det fanns ingen ledig plats i Verlet {container.Id}, så det inklistrade ligger i dess mitt.";
+                note += $" Det fanns ingen ledig plats i Verlet {container.Id}, så {inserted} ligger i dess mitt.";
             if (!keepIds) note += " Id:na var upptagna, så Verletarna fick nya.";
-            _owner.SetStatusMessage($"{what} klistrades in {where}, med {copies.Count - top.Count} inre Verlets och {constraints.Count} constraints.{note}");
+            _owner.SetStatusMessage($"{what} {done} {where}, med {copies.Count - top.Count} inre Verlets och {constraints.Count} constraints.{note}");
 
             _owner.Composites.ResetCompositePositions();
             _owner.Selection.SetSelection(top, [], top[^1]);
