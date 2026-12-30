@@ -22,16 +22,18 @@ namespace VerletCore
         /// <summary>
         /// Linjerna i planet genom x-axeln och <paramref name="secondAxis"/>, klippta till vyn. Rutnätet ligger i scenen, så det
         /// följer med när vyn rullas, zoomas och vrids, och tar aldrig slut. Vrids vyn tills planet ses från kanten ligger
-        /// linjerna för tätt, och då är bara den genom origo kvar.
+        /// linjerna för tätt, och då är bara den genom origo kvar. <paramref name="turn"/> är hur planet har vridits i scenen,
+        /// se <see cref="SceneTurn.Plane"/>.
         /// </summary>
-        public static IReadOnlyList<BackdropLine> LinesOf(IScene3DView view, Vector3 secondAxis)
+        public static IReadOnlyList<BackdropLine> LinesOf(IScene3DView view, Vector3 secondAxis, Matrix4x4 turn)
         {
             var lines = new List<BackdropLine>();
             float width = view.ClientSize.Width, height = view.ClientSize.Height;
             if (width <= 0f || height <= 0f) return lines;
 
-            var o = new Vector2(view.OriginOnScreen.X, view.OriginOnScreen.Y);
             var toScreenAxes = view.ScreenAxes;
+            var origin = Vector3.Transform(turn.Translation, toScreenAxes) * view.PixelsPerMeter;
+            var o = new Vector2(view.OriginOnScreen.X + origin.X, view.OriginOnScreen.Y - origin.Y);
             float cell = StepOf(view.ClientSize, view.PixelsPerMeter) * view.PixelsPerMeter;
             Vector2 first = CellSide(Vector3.UnitX), second = CellSide(secondAxis);
             Add(first, second);
@@ -41,7 +43,7 @@ namespace VerletCore
             // En rutas sida längs en axel, i pixlar.
             Vector2 CellSide(Vector3 axis)
             {
-                var s = Vector3.Transform(axis, toScreenAxes) * cell;
+                var s = Vector3.Transform(Vector3.TransformNormal(axis, turn), toScreenAxes) * cell;
                 return new Vector2(s.X, -s.Y);
             }
 

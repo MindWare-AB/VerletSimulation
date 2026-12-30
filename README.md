@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.25
+## Nytt i version 4.26
 
-Scener kan ha sidor, ytor med en bild, och constrainten Plane håller en Verlet på avstånd från en sida. I editorn är det enklare att lägga till och markera constraints på en nivå i taget, och Iterate klarar bollar som ligger i varandra.
+Håll ner Shift och flytta musen för att vrida skålen med allt inuti, så att bollarna rullar mot en ny lägsta punkt. Alt och Ctrl vrider vyn på samma sätt, utan musknapp. Bollar med inre Verlets stöter nu i skålen med sin egen yta.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

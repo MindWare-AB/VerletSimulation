@@ -12,7 +12,14 @@ namespace VerletCore
         public const float CylinderShare = 0.7f;
 
         /// <summary>Ett klot (B == A) eller en rak, avsmalnande cylinder från A till B, i skärmens axlar: z mot betraktaren.</summary>
-        public readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false, Skin? Skin = null, Coat? Coat = null);
+        public readonly record struct Solid(Vector3 A, Vector3 B, float RadiusA, float RadiusB, Vector3 Color, bool IsSphere, bool Shadow, bool Grid = false, Skin? Skin = null, Coat? Coat = null, Axes Turn = default);
+
+        /// <summary>Hur ett klots rutnät är vridet: dess x- och z-axel i scenen. Har klotet en textur är det texturens axlar.</summary>
+        public readonly record struct Axes(Vector3 Right, Vector3 Front)
+        {
+            /// <summary>En riktning i scenen, räknad i klotets egna axlar.</summary>
+            public Vector3 Own(Vector3 n) => new(Vector3.Dot(n, Right), Vector3.Dot(n, Vector3.Cross(Front, Right)), Vector3.Dot(n, Front));
+        }
 
         /// <summary>
         /// En textur på en cylinder: bildens mitt ligger i riktningen <paramref name="Front"/> från axeln, åt höger på bilden är mot
@@ -24,7 +31,7 @@ namespace VerletCore
         public sealed record Coat(SceneTexture Texture, float Repeat, bool Selected, Vector3 Right, Vector3 Front);
 
         /// <summary>Ett genomskinligt klot runt en kropp, eller en skål som visas urskuren, med bara den bortre halvan.</summary>
-        public readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat);
+        public readonly record struct Shell(Vector3 Center, float Radius, Vector3 Color, bool Selected, bool Grid, Coat? Coat, Axes Turn);
 
         private readonly IScene3DView _owner = owner;
         private Matrix4x4 _toScreenAxes;
@@ -75,14 +82,16 @@ namespace VerletCore
                 // Bilden går från pol till pol och ett helt antal gånger runt, så att den behåller sina proportioner vid ekvatorn.
                 var coat = v.Texture != null && SceneTexture.Get(v.Texture) is { } texture
                     ? CoatOf(v, texture, selected) : null;
-                if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat));
-                else if (v.Pinned) Bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat));
-                else Glass.Add(new Shell(position, v.Radius, color, selected, grid, coat));
+                var own = _owner.TurnOf(v);
+                var turn = coat != null ? new Axes(coat.Right, coat.Front) : new Axes(Vector3.Transform(Vector3.UnitX, own), Vector3.Transform(Vector3.UnitZ, own));
+                if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat, Turn: turn));
+                else if (v.Pinned) Bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat, turn));
+                else Glass.Add(new Shell(position, v.Radius, color, selected, grid, coat, turn));
             }
 
             Coat CoatOf(SceneVerlet v, SceneTexture texture, bool selected)
             {
-                var turn = _owner.RotationOf(v) ?? Quaternion.CreateFromAxisAngle(Vector3.UnitY, _owner.YawOf(v, byId));
+                var turn = _owner.RotationOf(v) ?? _owner.TurnOf(v) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, _owner.YawOf(v, byId));
                 return new Coat(texture, MathF.Max(1f, MathF.Round(2f * texture.Height / texture.Width)), selected,
                     Vector3.Transform(Vector3.UnitX, turn), Vector3.Transform(Vector3.UnitZ, turn));
             }

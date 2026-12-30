@@ -93,6 +93,7 @@ namespace VerletCore
             void Grid(SceneVerlet v, Color color, float lineWidth)
             {
                 const int steps = 24, around = 72;
+                var turn = view.TurnOf(v);
                 for (int i = 1; i < steps / 2; i++)
                 {
                     float phi = MathF.PI * (i / (steps / 2f) - 0.5f);
@@ -106,10 +107,10 @@ namespace VerletCore
 
                 void Curve(Func<float, Vector3> pointAt, float from, float to, int count)
                 {
-                    var previous = Turned(pointAt(from));
+                    var previous = Turned(Vector3.Transform(pointAt(from), turn));
                     for (int i = 1; i <= count; i++)
                     {
-                        var next = Turned(pointAt(from + (to - from) * i / count));
+                        var next = Turned(Vector3.Transform(pointAt(from + (to - from) * i / count), turn));
                         if (previous.Z + next.Z >= 0f || i % 2 == 0)
                             shapes.Add(FlatShape.Line(ToScreen(at[v.Id] + previous * v.Radius), ToScreen(at[v.Id] + next * v.Radius), lineWidth, color));
                         previous = next;

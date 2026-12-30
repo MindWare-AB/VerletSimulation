@@ -172,10 +172,12 @@ namespace VerletCore
                 return textureLod(uTexture, at, level).rgb;
             }
 
+            // En riktning i scenen räknad i klotets egna axlar: front och right är dess x- och z-axel, se Scene3DShapes.Axes.
+            vec3 own(vec3 n) { return vec3(dot(n, front.xyz), dot(n, cross(right.xyz, front.xyz)), dot(n, right.xyz)); }
+
             vec3 coatAt(vec3 normal, float radius, bool inside)
             {
-                vec3 n = uToScene * normal;
-                n = vec3(dot(n, front.xyz), dot(n, cross(right.xyz, front.xyz)), dot(n, right.xyz)); // front och right är bildens x- och z-axel
+                vec3 n = own(uToScene * normal);
                 float ring = length(n.xz);
                 float around = atan(n.x, inside ? -n.z : n.z) / (2.0 * Pi), down = atan(ring, n.y) / Pi;
                 float dense = front.w * float(textureSize(uTexture, 0).x) / (2.0 * Pi * radius * max(0.3, abs(normal.z)) * max(0.2, ring));
@@ -192,7 +194,7 @@ namespace VerletCore
             float gridAt(vec3 normal, float radius)
             {
                 const float Step = Pi / 12.0;
-                vec3 n = uToScene * normal;
+                vec3 n = own(uToScene * normal);
                 float ring = length(n.xz), gap = Step * radius;
                 float longitude = ring < 1e-6 ? 0.0 : atan(n.z, n.x) / Step;
                 return max(cover(atan(n.y, ring) / Step, gap), cover(longitude, gap * ring));
@@ -293,8 +295,8 @@ namespace VerletCore
                 else
                 {
                     float cell = 1.0 / B.x, across = uView.z / cell * normal.z;
-                    vec3 scene = uToScene * point * cell;
-                    vec3 ex = uToScene[0], ey = uToScene[1], ez = uToScene[2]; // scenens axlar ur skärmens
+                    vec3 scene = (own(uToScene * (point - A.xyz)) + uToScene * A.xyz) * cell; // vridet runt skålens mitt
+                    vec3 ex = own(uToScene[0]), ey = own(uToScene[1]), ez = own(uToScene[2]); // skålens axlar ur skärmens
                     float line = max(lineAt(scene.x, vec2(ex.x * normal.z - ez.x * normal.x, ey.x * normal.z - ez.x * normal.y), across),
                                      lineAt(scene.z, vec2(ex.z * normal.z - ez.z * normal.x, ey.z * normal.z - ez.z * normal.y), across));
                     c = color.rgb * shade * (1.0 - 0.55 * line); // Scene3DShapes.GridDarkness

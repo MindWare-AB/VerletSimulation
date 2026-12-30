@@ -55,6 +55,13 @@ namespace VerletCore
             _before = new Vector3[_others.Length];
         }
 
+        /// <summary>Vrider bollen, och det den snurrar runt, när det den ligger i vrids.</summary>
+        internal void Turn(Quaternion turn)
+        {
+            Rotation = Quaternion.Normalize(turn * Rotation);
+            Spin = Vector3.Transform(Spin, turn);
+        }
+
         /// <summary>Före delsteget, innan något har flyttats.</summary>
         internal void Begin()
         {

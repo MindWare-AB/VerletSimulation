@@ -202,6 +202,15 @@ namespace VerletEditor
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         internal Func<bool> TestRunning { get; set; } = () => false;
 
+        /// <summary>Hur den yttersta Verleten har vridits med Shift och musen.</summary>
+        internal SceneTurn Turn { get; } = new();
+
+        /// <summary>
+        /// Vrider det som ligger i en Verlet, med dessa id, runt en punkt i testet som går, utan att det stannar. False om inget test går.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Func<HashSet<int>, System.Numerics.Vector3, System.Numerics.Quaternion, bool> TurnInTest { get; set; } = (_, _, _) => false;
+
         /// <summary>
         /// Användaren börjar ändra scenen med musen: dra Verlets eller ändra en radie med Shift + drag. Skickas vid
         /// den första flytten, innan något har ändrats, så att ett test i huvudfönstret hinner stanna.
@@ -275,6 +284,7 @@ namespace VerletEditor
                 ((Keys)(int)(long)msg.WParam & Keys.KeyCode) == Keys.Menu)
             {
                 _suppressAltUp = false;
+                Input.Hold.Stop();
                 return true; // släppet av Alt skickas inte vidare, så att menyraden inte aktiveras
             }
             return base.PreProcessMessage(ref msg);
@@ -355,6 +365,31 @@ namespace VerletEditor
         {
             base.OnKeyDown(e);
             Input.KeyDown(e);
+        }
+
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            base.OnKeyUp(e);
+            Input.Hold.KeyUp();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            Input.Hold.Stop();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            Input.Hold.Stop();
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e);
+            _suppressAltUp = false; // släpps Alt i ett annat fönster, som efter Alt+Tab, märks det inte här
+            Input.Hold.Stop();
         }
 
         // ---- Publika medlemmar, vidare till delarna ----

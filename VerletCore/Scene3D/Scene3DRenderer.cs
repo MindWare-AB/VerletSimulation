@@ -471,7 +471,7 @@ namespace VerletCore
                 }
             }
             normal = Vector3.Normalize(normal);
-            return Lit(s.Grid ? Vector3.Lerp(surface, GridColor, GridAt(normal, s.RadiusA * _scale)) : surface, normal, point);
+            return Lit(s.Grid ? Vector3.Lerp(surface, GridColor, GridAt(s.Turn, normal, s.RadiusA * _scale)) : surface, normal, point);
         }
 
         /// <summary>Färgen på en yta med färgen <paramref name="color"/>, med ljus och skugga.</summary>
@@ -494,8 +494,7 @@ namespace VerletCore
         /// </summary>
         private Vector3 CoatAt(Coat coat, Vector3 normal, float radius, Vector3 selected, bool inside = false)
         {
-            Vector3 n = FromScreenAxes(normal);
-            n = new Vector3(Vector3.Dot(n, coat.Right), Vector3.Dot(n, Vector3.Cross(coat.Front, coat.Right)), Vector3.Dot(n, coat.Front));
+            Vector3 n = new Axes(coat.Right, coat.Front).Own(FromScreenAxes(normal));
             float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z);
             float around = MathF.Atan2(n.X, inside ? -n.Z : n.Z) / (2f * MathF.PI), down = MathF.Atan2(ring, n.Y) / MathF.PI;
             float dense = coat.Repeat * coat.Texture.Width / (2f * MathF.PI * radius * MathF.Max(0.3f, MathF.Abs(normal.Z)) * MathF.Max(0.2f, ring));
@@ -524,12 +523,12 @@ namespace VerletCore
         /// Hur mycket av pixeln på ett klot, i riktningen <paramref name="normal"/> från dess mitt, som täcks av en linje i
         /// dess klotrutnät (IScene3DView.HasGrid), 0–1: bredd- och längdgrader var 15:e grad med polerna på y-axeln, som i
         /// 2D. <paramref name="radius"/> är klotets radie i pixlar. Där linjerna ligger för tätt, vid polerna och på små
-        /// klot, tonas de bort.
+        /// klot, tonas de bort. <paramref name="turn"/> är hur rutnätet är vridet.
         /// </summary>
-        private float GridAt(Vector3 normal, float radius)
+        private float GridAt(in Axes turn, Vector3 normal, float radius)
         {
             const float step = MathF.PI / 12f;
-            Vector3 n = FromScreenAxes(normal);
+            Vector3 n = turn.Own(FromScreenAxes(normal));
             float ring = MathF.Sqrt(n.X * n.X + n.Z * n.Z), half = 0.5f * _owner.DeviceDpi / 96f * _scale / _pixelsPerMeter;
             float latitude = MathF.Atan2(n.Y, ring) / step, longitude = MathF.Atan2(n.Z, n.X) / step;
             float latitudeGap = step * radius, longitudeGap = latitudeGap * ring; // pixlar mellan två linjer
@@ -552,7 +551,7 @@ namespace VerletCore
             {
                 int p = y * _width + x;
                 var point = new Vector3((x + 0.5f - _originX) / _scale, py, _depth[p]);
-                float line = GridAt((point - bowl.Center) / bowl.Radius, radius);
+                float line = GridAt(bowl.Turn, (point - bowl.Center) / bowl.Radius, radius);
                 if (line > 0f) _pixels[p] = Pack(Vector3.Lerp(Unpack(_pixels[p]), GridColor, 0.8f * line));
             }
         }
@@ -570,8 +569,11 @@ namespace VerletCore
             float ny = (bowl.Center.Y - py) * inverse;
             float lx = _light.X, lz = _light.Z, lny = _light.Y * ny;
             // Scenens x och z ur skärmens axlar.
-            Vector3 ex = FromScreenAxes(Vector3.UnitX), ey = FromScreenAxes(Vector3.UnitY), ez = FromScreenAxes(Vector3.UnitZ);
-            float xx = ex.X, xz = ez.X, xy = ey.X, x0 = xy * py, zx = ex.Z, zz = ez.Z, zy = ey.Z, z0 = zy * py;
+            var turn = bowl.Turn;
+            Vector3 ex = turn.Own(FromScreenAxes(Vector3.UnitX)), ey = turn.Own(FromScreenAxes(Vector3.UnitY)), ez = turn.Own(FromScreenAxes(Vector3.UnitZ));
+            // Linjerna är vridna runt skålens mitt.
+            Vector3 center = FromScreenAxes(bowl.Center), shift = center - turn.Own(center);
+            float xx = ex.X, xz = ez.X, xy = ey.X, x0 = xy * py + shift.X, zx = ex.Z, zz = ez.Z, zy = ey.Z, z0 = zy * py + shift.Z;
             float red = bowl.Color.X, green = bowl.Color.Y, blue = bowl.Color.Z;
             // Var skuggkartan ligger, för att bara slå upp den där något kan kasta skugga.
             float sx = _shadowX.X * _shadowScale, sz = _shadowX.Z * _shadowScale, s0 = _shadowOriginX + _shadowX.Y * py * _shadowScale;
@@ -675,7 +677,7 @@ namespace VerletCore
                         if (shell.Grid && shell.Center.Z - nz * shell.Radius > _depth[p])
                         {
                             // Rutnätets baksida, svagare, som syns genom glaset.
-                            float behind = GridAt(new Vector3(nx, ny, -nz), r);
+                            float behind = GridAt(shell.Turn, new Vector3(nx, ny, -nz), r);
                             if (behind > 0f) _pixels[p] = Pack(Vector3.Lerp(Unpack(_pixels[p]), GridColor, 0.3f * behind));
                         }
                         if (shell.Center.Z + nz * shell.Radius < _depth[p]) continue; // något står framför
@@ -690,7 +692,7 @@ namespace VerletCore
                             glass = CoatAt(coat, new Vector3(nx, ny, nz), r, shell.Color);
                         }
                         var through = Unpack(_pixels[p]) * (1f - alpha) + glass * alpha + new Vector3(shine);
-                        if (shell.Grid) through = Vector3.Lerp(through, GridColor, 0.8f * GridAt(new Vector3(nx, ny, nz), r));
+                        if (shell.Grid) through = Vector3.Lerp(through, GridColor, 0.8f * GridAt(shell.Turn, new Vector3(nx, ny, nz), r));
                         _pixels[p] = Pack(through);
                     }
             });

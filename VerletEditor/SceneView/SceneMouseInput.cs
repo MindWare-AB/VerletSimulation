@@ -9,7 +9,83 @@ namespace VerletEditor
     {
         private readonly SceneView _owner;
 
-        internal SceneMouseInput(SceneView owner) => _owner = owner;
+        internal SceneMouseInput(SceneView owner)
+        {
+            _owner = owner;
+            Hold = new ModifierMove(owner, BeginHold, MoveHeld, EndHold, owner.SuppressMenuOnAltUp);
+        }
+
+        /// <summary>Shift, Ctrl och Alt utan musknapp, se <see cref="BeginHold"/>.</summary>
+        internal ModifierMove Hold { get; }
+
+        // Var musen var senast, och punkten som vyn vrids kring, om rörelsen inte vrider den yttersta Verleten, se _turning.
+        private (Point last, Vector3 pivot) _held;
+
+        /// <summary>
+        /// Vad en musrörelse med tangenterna ska göra: Shift vrider den yttersta Verleten med allt inuti, Alt vrider vyn, och annars
+        /// vrids den om punkten är tom. På en Verlet eller en constraint händer inget, så att vyn inte vrids medan flera markeras med
+        /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift vyn.
+        /// </summary>
+        private bool BeginHold(Keys keys, Point at)
+        {
+            _turning = null;
+            if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet || _owner.Adding.Picking._pendingConstraint != null) return false;
+            if (keys == Keys.Shift) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
+            bool always = keys == Keys.Shift || ((keys & Keys.Alt) != 0 && (keys & Keys.Control) == 0);
+            if (!always && _owner.HitTester.ObjectsAt(at).Count > 0) return false;
+            _held = (at, RotationPivot());
+            return true;
+        }
+
+        private void MoveHeld(Point at)
+        {
+            _owner.Cursor = Cursors.SizeAll;
+            Rotate(_held.last, at, _held.pivot);
+            _held.last = at;
+        }
+
+        // Det som Shift och musen vrider, eller null när vyn vrids, och om scenen har ändrats av det. Under ett test ändras den inte.
+        private SceneTurn.Target? _turning;
+        private bool _turnChanged;
+
+        /// <summary>Musen har flyttats: vrider den yttersta Verleten med allt inuti, eller vyn kring <paramref name="pivot"/>.</summary>
+        private void Rotate(Point from, Point to, Vector3 pivot)
+        {
+            float dx = to.X - from.X, dy = to.Y - from.Y;
+            if (_turning is not { } target)
+            {
+                _owner.Viewport.RotateBy(dx, dy, pivot);
+                return;
+            }
+            if (!_owner.Scene!.Verlets.Contains(target.Outer)) return; // Reset View har bytt ut scenens Verlets
+            var center = target.Outer.Position;
+            var turn = SceneTurn.ByMouse(new EditorScene3D(_owner), dx, dy);
+            if (!_owner.TurnInTest(target.Contents, center, turn))
+            {
+                if (!_turnChanged) _owner.RaiseDragStarted();
+                _turnChanged = true;
+                foreach (var v in _owner.Scene.Verlets.Where(v => target.Contents.Contains(v.Id))) v.Position = SceneTurn.Around(v.Position, center, turn);
+                _owner.PositionsChanged(keep: true);
+                _owner.RaiseSelectionChanged(EventArgs.Empty); // så att koordinaterna i panelen följer med
+            }
+            _owner.Turn.Add(target.Turned, center, turn);
+            _owner.Invalidate();
+        }
+
+        private void EndRotate()
+        {
+            _turning = null;
+            _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
+            if (!_turnChanged) return;
+            _turnChanged = false;
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+        }
+
+        private void EndHold()
+        {
+            _owner.Cursor = Cursors.Default;
+            EndRotate();
+        }
 
         // Pågående drag: alla markerade Verlets flyttas, var och en med sin förskjutning från muspekaren.
         private List<(SceneVerlet verlet, Vector2 offset)>? _drag;
@@ -107,6 +183,7 @@ namespace VerletEditor
 
         internal void MouseDown(MouseEventArgs e)
         {
+            Hold.Stop();
             _owner.Focus(); // så att Delete och Esc når kontrollen
             if (e.Button != MouseButtons.Left || _owner.Scene == null) return;
 
@@ -115,6 +192,7 @@ namespace VerletEditor
 
             bool alt = (Control.ModifierKeys & Keys.Alt) != 0;
             _altClick = false;
+            _turning = null;
 
             // Alt + drag vrider alltid vyn, vad som än ligger under pekaren, så att det går även när en Verlet fyller
             // hela vyn. Inget markeras, avmarkeras, placeras eller flyttas. Dras inte musen är det ett Alt-klick, som
@@ -202,13 +280,15 @@ namespace VerletEditor
             _drag = null;
             _dragMoved = false;
 
-            // Där ingen Verlet finns, och på ett constraint-streck, vrider ett drag vyn, se SceneViewport.RotateBy. Ett
+            // Där ingen Verlet finns, och på ett constraint-streck, vrider ett drag vyn, se SceneViewport.RotateBy, eller med
+            // Shift, när ingen Verlet är markerad, den yttersta Verleten. Ett
             // klick på en tom plats utan att musen dras avmarkerar, men först när knappen släpps, så att markeringen
             // behålls när vyn vrids.
             _rotate = null;
             _rotated = false;
             _clearOnClick = false;
             _mouseDownAt = e.Location;
+            if (shift && !ctrl) _turning = SceneTurn.At(new EditorScene3D(_owner), e.Location);
             if (candidates.Count == 0)
             {
                 _rotate = (e.Location, RotationPivot());
@@ -301,15 +381,40 @@ namespace VerletEditor
             return (min + max) / 2f;
         }
 
+        /// <summary>Ändrar radien lika mycket som musens avstånd från mitten har ändrats sedan draget började.</summary>
+        private void ResizeTo((SceneVerlet verlet, float startRadius, float startDistance) resize, Point at)
+        {
+            float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, at) - resize.startDistance);
+            radius = _owner.Composites.AllowedRadius(resize.verlet, radius);
+            if (radius == resize.verlet.Radius) return;
+            if (!_resizeChanged) _owner.RaiseDragStarted();
+            // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
+            _owner.Composites.SetRadius(resize.verlet, radius);
+            _resizeChanged = true;
+            _owner.Invalidate();
+            _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
+        }
+
+        private void EndResize()
+        {
+            if (!_resizeChanged) return;
+            _resizeChanged = false;
+            _owner.Viewport.GrowToFit();
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
         internal void MouseMove(MouseEventArgs e)
         {
+            if (Hold.MouseMove(e)) return;
+
             if (_rotate is { } rotate)
             {
                 if ((e.Button & MouseButtons.Left) == 0) { _rotate = null; return; }
                 if (!_rotated && SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
                 _rotated = true;
                 _owner.Cursor = Cursors.SizeAll;
-                _owner.Viewport.RotateBy(e.X - rotate.last.X, e.Y - rotate.last.Y, rotate.pivot);
+                Rotate(rotate.last, e.Location, rotate.pivot);
                 _rotate = (e.Location, rotate.pivot);
                 return;
             }
@@ -320,15 +425,7 @@ namespace VerletEditor
                 _owner.Cursor = Cursors.SizeNWSE;
                 if ((e.Button & MouseButtons.Left) == 0) return;
                 _resizeAwaitsDrag = false;
-                float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, e.Location) - resize.startDistance);
-                radius = _owner.Composites.AllowedRadius(resize.verlet, radius);
-                if (radius == resize.verlet.Radius) return;
-                if (!_resizeChanged) _owner.RaiseDragStarted();
-                // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
-                _owner.Composites.SetRadius(resize.verlet, radius);
-                _resizeChanged = true;
-                _owner.Invalidate();
-                _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
+                ResizeTo(resize, e.Location);
                 return;
             }
 
@@ -370,7 +467,7 @@ namespace VerletEditor
             if (_rotate != null)
             {
                 _rotate = null;
-                if (_rotated) _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
+                if (_rotated) EndRotate();
                 else if (_altClick) AltClick(_mouseDownAt);
                 else if (_clearOnClick) _owner.Selection.Selected = null;
                 _rotated = _clearOnClick = _altClick = false;
@@ -380,13 +477,7 @@ namespace VerletEditor
             if (_resize != null)
             {
                 _resize = null;
-                if (_resizeChanged)
-                {
-                    _resizeChanged = false;
-                    _owner.Viewport.GrowToFit();
-                    _owner.RaiseSceneChanged(EventArgs.Empty);
-                    _owner.Invalidate();
-                }
+                EndResize();
                 return;
             }
 
@@ -417,6 +508,7 @@ namespace VerletEditor
 
         internal void KeyDown(KeyEventArgs e)
         {
+            if (e.KeyCode is not (Keys.ShiftKey or Keys.ControlKey or Keys.Menu)) Hold.Stop();
             if (e.KeyCode == Keys.Delete)
             {
                 _owner.Editing.DeleteSelected();

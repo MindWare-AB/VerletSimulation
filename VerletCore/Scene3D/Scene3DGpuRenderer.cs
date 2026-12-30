@@ -304,10 +304,10 @@ namespace VerletCore
             {
                 if (!IsFinite(s.A, s.RadiusA) || !IsFinite(s.B, s.RadiusB)) continue;
                 var texture = TextureOf(s);
-                var place = s.Coat is { } coat ? new Vector4(coat.Right, coat.Repeat) : s.Skin is { } skin ? new Vector4(skin.Front, skin.Repeat) : default;
+                var place = s.Skin is { } skin ? new Vector4(skin.Front, skin.Repeat) : new Vector4(s.Turn.Right, s.Coat?.Repeat ?? 0f);
                 bool selected = s.Coat?.Selected ?? s.Skin?.Selected ?? false;
                 Add(new Vector4(s.A, s.RadiusA), new Vector4(s.B, s.RadiusB), new Vector4(s.Color, s.IsSphere ? 0f : 1f), place,
-                    new Vector4(s.Coat?.Front ?? s.Skin?.Right ?? default, selected ? 1f : 0f),
+                    new Vector4(s.Skin?.Right ?? s.Turn.Front, selected ? 1f : 0f),
                     new Vector4(texture != null ? 1f : 0f, s.Grid ? 1f : 0f, s.Shadow ? 1f : 0f, index + 1), texture, _solidBatches);
                 near = MathF.Max(near, MathF.Max(s.A.Z + s.RadiusA, s.B.Z + s.RadiusB));
                 far = MathF.Min(far, MathF.Min(s.A.Z - s.RadiusA, s.B.Z - s.RadiusB));
@@ -353,8 +353,8 @@ namespace VerletCore
         private bool AddShell(in Shell s, int number, List<Batch> batches)
         {
             if (!IsFinite(s.Center, s.Radius)) return false;
-            var place = s.Coat is { } coat ? new Vector4(coat.Right, coat.Repeat) : default;
-            Add(new Vector4(s.Center, s.Radius), new Vector4(CellOf(s.Radius), 0f, 0f, 0f), new Vector4(s.Color, 0f), place, new Vector4(0f, 0f, 0f, s.Selected ? 1f : 0f),
+            Add(new Vector4(s.Center, s.Radius), new Vector4(CellOf(s.Radius), 0f, 0f, 0f), new Vector4(s.Color, 0f),
+                new Vector4(s.Turn.Right, s.Coat?.Repeat ?? 0f), new Vector4(s.Turn.Front, s.Selected ? 1f : 0f),
                 new Vector4(s.Coat != null ? 1f : 0f, s.Grid ? 1f : 0f, 0f, number), s.Coat?.Texture, batches);
             return true;
         }

@@ -37,6 +37,9 @@ public class SimulationForm : Form
     // Scenen som den var när simuleringen startade, som Reset ställer tillbaka, eller null om den inte har gått.
     private string? _beforeIterate;
 
+    // Hur scenen var vriden med Shift när den visades, som Reset också ställer tillbaka.
+    private SceneTurn.State _shownTurn = SceneTurn.State.None;
+
     // Skriptet som senast kördes på den öppna scenen, och som får klicken i vyn, eller null.
     private SceneScript? _active;
 
@@ -111,6 +114,7 @@ public class SimulationForm : Form
         _hScroll.ValueChanged += (_, _) => ApplyScroll();
         _vScroll.ValueChanged += (_, _) => ApplyScroll();
         _view.RayClicked += OnRayClicked;
+        _view.Turning += OnTurning;
         _timer.Tick += (_, _) => Step();
         FormClosing += (_, e) =>
         {
@@ -126,8 +130,11 @@ public class SimulationForm : Form
 
     // ---- Scenen ----
 
-    /// <summary>Visar <paramref name="scene"/>, som står still tills Iterate startar den. Kastar om den inte går att simulera.</summary>
-    private void Show(Scene scene, string message)
+    /// <summary>
+    /// Visar <paramref name="scene"/>, som står still tills Iterate startar den. Kastar om den inte går att simulera.
+    /// <paramref name="turn"/> är hur den redan är vriden, eller null för en ny scen.
+    /// </summary>
+    private void Show(Scene scene, string message, SceneTurn.State? turn = null)
     {
         var simulation = Build(scene);
         _timer.Stop();
@@ -136,6 +143,7 @@ public class SimulationForm : Form
         _scene = scene;
         _simulation = simulation;
         _view.Facing.Clear();
+        _view.Turn.Restore(_shownTurn = turn ?? SceneTurn.State.None);
         _view.Scene = scene;
         _view.Simulation = simulation;
         _view.Invalidate();
@@ -302,7 +310,7 @@ public class SimulationForm : Form
             copy.Validate();
             var before = (_changed, _active);
             (_changed, _active) = (changed, script);
-            try { Show(copy, $"{script.Name} är klart. Iterate (F5) simulerar scenen, och Save (Ctrl+S) sparar den."); }
+            try { Show(copy, $"{script.Name} är klart. Iterate (F5) simulerar scenen, och Save (Ctrl+S) sparar den.", _view.Turn.Save()); }
             catch { (_changed, _active) = before; throw; }
         }
         // Skriptet är användarens egen kod och kan kasta vad som helst.
@@ -352,6 +360,15 @@ public class SimulationForm : Form
             UpdateWindow($"{_active?.Name ?? "Programmet"} avbröts vid klicket.");
             ShowError(_active == null ? "Klicket gick inte att utföra." : $"Skriptet {_active.Name} avbröts när du klickade.", ex);
         }
+    }
+
+    /// <summary>Shift och musen vrider den yttersta Verleten. Reset (F7) går tillbaka, även om simuleringen inte har startat.</summary>
+    private void OnTurning(SceneVerlet outer)
+    {
+        _beforeIterate ??= _scene.ToJson();
+        _changed = true;
+        UpdateWindow($"Verlet {outer.Id} vrids med allt inuti. Reset (F7) ställer tillbaka den." +
+                     (_timer.Enabled ? "" : " Iterate (F5) låter allt falla mot den nya lägsta punkten."));
     }
 
     // ---- Simulation ----
@@ -423,7 +440,7 @@ public class SimulationForm : Form
     /// <summary>Simulation > Reset (F7): scenen som den var innan Iterate startade den.</summary>
     private void Reset()
     {
-        if (_beforeIterate is { } before) Show(Scene.FromJson(before), "Scenen är som den var innan simuleringen startade.");
+        if (_beforeIterate is { } before) Show(Scene.FromJson(before), "Scenen är som den var innan simuleringen startade.", _shownTurn);
     }
 
     // ---- File ----

@@ -165,6 +165,25 @@ namespace VerletCore
                 if (c.Twist is { } t && !(ids.Contains(t.Origin) && ids.Contains(t.Left) && ids.Contains(t.Right))) c.Twist = null;
         }
 
+        /// <summary>
+        /// Id för allt som ligger inuti de givna Verlets, i alla led, som deras inre (Parent) eller genom en constraint för
+        /// inuti. En given Verlet räknas bara om den själv ligger inuti en annan av de givna.
+        /// </summary>
+        public HashSet<int> ContentsOf(IEnumerable<int> verlets)
+        {
+            var contents = new HashSet<int>();
+            var outer = verlets.ToHashSet();
+            for (bool found = outer.Count > 0; found;)
+            {
+                found = false;
+                foreach (var c in Constraints)
+                    if (c.Type == SceneConstraintType.Inside && outer.Contains(c.B) && contents.Add(c.A)) found |= outer.Add(c.A);
+                foreach (var v in Verlets)
+                    if (v.Parent is int parent && outer.Contains(parent) && contents.Add(v.Id)) found |= outer.Add(v.Id);
+            }
+            return contents;
+        }
+
         /// <summary>Id för Verlets som någon annan Verlet ska vara inuti, dvs. B i en constraint för inuti.</summary>
         public HashSet<int> ContainerIds() =>
             Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => c.B).ToHashSet();

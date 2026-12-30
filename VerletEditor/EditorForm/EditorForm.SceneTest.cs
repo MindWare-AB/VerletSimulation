@@ -39,7 +39,8 @@ namespace VerletEditor
         private sealed record SceneTestSnapshot(string SceneJson, Simulation Simulation,
                                                 SimulationState State, bool Dirty, float Zoom, Vector2 Center,
                                                 Dictionary<int, MotionConstraint> Drives, Dictionary<int, (float Steer, (System.Numerics.Vector3, float) Grip, bool Released)> Steers,
-                                                IReadOnlyDictionary<int, System.Numerics.Vector3>? Velocities, Dictionary<int, SceneFacing.State> Facing);
+                                                IReadOnlyDictionary<int, System.Numerics.Vector3>? Velocities, Dictionary<int, SceneFacing.State> Facing,
+                                                SceneTurn.State Turn);
 
         private SceneTest? _sceneTest;
         private SceneTestSnapshot? _sceneTestSnapshot;
@@ -69,7 +70,22 @@ namespace VerletEditor
             sceneView.SceneChanged += (_, _) => PauseSceneTest();
             FormClosed += (_, _) => _sceneTestTimer.Stop();
             sceneView.TestRunning = () => SceneTestRunning;
+            sceneView.TurnInTest = TurnInSceneTest;
             sceneView.BodyReleaseRequested += (_, motion) => ReleaseMotion(motion);
+        }
+
+        /// <summary>
+        /// Shift och musen vrider den yttersta Verleten medan testet går, eller stegas: allt med dessa <paramref name="ids"/> vrids runt
+        /// <paramref name="center"/> i simuleringen, som går vidare. False om inget test går; då ändras scenen i stället.
+        /// </summary>
+        private bool TurnInSceneTest(HashSet<int> ids, Vector3 center, Quaternion turn)
+        {
+            if (_sceneTest is not { Stale: false } test || !(SceneTestRunning || _steppedSinceSnapshot)) return false;
+            var moved = Enumerable.Range(0, Math.Min(test.Targets.Count, test.Simulation.Verlets.Count)).Where(i => ids.Contains(test.Targets[i].Id)).ToList();
+            test.Simulation.Turn([.. moved.Select(i => test.Simulation.Verlets[i])], center, turn);
+            foreach (int i in moved) test.Targets[i].Position = test.Simulation.Verlets[i].Position;
+            sceneView.PositionsChanged();
+            return true;
         }
 
         /// <summary>
@@ -161,7 +177,7 @@ namespace VerletEditor
             _sceneTestSnapshot = new SceneTestSnapshot(_scene.ToJson(), test.Simulation, test.Simulation.SaveState(), _dirty,
                                                        sceneView.Zoom, sceneView.ViewCenter,
                                                        test.Drives, test.Drives.ToDictionary(d => d.Key, d => (d.Value.Steer, d.Value.GripState, d.Value.Released)),
-                                                       sceneView.Velocities, sceneView.Facing.Save());
+                                                       sceneView.Velocities, sceneView.Facing.Save(), sceneView.Turn.Save());
 
         /// <summary>
         /// Bygger simuleringen ur editorns scen som den är nu, med kollisionerna från <see cref="TestCollisions"/>.
@@ -346,6 +362,7 @@ namespace VerletEditor
 
             sceneView.Velocities = snapshot.Velocities;
             sceneView.Facing.Restore(snapshot.Facing);
+            sceneView.Turn.Restore(snapshot.Turn);
             sceneView.PositionsChanged(keep: true);
             sceneView.Zoom = snapshot.Zoom;
             sceneView.ViewCenter = snapshot.Center;
@@ -363,6 +380,7 @@ namespace VerletEditor
             _sceneTest = null;
             sceneView.Velocities = null;
             sceneView.Facing.Clear();
+            sceneView.Turn.Clear();
             _sceneTestSnapshot = null;
             _steppedSinceSnapshot = false;
         }

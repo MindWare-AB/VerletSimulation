@@ -19,6 +19,8 @@ namespace VerletEditor
                 ("Drag på en tom plats", "Vrider världen."),
                 ("Alt + drag", "Vrider alltid världen, även när en Verlet fyller hela vyn."),
                 ("Shift + drag", "Ändrar storleken på den markerade Verleten."),
+                ("Shift + flytta musen", "Vrider den yttersta Verleten med allt inuti, så att det får en ny lägsta punkt. Ingen musknapp behövs."),
+                ("Alt eller Ctrl + flytta musen", "Vrider vyn utan musknapp. Med Ctrl börjar man på en tom plats."),
             ]),
             ("Musen i trädet",
             [

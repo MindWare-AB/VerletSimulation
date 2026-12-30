@@ -52,6 +52,9 @@ namespace VerletCore
         /// <summary>Hur en Verlet som rullar är vriden, eller null för en som bara följer <see cref="YawOf"/>.</summary>
         Quaternion? RotationOf(SceneVerlet verlet) => null;
 
+        /// <summary>Hur en Verlet har vridits med Shift och musen, för dess rutnät och textur, se <see cref="SceneTurn"/>.</summary>
+        Quaternion TurnOf(SceneVerlet verlet) => Quaternion.Identity;
+
         /// <summary>Streck på bakgrunden, bakom allt i scenen, som View > Show Grid 2D, se <see cref="PlaneGrid"/>.</summary>
         IReadOnlyList<BackdropLine> BackdropLines => [];
 

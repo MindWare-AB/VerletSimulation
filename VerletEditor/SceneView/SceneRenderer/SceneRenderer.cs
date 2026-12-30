@@ -245,15 +245,16 @@ namespace VerletEditor
             using var backPen = new Pen(color, 1f * _owner.DeviceDpi / 96f) { DashStyle = DashStyle.Dot };
             Vector3 center = verlet.Position;
             float radius = verlet.Radius;
+            var turn = _owner.Turn.Of(verlet.Id);
 
             // En linje på klotet, punkt för punkt; varje bit ritas fram eller bak efter om dess mitt vetter mot betraktaren.
             void Line(Func<float, Vector3> pointAt, float from, float to)
             {
                 int count = Math.Max(8, (int)MathF.Ceiling(SphereGridSegments * MathF.Abs(to - from) / (2f * MathF.PI)));
-                Vector3 previous = pointAt(from);
+                Vector3 previous = Vector3.Transform(pointAt(from), turn);
                 for (int i = 1; i <= count; i++)
                 {
-                    Vector3 next = pointAt(from + (to - from) * i / count);
+                    Vector3 next = Vector3.Transform(pointAt(from + (to - from) * i / count), turn);
                     bool front = viewport.ScreenAxes(previous + next).Z >= 0f; // riktningen från mitten, mot betraktaren
                     if (front || back)
                         g.DrawLine(front ? frontPen : backPen, viewport.ToScreen(center + previous * radius), viewport.ToScreen(center + next * radius));

@@ -8,7 +8,7 @@ namespace VerletEditor
         /// Linjerna i View > Show Grid 2D, se <see cref="PlaneGrid"/>: xy-planet med z = 0 i From Side och xz-planet med y = 0 i From Top.
         /// </summary>
         internal IReadOnlyList<BackdropLine> PlaneGridLines() =>
-            _owner.ShowPlaneGrid ? PlaneGrid.LinesOf(new EditorScene3D(_owner), _owner.View == EditorView.Top ? Vector3.UnitZ : Vector3.UnitY) : [];
+            _owner.ShowPlaneGrid ? PlaneGrid.LinesOf(new EditorScene3D(_owner), _owner.View == EditorView.Top ? Vector3.UnitZ : Vector3.UnitY, _owner.Turn.Plane) : [];
 
         /// <summary>Ritar rutnätet i 2D, bakom allt annat. I 3D ritar Scene3DRenderer samma linjer på bakgrunden.</summary>
         private void DrawPlaneGrid(Graphics g)

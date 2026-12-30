@@ -22,6 +22,18 @@ namespace VerletCore
         /// <summary>De Verlets som studsar och rullar som bollar.</summary>
         public List<RollingBall> RollingBalls { get; } = new();
 
+        /// <summary>Vrider <paramref name="verlets"/> runt <paramref name="center"/>. Farten vrids med dem, och blir varken större eller mindre.</summary>
+        public void Turn(IReadOnlyCollection<Verlet> verlets, Vector3 center, Quaternion turn)
+        {
+            foreach (var v in verlets)
+            {
+                v.Position = SceneTurn.Around(v.Position, center, turn);
+                v.PreviousPosition = SceneTurn.Around(v.PreviousPosition, center, turn);
+            }
+            foreach (var ball in RollingBalls)
+                if (verlets.Contains(ball.Ball)) ball.Turn(turn);
+        }
+
         public int SubSteps { get; set; } = 8;
         /// <summary>Hur många gånger alla constraints löses i varje delsteg. Minst 10, så att kroppens leder håller ihop.</summary>
         public int SolverIterations { get; set; } = 10;

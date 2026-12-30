@@ -43,24 +43,8 @@ namespace VerletEditor
             return result;
         }
 
-        /// <summary>
-        /// Id för allt som ligger inuti de givna Verlets, i alla led, som deras inre (Parent) eller genom en constraint för
-        /// inuti. En given Verlet räknas bara om den själv ligger inuti en annan av de givna.
-        /// </summary>
-        internal static HashSet<int> ContentsOf(Scene scene, IEnumerable<int> verlets)
-        {
-            var contents = new HashSet<int>();
-            var outer = verlets.ToHashSet();
-            for (bool found = outer.Count > 0; found;)
-            {
-                found = false;
-                foreach (var c in scene.Constraints)
-                    if (c.Type == SceneConstraintType.Inside && outer.Contains(c.B) && contents.Add(c.A)) found |= outer.Add(c.A);
-                foreach (var v in scene.Verlets)
-                    if (v.Parent is int parent && outer.Contains(parent) && contents.Add(v.Id)) found |= outer.Add(v.Id);
-            }
-            return contents;
-        }
+        /// <summary>Id för allt som ligger inuti de givna Verlets, i alla led, se <see cref="Scene.ContentsOf"/>.</summary>
+        internal static HashSet<int> ContentsOf(Scene scene, IEnumerable<int> verlets) => scene.ContentsOf(verlets);
 
         /// <summary>
         /// Id för det som ligger direkt inuti de givna Verlets, alltså bara en nivå ner, utom de givna själva. Det som ligger i en
