@@ -26,6 +26,12 @@ namespace VerletEditor
         /// </summary>
         public float IterateTolerance { get; set; } = DefaultIterateTolerance;
 
+        /// <summary>Om Iterate först ger alla fasta avstånd den längd som det är mellan deras Verlets, så att formen de har behålls. Ändras under Constraint > Iterate Settings.</summary>
+        public bool ResetLengths { get; set; }
+
+        /// <summary>Om Iterate först låser alla fasta avstånd, så att inget är olåst. Ändras under Constraint > Iterate Settings.</summary>
+        public bool LockAll { get; set; }
+
         /// <summary>
         /// Constraint > Iterate: flyttar Verlets upprepade gånger tills alla constraints är uppfyllda inom
         /// <see cref="IterateTolerance"/>. Varje varv löser alla constraints en gång, med samma constraint-klasser
@@ -33,25 +39,45 @@ namespace VerletEditor
         /// eftersom deras inversa massa är 0. Lyckas det skrivs de nya positionerna tillbaka till scenen och vyn
         /// ritas om. Är inte alla constraints uppfyllda när <see cref="MaxIterations"/> varv är nådda avbryts
         /// iterationen: scenen lämnas som den var, och ett felmeddelande med det största felet visas.
+        /// Ett olåst fast avstånd (<see cref="SceneConstraint.Unlocked"/>) är inte med, utan får längden som det har när de andra är uppfyllda.
         /// </summary>
         public void IterateConstraints()
         {
             if (_owner.Scene == null || _owner.Scene.Constraints.Count == 0) return;
             _owner.Adding.CancelPending();
 
+            // Kryssrutorna i Iterate Settings; hittas ingen lösning får avstånden tillbaka det de hade.
+            var before = _owner.Scene.Constraints.Where(c => c.Type == SceneConstraintType.Distance).Select(c => (c, c.Distance, c.Unlocked)).ToList();
+            int reset = 0, lockedNow = 0;
+            foreach (var (c, distance, unlocked) in before)
+            {
+                if (LockAll && unlocked)
+                {
+                    c.Unlocked = false;
+                    lockedNow++;
+                }
+                if (!ResetLengths || _owner.Scene.Find(c.A) is not { } a || _owner.Scene.Find(c.B) is not { } b) continue;
+                float now = MathF.Max(0.01f, Vector3.Distance(a.Position, b.Position)); // samma minsta avstånd som Add > Fixed
+                if (distance is { } old && MathF.Abs(old - now) < 1e-6f) continue;
+                c.Distance = now;
+                reset++;
+            }
+
             var built = SceneBuilder.Build(_owner.Scene);
+            var solved = built.Constraints.Where((_, i) => !IsUnlocked(_owner.Scene.Constraints[i])).ToList(); // samma ordning som scenen
             int rounds = 0;
-            float worst = WorstError(built.Constraints, out _);
+            float worst = WorstError(solved, out _);
             while (worst > IterateTolerance && rounds < MaxIterations)
             {
-                foreach (var c in built.Constraints) c.Solve();
+                foreach (var c in solved) c.Solve();
                 rounds++;
-                worst = WorstError(built.Constraints, out _);
+                worst = WorstError(solved, out _);
             }
 
             if (worst > IterateTolerance)
             {
-                WorstError(built.Constraints, out var worstConstraint);
+                foreach (var (constraint, distance, unlocked) in before) (constraint.Distance, constraint.Unlocked) = (distance, unlocked);
+                WorstError(solved, out var worstConstraint);
                 int index = worstConstraint != null ? built.Constraints.IndexOf(worstConstraint) : -1;
                 var c = index >= 0 ? _owner.Scene.Constraints[index] : null;
                 string which = c == null ? "" : c.Type == SceneConstraintType.Angle
@@ -77,17 +103,33 @@ namespace VerletEditor
                 moved++;
             }
 
-            _owner.SetStatusMessage(rounds == 0
+            // De olåsta får längden som de har nu.
+            int resized = 0;
+            for (int i = 0; i < _owner.Scene.Constraints.Count; i++)
+            {
+                var c = _owner.Scene.Constraints[i];
+                if (!IsUnlocked(c)) continue;
+                float length = MathF.Max(0.001f, Vector3.Distance(built.Constraints[i].A.Position, built.Constraints[i].B.Position));
+                if (c.Distance is float old && MathF.Abs(old - length) < 1e-6f) continue;
+                c.Distance = length;
+                resized++;
+            }
+
+            _owner.SetStatusMessage((rounds == 0
                 ? "Iterate: alla constraints var redan uppfyllda."
-                : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.");
+                : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.") +
+                (reset > 0 ? $" {reset} avstånd fick först ny längd." : "") + (lockedNow > 0 ? $" {lockedNow} avstånd låstes." : "") +
+                (resized > 0 ? $" {resized} olåsta avstånd fick ny längd." : ""));
 
             _owner.Composites.ResetCompositePositions(); // de inre har flyttats av sina constraints, inte med ringen
             _owner.Viewport.GrowToFit();
-            if (moved > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
+            if (moved > 0 || resized > 0 || reset > 0 || lockedNow > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.RaiseSelectionChanged(EventArgs.Empty); // så att positionerna i egenskapsfönstret följer med
             _owner.Invalidate();
             _owner.Update(); // rita om direkt
         }
+
+        private static bool IsUnlocked(SceneConstraint c) => c.Unlocked && c.Type == SceneConstraintType.Distance;
 
         /// <summary>Ett fel i meter som text: i millimeter, eller i meter när det är stort.</summary>
         private static string FormatError(float meters) =>

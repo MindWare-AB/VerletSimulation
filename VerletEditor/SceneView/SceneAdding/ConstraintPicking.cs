@@ -17,7 +17,10 @@ namespace VerletEditor
 
         internal int _pendingAdded;            // hur många constraints som lagts till mot den yttre
 
-        /// <summary>Börjar lägga till en constraint: användaren klickar sedan på två Verlets. Esc avbryter.</summary>
+        /// <summary>
+        /// Lägger till constraints mellan de markerade Verlets. Fast avstånd kräver minst två markerade och vinkel exakt tre, annars visas ett
+        /// felmeddelande. För inuti och utanför med färre än två markerade klickar användaren sedan på Verletarna, och Esc avbryter.
+        /// </summary>
         public void BeginAddConstraint(SceneConstraintType type)
         {
             if (_owner.Scene == null) return;
@@ -46,9 +49,16 @@ namespace VerletEditor
                 return;
             }
 
-            // Fast avstånd med minst två markerade Verlets: en constraint mellan varje par, direkt.
-            if (type == SceneConstraintType.Distance && _owner.Selection._selectedVerlets.Count >= 2)
+            // Fast avstånd: en constraint mellan varje par av markerade Verlets, direkt. De väljs aldrig med klick efteråt, eftersom ett klick
+            // på en inre Verlet då valde den yttre, med en röd ring runt den.
+            if (type == SceneConstraintType.Distance)
             {
+                if (_owner.Selection._selectedVerlets.Count < 2)
+                {
+                    _owner.ReportError("Markera minst två Verlets för ett fast avstånd, med Ctrl-klick i bilden eller trädet, och välj sedan Add > Fixed igen. " +
+                        (_owner.Selection._selectedVerlets.Count == 1 ? $"Nu är bara Verlet {_owner.Selection._selectedVerlets[0].Id} markerad." : "Nu är ingen Verlet markerad.") + " Ingen constraint skapades.");
+                    return;
+                }
                 _owner.Adding.Rules.AddDistanceBetweenSelected();
                 return;
             }
@@ -80,7 +90,6 @@ namespace VerletEditor
             _pendingAdded = 0;
             _owner.SetStatusMessage(type switch
             {
-                SceneConstraintType.Distance => "Add constraint fast avstånd: klicka på första Verleten. Esc avbryter.",
                 SceneConstraintType.Inside => "Add constraint inuti: klicka på en Verlet, och sedan på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc avbryter.",
                 _ => $"Add constraint {SceneView.NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter."
             });
@@ -132,7 +141,6 @@ namespace VerletEditor
                 _pendingFirst = verlet;
                 _owner.SetStatusMessage(type switch
                 {
-                    SceneConstraintType.Distance => $"Verlet {verlet.Id} vald: klicka på den andra Verleten. Esc avbryter.",
                     SceneConstraintType.Inside => $"Verlet {verlet.Id} vald: klicka på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc eller Enter avslutar.",
                     _ => $"Verlet {verlet.Id} är den yttre: klicka på varje Verlet som ska vara {SceneView.NameOf(type)} den. Esc eller Enter avslutar."
                 });
@@ -162,37 +170,23 @@ namespace VerletEditor
 
             if (_owner.Adding.Rules.CrossingProblem(outer, verlet) is { } crossing)
             {
-                _owner.ReportError(crossing + (type == SceneConstraintType.Distance
-                    ? " Välj en annan Verlet, eller Esc."
-                    : " Klicka på nästa Verlet, eller Esc/Enter för att avsluta."));
+                _owner.ReportError(crossing + " Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
                 return;
             }
 
             if (_owner.Adding.Rules.ProblemWith(outer, verlet, type) is { } problem)
             {
-                _owner.SetStatusMessage(type == SceneConstraintType.Distance
-                    ? $"{problem} Välj en annan Verlet, eller Esc."
-                    : $"{problem} Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
+                _owner.SetStatusMessage($"{problem} Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
                 return;
             }
 
-            var constraint = _owner.Adding.Rules.AddConstraint(outer, verlet, type, out bool replacedOutside);
+            _owner.Adding.Rules.AddConstraint(outer, verlet, type, out bool replacedOutside);
             string replaced = replacedOutside ? " Constrainten utanför mellan dem togs bort." : "";
             _owner.RaiseSceneChanged(EventArgs.Empty);
 
-            if (type == SceneConstraintType.Distance)
-            {
-                _pendingConstraint = null;
-                _pendingFirst = null;
-                _owner.SetStatusMessage($"Constraint fast avstånd tillagd mellan Verlet {outer.Id} och {verlet.Id}.");
-                _owner.Selection.Selected = constraint;
-            }
-            else
-            {
-                // Fortsätt: nästa klick lägger till ännu en constraint mot samma yttre Verlet.
-                _pendingAdded++;
-                _owner.SetStatusMessage($"Verlet {verlet.Id} är nu {SceneView.NameOf(type)} Verlet {outer.Id} ({_pendingAdded} tillagda).{replaced} Klicka på nästa, eller Esc/Enter för att avsluta.");
-            }
+            // Fortsätt: nästa klick lägger till ännu en constraint mot samma yttre Verlet.
+            _pendingAdded++;
+            _owner.SetStatusMessage($"Verlet {verlet.Id} är nu {SceneView.NameOf(type)} Verlet {outer.Id} ({_pendingAdded} tillagda).{replaced} Klicka på nästa, eller Esc/Enter för att avsluta.");
             _owner.Invalidate();
         }
     }

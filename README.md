@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.23
+## Nytt i version 4.24
 
-Varje Verlet har egenskapen Transparent, som säger om det som ligger inuti den syns i 3D. Med en textur är den från början inte genomskinlig, så en fotboll är tät.
+Editorn kan öppna den senaste filen igen med File > Reopen och lägga till Verlets från en fil. Fasta avstånd kan låsas upp, och Iterate kan sätta om längderna och låsa alla avstånd. VerletSimulation sparar som .scen.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

@@ -1,0 +1,155 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1.4142135,
+    "halfExtent": 5,
+    "centerX": 0,
+    "centerY": 0,
+    "yaw": 0,
+    "pitch": 0
+  },
+  "verlets": [
+    {
+      "id": 6,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "radius": 2.4142137,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 4,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "radius": 2.4142137,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 6,
+      "texture": "football"
+    },
+    {
+      "id": 1,
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 2,
+      "x": 1,
+      "y": -1,
+      "z": 0,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 3,
+      "x": -1,
+      "y": -1,
+      "z": 0,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 5,
+      "x": -1,
+      "y": 1,
+      "z": 0,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "type": "distance",
+      "a": 1,
+      "b": 2,
+      "distance": 1
+    },
+    {
+      "id": 2,
+      "type": "distance",
+      "a": 1,
+      "b": 3,
+      "distance": 1.5442636,
+      "unlocked": true
+    },
+    {
+      "id": 3,
+      "type": "distance",
+      "a": 2,
+      "b": 3,
+      "distance": 0.9999752
+    },
+    {
+      "id": 4,
+      "type": "inside",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "id": 5,
+      "type": "inside",
+      "a": 2,
+      "b": 4
+    },
+    {
+      "id": 6,
+      "type": "inside",
+      "a": 3,
+      "b": 4
+    },
+    {
+      "id": 7,
+      "type": "distance",
+      "a": 5,
+      "b": 2,
+      "distance": 1.2709231,
+      "unlocked": true
+    },
+    {
+      "id": 8,
+      "type": "distance",
+      "a": 5,
+      "b": 3,
+      "distance": 1
+    },
+    {
+      "id": 9,
+      "type": "inside",
+      "a": 5,
+      "b": 4
+    },
+    {
+      "id": 14,
+      "type": "distance",
+      "a": 1,
+      "b": 5,
+      "distance": 1
+    },
+    {
+      "type": "inside",
+      "a": 4,
+      "b": 6
+    }
+  ]
+}

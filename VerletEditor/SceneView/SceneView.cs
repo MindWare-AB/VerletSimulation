@@ -306,7 +306,19 @@ namespace VerletEditor
         private SceneLocks? _locks;
 
         internal void RaiseSelectionChanged(EventArgs e) => SelectionChanged?.Invoke(this, e);
-        internal void RaiseSceneChanged(EventArgs e) => SceneChanged?.Invoke(this, e);
+        internal void RaiseSceneChanged(EventArgs e)
+        {
+            // Dubbletter av constraints tas alltid bort, hur de än har kommit till.
+            if (Scene?.RemoveDuplicateConstraints() is { Count: > 0 } removed)
+            {
+                var kept = Selection._selectedConstraints.Where(c => !removed.Contains(c)).ToList();
+                if (kept.Count < Selection._selectedConstraints.Count)
+                    Selection.SetSelection(Selection._selectedVerlets.ToList(), kept,
+                        Selection._selected is SceneConstraint c && removed.Contains(c) ? (object?)kept.LastOrDefault() ?? Selection._selectedVerlets.LastOrDefault() : Selection._selected);
+                SetStatusMessage($"{StatusMessage} {removed.Count} dubbletter av constraints togs bort.".Trim());
+            }
+            SceneChanged?.Invoke(this, e);
+        }
         internal void RaiseDragStarted() => DragStarted?.Invoke(this, EventArgs.Empty);
         internal void RaiseViewChanged(EventArgs e) => ViewChanged?.Invoke(this, e);
         internal void RaiseIterationFailed(string message) => IterationFailed?.Invoke(this, message);
@@ -600,6 +612,24 @@ namespace VerletEditor
         {
             get => Iterator.IterateTolerance;
             set => Iterator.IterateTolerance = value;
+        }
+
+        /// <inheritdoc cref="SceneIterator.ResetLengths"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IterateResetLengths
+        {
+            get => Iterator.ResetLengths;
+            set => Iterator.ResetLengths = value;
+        }
+
+        /// <inheritdoc cref="SceneIterator.LockAll"/>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IterateLockAll
+        {
+            get => Iterator.LockAll;
+            set => Iterator.LockAll = value;
         }
 
         /// <inheritdoc cref="SceneIterator.IterateConstraints"/>

@@ -32,6 +32,7 @@ namespace VerletEditor
             fileMenu = new ToolStripMenuItem();
             newMenuItem = new ToolStripMenuItem();
             openMenuItem = new ToolStripMenuItem();
+            reopenMenuItem = new ToolStripMenuItem();
             saveMenuItem = new ToolStripMenuItem();
             saveAsMenuItem = new ToolStripMenuItem();
             importMotionMenuItem = new ToolStripMenuItem();
@@ -58,6 +59,7 @@ namespace VerletEditor
             constraintIterateSeparator = new ToolStripSeparator();
             deselectAllVerletsMenuItem = new ToolStripMenuItem();
             deselectAllConstraintsMenuItem = new ToolStripMenuItem();
+            selectAllSeparator = new ToolStripSeparator();
             selectAllConstraintsMenuItem = new ToolStripMenuItem();
             selectConstraintsMenuItem = new ToolStripMenuItem();
             selectDistanceMenuItem = new ToolStripMenuItem();
@@ -131,7 +133,7 @@ namespace VerletEditor
             //
             // fileMenu
             //
-            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, saveMenuItem, saveAsMenuItem, importSeparator, restPoseMenuItem, importMotionMenuItem, retargetingMenuItem, fileSeparator, exitMenuItem });
+            fileMenu.DropDownItems.AddRange(new ToolStripItem[] { newMenuItem, openMenuItem, reopenMenuItem, saveMenuItem, saveAsMenuItem, importSeparator, restPoseMenuItem, importMotionMenuItem, retargetingMenuItem, fileSeparator, exitMenuItem });
             fileMenu.Name = "fileMenu";
             fileMenu.Text = "&File";
             //
@@ -146,6 +148,11 @@ namespace VerletEditor
             openMenuItem.Name = "openMenuItem";
             openMenuItem.ShortcutKeys = Keys.Control | Keys.O;
             openMenuItem.Text = "&Open…";
+            //
+            // reopenMenuItem
+            //
+            reopenMenuItem.Name = "reopenMenuItem";
+            reopenMenuItem.Text = "Reo&pen";
             //
             // saveMenuItem
             //
@@ -277,7 +284,7 @@ namespace VerletEditor
             //
             // constraintMenu
             //
-            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectConstraintsMenuItem, selectAllConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, renumberConstraintsMenuItem, iterateConstraintsMenuItem, iterateSettingsMenuItem });
+            constraintMenu.DropDownItems.AddRange(new ToolStripItem[] { addConstraintMenuItem, removeConstraintMenuItem, selectConstraintsMenuItem, deselectAllConstraintsMenuItem, constraintIterateSeparator, renumberConstraintsMenuItem, iterateConstraintsMenuItem, iterateSettingsMenuItem });
             constraintMenu.Name = "constraintMenu";
             constraintMenu.Text = "&Constraint";
             //
@@ -314,7 +321,7 @@ namespace VerletEditor
             //
             // selectConstraintsMenuItem
             //
-            selectConstraintsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { selectDistanceMenuItem, selectInsideMenuItem, selectOutsideMenuItem, selectAngleMenuItem, selectMotionMenuItem });
+            selectConstraintsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { selectDistanceMenuItem, selectInsideMenuItem, selectOutsideMenuItem, selectAngleMenuItem, selectMotionMenuItem, selectAllSeparator, selectAllConstraintsMenuItem });
             selectConstraintsMenuItem.Name = "selectConstraintsMenuItem";
             selectConstraintsMenuItem.Text = "&Select";
             //
@@ -343,11 +350,15 @@ namespace VerletEditor
             selectMotionMenuItem.Name = "selectMotionMenuItem";
             selectMotionMenuItem.Text = "&Motion";
             //
+            // selectAllSeparator
+            //
+            selectAllSeparator.Name = "selectAllSeparator";
+            //
             // selectAllConstraintsMenuItem
             //
             selectAllConstraintsMenuItem.Name = "selectAllConstraintsMenuItem";
             selectAllConstraintsMenuItem.ShortcutKeyDisplayString = "Ctrl+Shift+A";
-            selectAllConstraintsMenuItem.Text = "Select A&ll";
+            selectAllConstraintsMenuItem.Text = "A&ll";
             //
             // deselectAllConstraintsMenuItem
             //
@@ -639,6 +650,7 @@ namespace VerletEditor
         private ToolStripMenuItem fileMenu;
         private ToolStripMenuItem newMenuItem;
         private ToolStripMenuItem openMenuItem;
+        private ToolStripMenuItem reopenMenuItem;
         private ToolStripMenuItem saveMenuItem;
         private ToolStripMenuItem saveAsMenuItem;
         private ToolStripMenuItem importMotionMenuItem;
@@ -665,6 +677,7 @@ namespace VerletEditor
         private ToolStripSeparator constraintIterateSeparator;
         private ToolStripMenuItem deselectAllVerletsMenuItem;
         private ToolStripMenuItem deselectAllConstraintsMenuItem;
+        private ToolStripSeparator selectAllSeparator;
         private ToolStripMenuItem selectAllConstraintsMenuItem;
         private ToolStripMenuItem selectConstraintsMenuItem;
         private ToolStripMenuItem selectDistanceMenuItem;

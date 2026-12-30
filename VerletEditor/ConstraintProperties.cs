@@ -12,13 +12,13 @@ namespace VerletEditor
         private readonly bool _oneOfSeveral;
 
         /// <summary>
-        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet och texturen. Inside och Outside har
+        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet, om det är låst och texturen. Inside och Outside har
         /// inget mer. Angle har ledpunkten och minsta och största böjning, och vridningen bara om vinkeln har en, vilket
         /// bara vinklar i en kropp från en rörelsefil har.
         /// </summary>
         protected override bool IsShown(string propertyName) => propertyName switch
         {
-            nameof(Distance) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
+            nameof(Distance) or nameof(Locked) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
             nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
             nameof(MinTwist) or nameof(MaxTwist) or nameof(TwistReference) => _constraint.Type == SceneConstraintType.Angle && _constraint.Twist != null,
             _ => true
@@ -131,6 +131,22 @@ namespace VerletEditor
                     throw new InvalidOperationException("Bara en constraint för fast avstånd har ett avstånd.");
                 }
                 _constraint.Distance = value;
+            }
+        }
+
+        [Category("Constraint"), DisplayName("Locked"), DefaultValue(true)]
+        [Description("Om avståndet är låst. Med True behåller det sin längd i Constraint > Iterate. Med False får Iterate ändra längden, så att den blir vad de andra constraints ger, till exempel för diagonalerna i en kvadrat. I simuleringen hålls längden i båda fallen.")]
+        public bool Locked
+        {
+            get => !_constraint.Unlocked;
+            set
+            {
+                if (_constraint.Type != SceneConstraintType.Distance)
+                {
+                    if (_oneOfSeveral) return;
+                    throw new InvalidOperationException("Bara en constraint för fast avstånd kan låsas.");
+                }
+                _constraint.Unlocked = !value;
             }
         }
 

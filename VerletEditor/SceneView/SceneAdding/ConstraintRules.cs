@@ -94,24 +94,15 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Lägger till en constraint mellan <paramref name="outer"/> och <paramref name="verlet"/>. För inuti
+        /// Lägger till en constraint inuti eller utanför mellan <paramref name="outer"/> och <paramref name="verlet"/>. För inuti
         /// är <paramref name="verlet"/> A, inuti den yttre B, och en constraint utanför mellan dem tas bort.
         /// </summary>
         internal SceneConstraint AddConstraint(SceneVerlet outer, SceneVerlet verlet, SceneConstraintType type, out bool replacedOutside)
         {
             replacedOutside = type == SceneConstraintType.Inside &&
                 _owner.Scene!.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Outside && c.Connects(outer.Id, verlet.Id)) > 0;
-            var constraint = type switch
-            {
-                // Fast avstånd: avståndet de har nu.
-                SceneConstraintType.Distance => new SceneConstraint
-                {
-                    Type = type, A = outer.Id, B = verlet.Id,
-                    Distance = MathF.Max(0.01f, Vector3.Distance(outer.Position, verlet.Position))
-                },
-                // Inuti: A ska vara inuti B, så den klickade är A och den yttre B.
-                _ => new SceneConstraint { Type = type, A = verlet.Id, B = outer.Id }
-            };
+            // Inuti: A ska vara inuti B, så den klickade är A och den yttre B.
+            var constraint = new SceneConstraint { Type = type, A = verlet.Id, B = outer.Id };
             _owner.Scene!.Constraints.Add(constraint);
             return constraint;
         }

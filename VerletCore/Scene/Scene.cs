@@ -85,6 +85,19 @@ namespace VerletCore
             foreach (var c in without) c.Id = next++;
         }
 
+        /// <summary>
+        /// Tar bort dubbletter: constraints av samma typ mellan samma Verlets som en tidigare, som får vara kvar med sina värden. För fast avstånd,
+        /// utanför och vinkel spelar ordningen på Verletarna ingen roll, och en vinkel har också samma ledpunkt. Rörelser räknas inte. Returnerar de borttagna.
+        /// </summary>
+        public HashSet<SceneConstraint> RemoveDuplicateConstraints()
+        {
+            var seen = new HashSet<(SceneConstraintType, int, int, int?)>();
+            var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c.Type == SceneConstraintType.Inside
+                ? (c.Type, c.A, c.B, null) : (c.Type, Math.Min(c.A, c.B), Math.Max(c.A, c.B), c.Joint))).ToHashSet<SceneConstraint>(ReferenceEqualityComparer.Instance);
+            if (duplicates.Count > 0) Constraints.RemoveAll(duplicates.Contains);
+            return duplicates;
+        }
+
         public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
 
         /// <summary>Tar bort en Verlet och alla constraints den ingår i.</summary>
@@ -155,6 +168,7 @@ namespace VerletCore
             if (version >= 3) ReadOldFixed(json, scene);
             scene.Version = CurrentVersion;
             scene.Validate();
+            scene.RemoveDuplicateConstraints();
             return scene;
         }
 

@@ -11,7 +11,11 @@ namespace VerletEditor
         /// <summary>Bredden på den högra kolumnen med egenskapsfönstret och trädet, i pixlar, eller null för standardbredden.</summary>
         public int? PropertyPanelWidth { get; set; }
 
-        private static string FilePath => Path.Combine(
+        /// <summary>Scenfilen som senast öppnades eller sparades, för File > Reopen, eller null om ingen har öppnats.</summary>
+        public string? LastScene { get; set; }
+
+        /// <summary>Filen med inställningarna. Ett prov kan använda en egen.</summary>
+        internal static string FilePath { get; set; } = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VerletEditor", "settings.json");
 
         public static EditorSettings Load()

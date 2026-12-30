@@ -84,8 +84,8 @@ namespace VerletEditor
         private float SamePointPixels => 4f * _owner.DeviceDpi / 96f;
 
         /// <summary>
-        /// Vad ett klick ska gälla: det första under punkten, en tom Verlet, annars en constraint vars streck klicket är på och
-        /// annars den innersta Verleten, eller, om förra klicket var likadant och på samma punkt, nästa, och efter det sista det
+        /// Vad ett klick ska gälla: det första under punkten, en constraint vars streck klicket är på och
+        /// annars den innersta Verleten, se SceneHitTester.ObjectsAt, eller, om förra klicket var likadant och på samma punkt, nästa, och efter det sista det
         /// första igen. Ger också det som förra klicket gällde, om det här klicket går vidare från det.
         /// </summary>
         private object CycleClick(Point at, List<object> candidates, bool ctrl, out object? previous)
@@ -197,7 +197,7 @@ namespace VerletEditor
                 return;
             }
 
-            // Allt under pekaren, i klickordning: tomma Verlets först, sedan constraint-streck och sist Verlets med något inuti sig.
+            // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
             _dragMoved = false;
@@ -217,8 +217,8 @@ namespace VerletEditor
                 return;
             }
 
-            // Det första under punkten markeras, och ett nytt klick på samma punkt går vidare till nästa, även från en
-            // constraint till Verleten den ligger i. Ctrl-klick följer samma regler.
+            // Det första under punkten markeras, och ett nytt klick på samma punkt går vidare till nästa, men inte från ett
+            // constraint-streck till Verleten bakom. Ctrl-klick följer samma regler.
             var hit = CycleClick(e.Location, candidates, ctrl, out var previous);
             if (hit is not SceneVerlet) _rotate = (e.Location, RotationPivot());
 

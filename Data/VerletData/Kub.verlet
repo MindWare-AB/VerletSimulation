@@ -1,0 +1,375 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1.4142135,
+    "halfExtent": 5,
+    "centerX": 0.0011982005,
+    "centerY": 0.0040044053,
+    "yaw": -0.55200124,
+    "pitch": -1.8991843
+  },
+  "verlets": [
+    {
+      "id": 10,
+      "x": -0.008067369,
+      "y": 0,
+      "z": 0,
+      "radius": 2.74,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 4,
+      "x": -0.008067369,
+      "y": 0,
+      "z": 0,
+      "radius": 2.74,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 10,
+      "texture": "football"
+    },
+    {
+      "id": 1,
+      "x": 0.99193263,
+      "y": 1,
+      "z": -1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 2,
+      "x": 0.99193263,
+      "y": -1,
+      "z": -1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 3,
+      "x": -1.0080674,
+      "y": -1,
+      "z": -1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 5,
+      "x": -1.0080674,
+      "y": 1,
+      "z": -1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 6,
+      "x": -1.0080674,
+      "y": 1,
+      "z": 1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 7,
+      "x": 0.99193263,
+      "y": 1,
+      "z": 1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 8,
+      "x": 0.99193263,
+      "y": -1,
+      "z": 1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 9,
+      "x": -1.0080674,
+      "y": -1,
+      "z": 1,
+      "radius": 1,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "type": "distance",
+      "a": 1,
+      "b": 2,
+      "distance": 2
+    },
+    {
+      "id": 2,
+      "type": "distance",
+      "a": 1,
+      "b": 3,
+      "distance": 2.828427
+    },
+    {
+      "id": 3,
+      "type": "distance",
+      "a": 2,
+      "b": 3,
+      "distance": 2
+    },
+    {
+      "id": 4,
+      "type": "inside",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "id": 5,
+      "type": "inside",
+      "a": 2,
+      "b": 4
+    },
+    {
+      "id": 6,
+      "type": "inside",
+      "a": 3,
+      "b": 4
+    },
+    {
+      "id": 7,
+      "type": "distance",
+      "a": 5,
+      "b": 2,
+      "distance": 2.828427
+    },
+    {
+      "id": 8,
+      "type": "distance",
+      "a": 5,
+      "b": 3,
+      "distance": 2
+    },
+    {
+      "id": 9,
+      "type": "inside",
+      "a": 5,
+      "b": 4
+    },
+    {
+      "id": 14,
+      "type": "distance",
+      "a": 1,
+      "b": 5,
+      "distance": 2
+    },
+    {
+      "id": 15,
+      "type": "distance",
+      "a": 7,
+      "b": 8,
+      "distance": 2
+    },
+    {
+      "id": 16,
+      "type": "distance",
+      "a": 7,
+      "b": 9,
+      "distance": 2.828427
+    },
+    {
+      "id": 17,
+      "type": "distance",
+      "a": 8,
+      "b": 9,
+      "distance": 2
+    },
+    {
+      "id": 18,
+      "type": "inside",
+      "a": 7,
+      "b": 4
+    },
+    {
+      "id": 19,
+      "type": "inside",
+      "a": 8,
+      "b": 4
+    },
+    {
+      "id": 20,
+      "type": "inside",
+      "a": 9,
+      "b": 4
+    },
+    {
+      "id": 21,
+      "type": "distance",
+      "a": 6,
+      "b": 8,
+      "distance": 2.828427
+    },
+    {
+      "id": 22,
+      "type": "distance",
+      "a": 6,
+      "b": 9,
+      "distance": 2
+    },
+    {
+      "id": 23,
+      "type": "inside",
+      "a": 6,
+      "b": 4
+    },
+    {
+      "id": 24,
+      "type": "distance",
+      "a": 7,
+      "b": 6,
+      "distance": 2
+    },
+    {
+      "id": 25,
+      "type": "distance",
+      "a": 1,
+      "b": 6,
+      "distance": 2.828427
+    },
+    {
+      "id": 26,
+      "type": "distance",
+      "a": 1,
+      "b": 7,
+      "distance": 2
+    },
+    {
+      "id": 27,
+      "type": "distance",
+      "a": 1,
+      "b": 8,
+      "distance": 2.828427
+    },
+    {
+      "id": 28,
+      "type": "distance",
+      "a": 1,
+      "b": 9,
+      "distance": 3.4641016
+    },
+    {
+      "id": 29,
+      "type": "distance",
+      "a": 2,
+      "b": 6,
+      "distance": 3.4641016
+    },
+    {
+      "id": 30,
+      "type": "distance",
+      "a": 2,
+      "b": 7,
+      "distance": 2.828427
+    },
+    {
+      "id": 31,
+      "type": "distance",
+      "a": 2,
+      "b": 8,
+      "distance": 2
+    },
+    {
+      "id": 32,
+      "type": "distance",
+      "a": 2,
+      "b": 9,
+      "distance": 2.828427
+    },
+    {
+      "id": 33,
+      "type": "distance",
+      "a": 3,
+      "b": 6,
+      "distance": 2.828427
+    },
+    {
+      "id": 34,
+      "type": "distance",
+      "a": 3,
+      "b": 7,
+      "distance": 3.4641016
+    },
+    {
+      "id": 35,
+      "type": "distance",
+      "a": 3,
+      "b": 8,
+      "distance": 2.828427
+    },
+    {
+      "id": 36,
+      "type": "distance",
+      "a": 3,
+      "b": 9,
+      "distance": 2
+    },
+    {
+      "id": 37,
+      "type": "distance",
+      "a": 5,
+      "b": 6,
+      "distance": 2
+    },
+    {
+      "id": 38,
+      "type": "distance",
+      "a": 5,
+      "b": 7,
+      "distance": 2.828427
+    },
+    {
+      "id": 39,
+      "type": "distance",
+      "a": 5,
+      "b": 8,
+      "distance": 3.4641016
+    },
+    {
+      "id": 40,
+      "type": "distance",
+      "a": 5,
+      "b": 9,
+      "distance": 2.828427
+    },
+    {
+      "type": "inside",
+      "a": 4,
+      "b": 10
+    }
+  ]
+}

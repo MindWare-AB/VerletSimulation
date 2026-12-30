@@ -81,6 +81,7 @@ namespace VerletEditor
             // En tom scen avslutar ett test i huvudfönstret och glömmer dess sparade läge, som vid Open.
             newMenuItem.Click += (_, _) => { if (ConfirmDiscard()) { EndSceneTest(); SetScene(new Scene(), null); } };
             openMenuItem.Click += (_, _) => OpenWithDialog();
+            reopenMenuItem.Click += (_, _) => Reopen();
             saveMenuItem.Click += (_, _) => Save();
             saveAsMenuItem.Click += (_, _) => SaveAs();
             exitMenuItem.Click += (_, _) => Close();
@@ -124,13 +125,15 @@ namespace VerletEditor
             if (scenePath != null) TryOpen(scenePath);
         }
 
-        /// <summary>Constraint > Iterate Settings: ändrar största antal varv och toleransen för Iterate.</summary>
+        /// <summary>Constraint > Iterate Settings: ändrar största antal varv, toleransen och kryssrutorna för Iterate.</summary>
         private void ChangeIterateSettings()
         {
-            using var dialog = new IterateSettingsDialog(sceneView.MaxIterations, sceneView.IterateTolerance);
+            using var dialog = new IterateSettingsDialog(sceneView.MaxIterations, sceneView.IterateTolerance, sceneView.IterateResetLengths, sceneView.IterateLockAll);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             sceneView.MaxIterations = dialog.Rounds;
             sceneView.IterateTolerance = dialog.Tolerance;
+            sceneView.IterateResetLengths = dialog.ResetLengths;
+            sceneView.IterateLockAll = dialog.LockAll;
         }
 
         // ---- Rörelser ----
@@ -308,6 +311,7 @@ namespace VerletEditor
                 EndSceneTest();
                 // Scenens egen Verlet tas bort medan scenen redigeras; Save lägger tillbaka den. En äldre fil görs om till dagens form.
                 var (scene, motion, turned, ring, converted, fromSimulation) = EditorSceneFile.Load(path);
+                RememberLastScene(path);
                 SetScene(scene, path); // de omslutande Verlets får här sin plats och radie efter de vridna lederna
                 _saveAsNew = fromSimulation || SceneFileName.IsOld(path);
                 var notes = new List<string>();
@@ -338,6 +342,22 @@ namespace VerletEditor
                                 "Öppna scen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// File > Reopen: öppnar den senast öppnade eller sparade filen, även efter en omstart. Är den redan öppen läses den in igen från disken.
+        /// </summary>
+        private void Reopen()
+        {
+            if (_settings.LastScene is { } path && ConfirmDiscard()) TryOpen(path);
+        }
+
+        private void RememberLastScene(string path)
+        {
+            path = Path.GetFullPath(path);
+            if (path == _settings.LastScene) return;
+            _settings.LastScene = path;
+            _settings.Save();
         }
 
         private void OpenWithDialog()
@@ -523,6 +543,7 @@ namespace VerletEditor
             // Ett äldre format sparas alltid i den nya versionen.
             _scene.Version = Scene.CurrentVersion;
             _path = path;
+            RememberLastScene(path);
             _saveAsNew = false;
             _dirty = false;
             UpdateTitleAndStatus();
@@ -585,7 +606,7 @@ namespace VerletEditor
             _statusBar.ShowText(_scene, sceneView.StatusMessage);
         }
 
-        /// <summary>Raderna i Constraint > Select, en för varje typ.</summary>
+        /// <summary>Raderna för typerna i Constraint > Select, efter All.</summary>
         private (ToolStripMenuItem item, SceneConstraintType type)[] SelectTypeItems() =>
         [
             (selectDistanceMenuItem, SceneConstraintType.Distance), (selectInsideMenuItem, SceneConstraintType.Inside),
@@ -596,6 +617,8 @@ namespace VerletEditor
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
         private void UpdateMenus()
         {
+            reopenMenuItem.Enabled = File.Exists(_settings.LastScene);
+            reopenMenuItem.ToolTipText = _settings.LastScene;
             undoViewMenuItem.Enabled = _viewUndo.Count > 0;
             retargetingMenuItem.Enabled = MotionConstraints.In(_scene).Any();
             originViewMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
