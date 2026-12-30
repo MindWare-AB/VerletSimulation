@@ -81,8 +81,10 @@ namespace VerletEditor
             if (_owner.Scene == null) return [];
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             float tolerance = MathF.Max(HandlePixels * 0.75f, _owner.Renderer.LineWidth * 2f);
+            var hidden = _owner.HiddenVerlets();
             var visible = _owner.Scene.Constraints
-                .Where(c => _owner.Selection.IsSelectedConstraint(c) || _owner.Renderer.IsVisible(c));
+                .Where(c => (_owner.Selection.IsSelectedConstraint(c) || _owner.Renderer.IsVisible(c)) &&
+                    (c.Joint is int at ? !hidden.ContainsKey(at) : hidden.GetValueOrDefault(c.A, c.A) != hidden.GetValueOrDefault(c.B, c.B) || c.A == c.B));
 
             var onLine = new List<(SceneConstraint c, float distance)>();
             var atEnd = new List<(SceneConstraint c, float distance)>();
@@ -114,6 +116,7 @@ namespace VerletEditor
             var hollow = _owner.Scene.ContainerIds();
             hollow.UnionWith(_owner.Composites.CompositeIds());
             hollow.UnionWith(_owner.Scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id));
+            hollow.ExceptWith(hidden.Values); // det som är i dem syns inte, så de är som tomma
             result.AddRange(verlets.Where(v => !hollow.Contains(v.Id)));
             if (result.Count > 0)
             {
@@ -168,8 +171,9 @@ namespace VerletEditor
         internal List<SceneVerlet> VerletsContaining(Point screen)
         {
             if (_owner.Scene == null) return [];
+            var hidden = _owner.HiddenVerlets();
             return _owner.Scene.Verlets
-                .Where(v => Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
+                .Where(v => !hidden.ContainsKey(v.Id) && Distance(_owner.Viewport.ToScreen(v), screen) <= _owner.Viewport.ScreenRadius(v))
                 .OrderBy(v => v.Radius)
                 .ThenByDescending(v => SurfaceDepth(v, screen))
                 .ToList();

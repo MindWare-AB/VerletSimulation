@@ -73,6 +73,9 @@ namespace VerletEditor
 
         private bool _showPlaneGrid;
 
+        /// <summary>De Verlets som inte syns och inte går att klicka på, se <see cref="VerletCore.Scene.HiddenInside"/>. Bara i 3D; i 2D syns allt.</summary>
+        internal Dictionary<int, int> HiddenVerlets() => Show3D && Scene != null ? Scene.HiddenInside() : [];
+
         /// <summary>
         /// View > Show Grid 3D: klotrutnätet ritas på de Verlets som har andra Verlets inuti sig, i 2D och 3D, se SceneRenderer.HasGrid.
         /// Av från start, och sparas inte.

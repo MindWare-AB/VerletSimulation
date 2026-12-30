@@ -61,11 +61,13 @@ namespace VerletEditor
             // går från den inre Verletens mitt till den yttres mitt i grönt. Att en Verlet är markerad påverkar inte dess
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
+            var hidden = _owner.HiddenVerlets();
             foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
                 if (!selected && !IsVisible(constraint)) continue;
                 if (solid && constraint.Type != SceneConstraintType.Angle) continue; // ritad i 3D
+                if (constraint.Joint is int at && hidden.ContainsKey(at)) continue; // vinkelns led syns inte
                 if (!byId.TryGetValue(constraint.A, out var va) || !byId.TryGetValue(constraint.B, out var vb)) continue;
                 using var pen = new Pen(selected ? ColorScheme.Selected : ColorOf(constraint.Type), selected ? width * 1.6f : width);
                 // Vinkel: en liten båge vid ledpunkten, mellan riktningarna mot ändpunkterna.

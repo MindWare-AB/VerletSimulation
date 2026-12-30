@@ -87,6 +87,19 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Texture { get; set; }
 
+        /// <summary>
+        /// Om det som ligger inuti Verleten syns i 3D: valt av användaren, eller null för grundvärdet, som är false med en textur och
+        /// true utan. Läs <see cref="IsTransparent"/>. Skrivs bara när den är vald, och som "isTransparent", eftersom "transparent" i äldre
+        /// filer var en annan egenskap, som hoppas över.
+        /// </summary>
+        [JsonPropertyName("isTransparent")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Transparent { get; set; }
+
+        /// <summary>Om det som ligger inuti Verleten syns i 3D, se <see cref="Transparent"/>.</summary>
+        [JsonIgnore]
+        public bool IsTransparent => Transparent ?? Texture == null;
+
         [JsonIgnore]
         public Vector3 Position
         {
@@ -95,6 +108,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture, Transparent = Transparent };
     }
 }

@@ -37,7 +37,8 @@ namespace VerletCore
 
         /// <summary>
         /// Formerna i scenen. En Verlet är ett klot. En behållare eller en sammansatt Verlet skulle dölja det som är i den:
-        /// är den fäst, som skålen, ritas bara dess bortre halva, och annars är den som tunt glas. Fast avstånd och de andra
+        /// är den fäst, som skålen, ritas bara dess bortre halva, och annars är den som tunt glas. Är den inte genomskinlig (SceneVerlet.IsTransparent)
+        /// är den ett vanligt klot, och det som är i den ritas inte. Fast avstånd och de andra
         /// constraints ritas när deras typ visas, de andra som tunna trådar; vinkelns båge ritas i 2D ovanpå.
         /// </summary>
         public void Collect(Scene scene, Matrix4x4 toScreenAxes, float pixelsPerMeter)
@@ -50,6 +51,9 @@ namespace VerletCore
             hollow.UnionWith(scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value));
             hollow.UnionWith(scene.Verlets.Where(v => v.Enclosing || _owner.IsBowl(v)).Select(v => v.Id));
 
+            hollow.ExceptWith(scene.Verlets.Where(v => !v.IsTransparent).Select(v => v.Id));
+            var hidden = scene.HiddenInside();
+
             var at = new Dictionary<int, Vector3>();
             var byId = new Dictionary<int, SceneVerlet>();
             foreach (var v in scene.Verlets) byId[v.Id] = v;
@@ -57,6 +61,7 @@ namespace VerletCore
             {
                 var v = scene.Verlets[i];
                 Vector3 position = at[v.Id] = ToScreenAxes(_owner.PositionOf(v, i));
+                if (hidden.ContainsKey(v.Id)) continue;
                 bool selected = _owner.IsSelected(v);
                 var color = Linear(selected ? ColorScheme.Selected : _owner.ColorOf(v));
                 bool grid = _owner.HasGrid(v);
@@ -81,6 +86,7 @@ namespace VerletCore
                 bool selected = _owner.IsSelected(c);
                 if (c.Type == SceneConstraintType.Angle || (!selected && !_owner.IsVisible(c))) continue;
                 if (!at.TryGetValue(c.A, out var a) || !at.TryGetValue(c.B, out var b) || Vector3.DistanceSquared(a, b) < 1e-12f) continue;
+                if (hidden.GetValueOrDefault(c.A, c.A) == hidden.GetValueOrDefault(c.B, c.B)) continue; // helt inuti samma
                 var color = Linear(selected ? ColorScheme.Selected : ColorScheme.ColorOf(c.Type));
                 bool cylinder = c.Type == SceneConstraintType.Distance;
                 // En ihålig Verlet, som skålen eller ringen runt en kropp, har inget klot att fästa i; där blir änden en tråd.

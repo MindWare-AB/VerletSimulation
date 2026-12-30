@@ -44,6 +44,7 @@ namespace VerletCore
                 verlet.Radius = look.Radius;
                 verlet.Color = look.Color;
                 verlet.Texture = look.Texture;
+                verlet.Transparent = look.Transparent;
             }
             var names = ids.ToDictionary(kv => kv.Value, kv => kv.Key);
             foreach (var c in scene.Constraints.Where(c => c.Type == SceneConstraintType.Distance))

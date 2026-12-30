@@ -107,6 +107,24 @@ namespace VerletCore
         public HashSet<int> ContainerIds() =>
             Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => c.B).ToHashSet();
 
+        /// <summary>
+        /// De Verlets som inte syns i 3D, eftersom de ligger inuti en som inte är genomskinlig, på någon nivå, och för var och en id för
+        /// den yttersta sådana.
+        /// </summary>
+        public Dictionary<int, int> HiddenInside()
+        {
+            var hidden = new Dictionary<int, int>();
+            if (Verlets.All(v => v.IsTransparent)) return hidden;
+            var byId = Verlets.ToDictionary(v => v.Id);
+            foreach (var verlet in Verlets)
+            {
+                int steps = 0;
+                for (var at = verlet; at.Parent is int parent && steps++ < Verlets.Count && byId.TryGetValue(parent, out var outer); at = outer)
+                    if (!outer.IsTransparent) hidden[verlet.Id] = outer.Id;
+            }
+            return hidden;
+        }
+
         /// <summary>Allt i scenen som kan ha en textur.</summary>
         public IEnumerable<ITextured> Textured() => Verlets.Concat<ITextured>(Constraints);
 

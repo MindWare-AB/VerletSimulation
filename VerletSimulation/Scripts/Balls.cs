@@ -9,7 +9,7 @@ public class Balls : SceneScript
     private const int Count = 100;
 
     // Hur mycket fart uppåt, i m/s, som en boll får av ett klick.
-    private const float ClickSpeed = 12f;
+    private const float ClickSpeed = 20f;
 
     public override string Name => "Balls";
 

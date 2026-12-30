@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.22
+## Nytt i version 4.23
 
-Skriptet Bodies kastar in en fotboll som studsar och rullar som en riktig boll, och gubbarna har hudtextur. Ett klick på en gubbe får honom att falla ihop. VerletSimulation har fått rullningslister, Center och rutnät som editorn, och minns vyn för varje scen.
+Varje Verlet har egenskapen Transparent, som säger om det som ligger inuti den syns i 3D. Med en textur är den från början inte genomskinlig, så en fotboll är tät.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

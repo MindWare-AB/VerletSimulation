@@ -56,7 +56,7 @@ namespace VerletEditor
             set => _verlet.Pinned = value;
         }
 
-        [Category("Texture"), DisplayName("Texture"), DefaultValue(null)]
+        [Category("Texture"), DisplayName("Texture"), DefaultValue(null), RefreshProperties(RefreshProperties.All)] // Transparent kan ändras
         [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. Påverkar inte simuleringen.")]
         [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
         public string? Texture
@@ -64,6 +64,17 @@ namespace VerletEditor
             get => _verlet.Texture;
             set => _verlet.Texture = TextureFileEditor.Check(value);
         }
+
+        [Category("Texture"), DisplayName("Transparent")]
+        [Description("Om det som ligger inuti Verleten syns i 3D (View > Show 3D). False döljer det, och då går det inte heller att klicka på där. Från början False när Verleten har en textur och True när den inte har det. I 2D syns alltid allt. Påverkar inte simuleringen.")]
+        public bool Transparent
+        {
+            get => _verlet.IsTransparent;
+            set => _verlet.Transparent = value == (_verlet.Texture == null) ? null : value; // grundvärdet sparas inte
+        }
+
+        private bool ShouldSerializeTransparent() => _verlet.Transparent != null; // fet stil och Reset i egenskapsfönstret
+        private void ResetTransparent() => _verlet.Transparent = null;
 
         [Category("Position"), DisplayName("x (m)")]
         [Description("Mittpunkten i meter. Allt som ligger inuti den valda Verleten flyttas lika mycket.")]
