@@ -133,7 +133,7 @@ namespace VerletEditor
             //
             // menuStrip
             //
-            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, verletMenu, constraintMenu, sideMenu, viewMenu, testMenu, helpMenu });
+            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenu, verletMenu, sideMenu, constraintMenu, viewMenu, testMenu, helpMenu });
             menuStrip.Location = new Point(0, 0);
             menuStrip.Name = "menuStrip";
             menuStrip.Size = new Size(1100, 24);

@@ -380,252 +380,288 @@
       "type": "distance",
       "a": 1,
       "b": 2,
-      "distance": 0.15137492
+      "distance": 0.15137492,
+      "texture": "skin"
     },
     {
       "id": 2,
       "type": "distance",
       "a": 2,
       "b": 5,
-      "distance": 0.39085647
+      "distance": 0.39085647,
+      "texture": "skin"
     },
     {
       "id": 3,
       "type": "distance",
       "a": 5,
       "b": 8,
-      "distance": 0.41797516
+      "distance": 0.41797516,
+      "texture": "skin"
     },
     {
       "id": 4,
       "type": "distance",
       "a": 8,
       "b": 11,
-      "distance": 0.11289357
+      "distance": 0.11289357,
+      "texture": "skin"
     },
     {
       "id": 5,
       "type": "distance",
       "a": 11,
       "b": 16,
-      "distance": 0.056817383
+      "distance": 0.056817383,
+      "texture": "skin"
     },
     {
       "id": 6,
       "type": "distance",
       "a": 1,
       "b": 3,
-      "distance": 0.14479186
+      "distance": 0.14479186,
+      "texture": "skin"
     },
     {
       "id": 7,
       "type": "distance",
       "a": 3,
       "b": 6,
-      "distance": 0.4038505
+      "distance": 0.4038505,
+      "texture": "skin"
     },
     {
       "id": 8,
       "type": "distance",
       "a": 6,
       "b": 9,
-      "distance": 0.40242025
+      "distance": 0.40242025,
+      "texture": "skin"
     },
     {
       "id": 9,
       "type": "distance",
       "a": 9,
       "b": 12,
-      "distance": 0.11919154
+      "distance": 0.11919154,
+      "texture": "skin"
     },
     {
       "id": 10,
       "type": "distance",
       "a": 12,
       "b": 17,
-      "distance": 0.059601918
+      "distance": 0.059601918,
+      "texture": "skin"
     },
     {
       "id": 11,
       "type": "distance",
       "a": 1,
       "b": 4,
-      "distance": 0.1264394
+      "distance": 0.1264394,
+      "texture": "skin"
     },
     {
       "id": 12,
       "type": "distance",
       "a": 4,
       "b": 7,
-      "distance": 0.12424742
+      "distance": 0.12424742,
+      "texture": "skin"
     },
     {
       "id": 13,
       "type": "distance",
       "a": 7,
       "b": 10,
-      "distance": 0.124919295
+      "distance": 0.124919295,
+      "texture": "skin"
     },
     {
       "id": 14,
       "type": "distance",
       "a": 10,
       "b": 13,
-      "distance": 0.08259406
+      "distance": 0.08259406,
+      "texture": "skin"
     },
     {
       "id": 15,
       "type": "distance",
       "a": 13,
       "b": 18,
-      "distance": 0.085129485
+      "distance": 0.085129485,
+      "texture": "skin"
     },
     {
       "id": 16,
       "type": "distance",
       "a": 18,
       "b": 21,
-      "distance": 0.08605293
+      "distance": 0.08605293,
+      "texture": "skin"
     },
     {
       "id": 17,
       "type": "distance",
       "a": 10,
       "b": 14,
-      "distance": 0.19117673
+      "distance": 0.19117673,
+      "texture": "skin"
     },
     {
       "id": 18,
       "type": "distance",
       "a": 14,
       "b": 19,
-      "distance": 0.28039062
+      "distance": 0.28039062,
+      "texture": "skin"
     },
     {
       "id": 19,
       "type": "distance",
       "a": 19,
       "b": 22,
-      "distance": 0.18951282
+      "distance": 0.18951282,
+      "texture": "skin"
     },
     {
       "id": 20,
       "type": "distance",
       "a": 22,
       "b": 24,
-      "distance": 0.0947567
+      "distance": 0.0947567,
+      "texture": "skin"
     },
     {
       "id": 21,
       "type": "distance",
       "a": 24,
       "b": 26,
-      "distance": 0.044984426
+      "distance": 0.044984426,
+      "texture": "skin"
     },
     {
       "id": 22,
       "type": "distance",
       "a": 26,
       "b": 30,
-      "distance": 0.036267675
+      "distance": 0.036267675,
+      "texture": "skin"
     },
     {
       "id": 23,
       "type": "distance",
       "a": 24,
       "b": 27,
-      "distance": 0.05207321
+      "distance": 0.05207321,
+      "texture": "skin"
     },
     {
       "id": 24,
       "type": "distance",
       "a": 10,
       "b": 15,
-      "distance": 0.19296387
+      "distance": 0.19296387,
+      "texture": "skin"
     },
     {
       "id": 25,
       "type": "distance",
       "a": 15,
       "b": 20,
-      "distance": 0.29456028
+      "distance": 0.29456028,
+      "texture": "skin"
     },
     {
       "id": 26,
       "type": "distance",
       "a": 20,
       "b": 23,
-      "distance": 0.18993792
+      "distance": 0.18993792,
+      "texture": "skin"
     },
     {
       "id": 27,
       "type": "distance",
       "a": 23,
       "b": 25,
-      "distance": 0.09496884
+      "distance": 0.09496884,
+      "texture": "skin"
     },
     {
       "id": 28,
       "type": "distance",
       "a": 25,
       "b": 28,
-      "distance": 0.035020567
+      "distance": 0.035020567,
+      "texture": "skin"
     },
     {
       "id": 29,
       "type": "distance",
       "a": 28,
       "b": 31,
-      "distance": 0.028234582
+      "distance": 0.028234582,
+      "texture": "skin"
     },
     {
       "id": 30,
       "type": "distance",
       "a": 25,
       "b": 29,
-      "distance": 0.040539324
+      "distance": 0.040539324,
+      "texture": "skin"
     },
     {
       "id": 31,
       "type": "distance",
       "a": 2,
       "b": 3,
-      "distance": 0.19974941
+      "distance": 0.19974941,
+      "texture": "skin"
     },
     {
       "id": 32,
       "type": "distance",
       "a": 3,
       "b": 15,
-      "distance": 0.5393271
+      "distance": 0.5393271,
+      "texture": "skin"
     },
     {
       "id": 33,
       "type": "distance",
       "a": 15,
       "b": 14,
-      "distance": 0.36855283
+      "distance": 0.36855283,
+      "texture": "skin"
     },
     {
       "id": 34,
       "type": "distance",
       "a": 14,
       "b": 2,
-      "distance": 0.5365718
+      "distance": 0.5365718,
+      "texture": "skin"
     },
     {
       "id": 35,
       "type": "distance",
       "a": 2,
       "b": 15,
-      "distance": 0.59357595
+      "distance": 0.59357595,
+      "texture": "skin"
     },
     {
       "id": 36,
       "type": "distance",
       "a": 3,
       "b": 14,
-      "distance": 0.60940975
+      "distance": 0.60940975,
+      "texture": "skin"
     },
     {
       "id": 37,

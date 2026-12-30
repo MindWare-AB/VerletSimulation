@@ -48,7 +48,7 @@ namespace VerletEditor
             sceneView.ConfirmRemoval = message => MessageBox.Show(this, message, "Ta bort Verlets",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
             sceneView.ErrorReported += (_, message) =>
-                MessageBox.Show(this, message, "Add constraint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, message, "Verlet Editor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ViewChanged += (_, _) => { UpdateViewControls(); _statusBar.UpdateMousePosition(); };
 
             InitViewUndo(); // View > Undo; se EditorForm.ViewUndo.cs
@@ -652,7 +652,7 @@ namespace VerletEditor
             renumberConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
-            addSideMenuItem.Enabled = _scene.Verlets.Count >= SceneSide.CornerCount;
+            // Side > Add går alltid att välja, och säger vad som saknas om det inte blir någon sida, se SideAdding.
             removeSideMenuItem.Enabled = sceneView.SelectedSides.Count > 0;
             deselectAllSidesMenuItem.Enabled = sceneView.SelectedSides.Count > 0;
             selectAllSidesMenuItem.Enabled = _scene.Sides.Count > 0;

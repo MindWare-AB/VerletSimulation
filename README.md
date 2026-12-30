@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.26
+## Nytt i version 4.27
 
-Håll ner Shift och flytta musen för att vrida skålen med allt inuti, så att bollarna rullar mot en ny lägsta punkt. Alt och Ctrl vrider vyn på samma sätt, utan musknapp. Bollar med inre Verlets stöter nu i skålen med sin egen yta.
+Sidorna går genom hörnens mittpunkter, och Side > Add förklarar vad som är fel när det inte blir någon sida. Scenen BodyBowl är tillbaka, med en gubbe som .verlet och tio som .scen, och gubbarna har hudtextur.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
