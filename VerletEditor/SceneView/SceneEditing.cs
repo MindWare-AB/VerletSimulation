@@ -367,7 +367,7 @@ namespace VerletEditor
         // ---- Renumber ----
 
         /// <summary>
-        /// Verlet > Renumber: numrerar om alla Verlets i scenen från 1, med den yttersta först och sedan inåt (Scene.RenumberVerlets). Markeringen
+        /// Verlet > Renumber: numrerar om alla Verlets i scenen från 1, med den yttersta först och sedan inåt (Scene.RenumberVerlets), och alla constraints från 1 som <see cref="RenumberConstraints"/>. Markeringen
         /// och allt annat är som förut.
         /// </summary>
         public void RenumberVerlets()
@@ -376,7 +376,11 @@ namespace VerletEditor
             _owner.Adding.CancelPending();
             int changed = scene.RenumberVerlets();
             _owner.Selection.RefreshIds();
-            Renumbered(changed, scene.Verlets.Count, "Verlets");
+            int changedConstraints = scene.RenumberConstraints();
+            string constraints = scene.Constraints.Count > 0 ? $" och alla constraints nummer 1–{scene.Constraints.Count}" : "";
+            _owner.SetStatusMessage(changed + changedConstraints == 0 ? $"Renumber: alla Verlets har redan nummer 1–{scene.Verlets.Count}{constraints}."
+                : $"Alla Verlets har nu nummer 1–{scene.Verlets.Count}{constraints}. {changed} Verlets och {changedConstraints} constraints fick ett nytt.");
+            RaiseRenumbered(changed + changedConstraints);
         }
 
         /// <summary>Constraint > Renumber: numrerar om alla constraints i scenen från 1 och uppåt (Scene.RenumberConstraints).</summary>
@@ -384,13 +388,14 @@ namespace VerletEditor
         {
             if (_owner.Scene is not { } scene) return;
             _owner.Adding.CancelPending();
-            Renumbered(scene.RenumberConstraints(), scene.Constraints.Count, "constraints");
+            int changed = scene.RenumberConstraints(), count = scene.Constraints.Count;
+            _owner.SetStatusMessage(changed == 0 ? $"Renumber: alla constraints har redan nummer 1–{count}."
+                                                 : $"{count} constraints har nu nummer 1–{count}, och {changed} av dem fick ett nytt.");
+            RaiseRenumbered(changed);
         }
 
-        private void Renumbered(int changed, int count, string what)
+        private void RaiseRenumbered(int changed)
         {
-            _owner.SetStatusMessage(changed == 0 ? $"Renumber: alla {what} har redan nummer 1–{count}."
-                                                 : $"{count} {what} har nu nummer 1–{count}, och {changed} av dem fick ett nytt.");
             if (changed == 0) return;
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();

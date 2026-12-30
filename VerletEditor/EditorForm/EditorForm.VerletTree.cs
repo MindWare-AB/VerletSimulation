@@ -65,6 +65,13 @@ namespace VerletEditor
                 if (!_updatingTree && e.Action == TreeViewAction.ByKeyboard) ClickInTree(e.Node, false, false);
             };
 
+            // Delete, Esc, Ctrl+A och Ctrl+X, C och V gör samma sak i trädet som i bilden, eftersom markeringen är densamma.
+            verletTree.KeyDown += (_, e) =>
+            {
+                sceneView.Input.KeyDown(e);
+                if (e.Handled) e.SuppressKeyPress = true; // annars söker trädet efter en nod som börjar på bokstaven, och piper
+            };
+
             // Dra och släpp: en Verlet som släpps på en annan läggs in i den, se TreeDragOver och TreeDragDrop.
             verletTree.AllowDrop = true;
             verletTree.ItemDrag += (_, e) =>

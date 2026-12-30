@@ -18,10 +18,10 @@ namespace VerletCore
     ///
     /// En sammansatt Verlets ring följer med sina inre Verlets: i simuleringen är ringen tung, så att
     /// gravitationen inte drar i den, och efter varje kollisionsvarv flyttas den till den minsta sfären
-    /// runt sina inre. Det är de inre Verlets som stöter i omvärlden: ringens constraints inuti och
-    /// utanför mot Verlets utanför den, t.ex. inuti skålen, gäller i stället var och en av de inre, och
-    /// de inres constraints inuti mot sin egen ring tas bort. Andra constraints mot ringen, t.ex. fast
-    /// avstånd, flyttar ringen och dess inre lika mycket, som en kropp. En ring som är tung i scenen rör sig aldrig.
+    /// runt sina inre, och de inres constraints inuti mot sin egen ring tas bort. En constraint mellan ringen och
+    /// något utanför den, t.ex. att en boll ska vara inuti skålen, gäller ringen själv och flyttar den och dess inre
+    /// lika mycket, som en kropp. Undantaget är en omslutande Verlet runt en kropp: där gäller inuti och utanför var
+    /// och en av lederna, så att fötterna når golvet. En ring som är tung i scenen rör sig aldrig.
     ///
     /// En omslutande Verlet, ringen som editorn lägger runt en inläst kropp, kolliderar med andra omslutande Verlets
     /// som ett klot: i steg 2 stöter de två ringarna i varandra i stället för sina leder, och var och en tar med sig
@@ -121,19 +121,21 @@ namespace VerletCore
                 return new Body(v, leaves, members, parts);
             }).ToList();
 
-            // Ringen är bara ett skal som följer sina inre Verlets; det är de inre som stöter i omvärlden,
-            // som bollarna i 100-bollarsscenen. Därför, i testsimuleringen:
+            // Ringen är ett skal som följer sina inre Verlets. Därför, i testsimuleringen:
             //  - De inre Verlets constraints för inuti mot sin egen ring tas bort. De hålls ihop av sina egna
             //    constraints, och ringen flyttas efter dem. Annars drar den stillastående ringen tillbaka
             //    dem vid varje rörelse åt sidan, och den sammansatta Verleten bromsas.
-            //  - En constraint inuti eller utanför mellan ringen och en Verlet utanför den, t.ex. inuti
-            //    skålen, gäller i stället var och en av ringens inre Verlets. Annars stannar den sammansatta
-            //    Verleten när ringen, som är ett klot runt en platt boll och därför sticker ut, når skålen.
-            //  - Övriga constraints mot ringen, t.ex. fast avstånd, flyttar hela den sammansatta Verleten.
+            //  - En constraint mellan ringen och en Verlet utanför den, t.ex. inuti skålen, gäller ringen och flyttar
+            //    hela den sammansatta Verleten, så att en boll aldrig sticker ut ur skålen.
+            //  - Är ringen en omslutande Verlet runt en kropp gäller inuti och utanför i stället var och en av lederna.
+            //    Annars stannar kroppen när ringen når skålen, med fötterna i luften.
             var compositeOf = composites.ToDictionary(c => c.Ring);
             List<Verlet> LeavesOf(Verlet v) => compositeOf.TryGetValue(v, out var comp)
                 ? comp.Descendants.Where(d => !childrenOf.ContainsKey(d)).ToList()
                 : [v];
+            // Det som stöter i omvärlden för en Verlet: lederna i en kropp, annars den själv.
+            List<Verlet> TouchingOf(Verlet v) => compositeOf.TryGetValue(v, out var comp) && comp.Enclosing ? LeavesOf(v) : [v];
+            List<Composite> RingsAmong(params Verlet[] some) => some.Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
             var rebuilt = new List<Constraint>();
             foreach (var c in simulation.Constraints)
             {
@@ -144,11 +146,11 @@ namespace VerletCore
                     rebuilt.Add(c);
                     continue;
                 }
-                // Ett plan flyttar en sammansatt Verlet som en kropp. Är avståndet det minsta gäller det i stället dess inre, så att det är de som
-                // stannar mot planet, lika långt från det med sin egen yta som ringen skulle ha gjort.
+                // Ett plan flyttar en sammansatt Verlet som en kropp. Är avståndet det minsta gäller det i stället lederna i en kropp, så att det är de
+                // som stannar mot planet, lika långt från det med sin egen yta som ringen skulle ha gjort.
                 if (c is PlaneConstraint plane)
                 {
-                    var leaves = plane.AtLeast ? LeavesOf(c.A) : [c.A];
+                    var leaves = plane.AtLeast ? TouchingOf(c.A) : [c.A];
                     var rings = leaves.Concat(plane.Corners).Distinct().Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
                     foreach (var leaf in leaves)
                     {
@@ -174,13 +176,14 @@ namespace VerletCore
                 }
                 else if (c is InsideConstraint && aOutside && cb == null)
                 {
-                    foreach (var leaf in LeavesOf(c.A)) rebuilt.Add(new InsideConstraint(leaf, c.B));
+                    foreach (var part in TouchingOf(c.A))
+                        rebuilt.Add(ReferenceEquals(part, c.A) ? new CarriedInside(part, c.B, [ca!]) : new InsideConstraint(part, c.B));
                 }
                 else if (c is OutsideConstraint)
                 {
-                    foreach (var a in LeavesOf(c.A))
-                        foreach (var b in LeavesOf(c.B))
-                            rebuilt.Add(new OutsideConstraint(a, b));
+                    foreach (var a in TouchingOf(c.A))
+                        foreach (var b in TouchingOf(c.B))
+                            rebuilt.Add(RingsAmong(a, b) is { Count: > 0 } rings ? new CarriedOutside(a, b, rings) : new OutsideConstraint(a, b));
                 }
                 else
                 {
