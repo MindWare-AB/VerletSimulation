@@ -62,6 +62,14 @@ namespace VerletEditor
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             var hidden = _owner.HiddenVerlets();
+            // En sida ritas i 2D bara som sina kanter, så att det som är bakom syns.
+            if (!solid)
+                foreach (var (side, corners) in SideShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(s => _owner.Selection.IsSelectedSide(s.Side)))
+                {
+                    bool selected = _owner.Selection.IsSelectedSide(side);
+                    using var pen = new Pen(selected ? ColorScheme.Selected : ColorScheme.Side, selected ? width * 1.6f : width);
+                    g.DrawPolygon(pen, corners.Select(_owner.Viewport.ToScreen).ToArray());
+                }
             foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
@@ -77,7 +85,7 @@ namespace VerletEditor
                         g.DrawArc(pen, arc.Center.X - arc.Radius, arc.Center.Y - arc.Radius, 2 * arc.Radius, 2 * arc.Radius, arc.Start, arc.Sweep);
                     continue;
                 }
-                g.DrawLine(pen, _owner.Viewport.ToScreen(va), _owner.Viewport.ToScreen(vb));
+                g.DrawLine(pen, _owner.Viewport.ToScreen(va), _owner.Viewport.ToScreen(constraint.LineEnd(va.Position, vb.Position, id => byId.GetValueOrDefault(id)?.Position)));
             }
 
             // Första Verleten för en constraint som håller på att läggas till.

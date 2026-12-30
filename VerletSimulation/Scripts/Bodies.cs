@@ -1,7 +1,7 @@
 namespace VerletSimulation.Scripts;
 
 /// <summary>
-/// Fyller skålen, till exempel i BodyBowl.verlet, med gubbar. Gubben som redan finns kopieras, med alla leder och sin rörelse, till
+/// Fyller en skål, som har en gubbe i sig, med gubbar. Gubben som redan finns kopieras, med alla leder och sin rörelse, till
 /// slumpvisa lediga platser på samma höjd tills det är så många som Count säger. Finns det fler tas de bort. Armarna, benen och bålen får texturen Texture. När simuleringen startar kastas en fotboll in mot en av gubbarna. Alla beter sig som med
 /// Test > Iterate i VerletEditor.
 /// </summary>

@@ -13,10 +13,10 @@ namespace VerletEditor
         private sealed record ViewUndoStep(SceneCamera? View = null, SelectionState? Selection = null, bool[]? Shown = null);
 
         /// <summary>Det markerade. Objekten själva sparas, inte id, som kan ha återanvänts när något har tagits bort.</summary>
-        private sealed record SelectionState(List<SceneVerlet> Verlets, List<SceneConstraint> Constraints, object? Primary)
+        private sealed record SelectionState(List<SceneVerlet> Verlets, List<SceneConstraint> Constraints, List<SceneSide> Sides, object? Primary)
         {
             public bool SameItems(SelectionState other) =>
-                Verlets.SequenceEqual(other.Verlets) && Constraints.SequenceEqual(other.Constraints);
+                Verlets.SequenceEqual(other.Verlets) && Constraints.SequenceEqual(other.Constraints) && Sides.SequenceEqual(other.Sides);
         }
 
         // Den senaste sist.
@@ -27,7 +27,7 @@ namespace VerletEditor
         private bool _viewChanging;
 
         // Det markerade och kryssvalen efter den senaste ändringen, och om det markerade håller på att ändras.
-        private SelectionState _settledSelection = new([], [], null);
+        private SelectionState _settledSelection = new([], [], [], null);
         private bool[] _settledShown = [];
         private bool _selectionChanging;
 
@@ -35,7 +35,7 @@ namespace VerletEditor
         private ToolStripMenuItem[] ShownItems() =>
         [
             show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem,
-            showOutsideMenuItem, showAngleMenuItem, showDirectionMenuItem
+            showOutsideMenuItem, showAngleMenuItem, showPlaneMenuItem, showDirectionMenuItem
         ];
 
         private bool _undoing;
@@ -116,7 +116,7 @@ namespace VerletEditor
         }
 
         private SelectionState CurrentSelection() =>
-            new([.. sceneView.SelectedVerlets], [.. sceneView.SelectedConstraints], sceneView.Selected);
+            new([.. sceneView.SelectedVerlets], [.. sceneView.SelectedConstraints], [.. sceneView.SelectedSides], sceneView.Selected);
 
         /// <summary>Ett kryssval i menyn View har ändrats av användaren, inte av att en scen öppnas.</summary>
         private void RememberShown()
@@ -182,14 +182,16 @@ namespace VerletEditor
                 // Det som har tagits bort sedan dess kan inte markeras igen.
                 var verlets = selection.Verlets.Where(_scene.Verlets.Contains).ToList();
                 var constraints = selection.Constraints.Where(_scene.Constraints.Contains).ToList();
-                var target = new SelectionState(verlets, constraints, selection.Primary switch
+                var sides = selection.Sides.Where(_scene.Sides.Contains).ToList();
+                var target = new SelectionState(verlets, constraints, sides, selection.Primary switch
                 {
                     SceneVerlet v when verlets.Contains(v) => v,
                     SceneConstraint c when constraints.Contains(c) => c,
-                    _ => (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault()
+                    SceneSide s when sides.Contains(s) => s,
+                    _ => SceneSelection.LastOf(verlets, constraints, sides)
                 });
                 if (target.SameItems(CurrentSelection())) return null;
-                sceneView.RestoreSelection(target.Verlets, target.Constraints, target.Primary);
+                sceneView.RestoreSelection(target.Verlets, target.Constraints, target.Sides, target.Primary);
                 return "Undo: markeringen är som före den senaste ändringen.";
             }
             if (undo.Shown is { } shown)

@@ -46,8 +46,14 @@ namespace VerletCore
         /// <summary>Vinkel (angle), ritad som en båge vid leden mellan de två grannarna: cyan.</summary>
         public static readonly Color Angle = Color.FromArgb(0, 255, 255);
 
+        /// <summary>Plan (plane), strecket från en Verlet till planet genom en sida: lila.</summary>
+        public static readonly Color Plane = Color.FromArgb(150, 0, 255);
+
         /// <summary>Rörelsen (MotionConstraint): vit, så att den inte förväxlas med någon av de andra.</summary>
         public static readonly Color Motion = Color.FromArgb(255, 255, 255);
+
+        /// <summary>En sida (SceneSide) utan textur i 3D, och dess kanter i 2D: orange.</summary>
+        public static readonly Color Side = Color.FromArgb(255, 165, 0);
 
         /// <summary>Hastighetspilen från mitten av en Verlet med inre Verlets, och dess text med x, y och z: svart.</summary>
         public static readonly Color Velocity = Color.FromArgb(0, 0, 0);
@@ -71,6 +77,7 @@ namespace VerletCore
             SceneConstraintType.Outside => Outside,
             SceneConstraintType.Inside => Inside,
             SceneConstraintType.Angle => Angle,
+            SceneConstraintType.Plane => Plane,
             SceneConstraintType.Motion => Motion,
             _ => Distance
         };

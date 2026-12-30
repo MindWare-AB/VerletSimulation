@@ -18,7 +18,10 @@ namespace VerletEditor
         /// </summary>
         protected override bool IsShown(string propertyName) => propertyName switch
         {
-            nameof(Distance) or nameof(Locked) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
+            nameof(B) => _constraint.Type != SceneConstraintType.Plane,
+            nameof(Corners) or nameof(AtLeast) => _constraint.Type == SceneConstraintType.Plane,
+            nameof(Distance) => _constraint.Type is SceneConstraintType.Distance or SceneConstraintType.Plane,
+            nameof(Locked) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
             nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
             nameof(MinTwist) or nameof(MaxTwist) or nameof(TwistReference) => _constraint.Type == SceneConstraintType.Angle && _constraint.Twist != null,
             _ => true
@@ -35,11 +38,31 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("A (Verlet-id)"), ReadOnly(true)]
-        [Description("För Inside är det A som ska vara inuti B.")]
+        [Description("För Inside är det A som ska vara inuti B, och för Plane är det A som hålls på avstånd från sidan.")]
         public int A => _constraint.A;
 
         [Category("Constraint"), DisplayName("B (Verlet-id)"), ReadOnly(true)]
         public int B => _constraint.B;
+
+        [Category("Constraint"), DisplayName("Sidans hörn (Verlet-id)"), ReadOnly(true)]
+        [Description("För Plane: de fyra Verlets som är hörn i sidan som A hålls på avstånd från.")]
+        public string Corners => string.Join(", ", _constraint.Corners ?? []);
+
+        [Category("Constraint"), DisplayName("Minsta avstånd"), DefaultValue(false)]
+        [Description("För Plane: med True får A vara längre från planet än avståndet, men inte närmare eller på andra sidan, som en boll mot ett golv. Med False hålls avståndet exakt.")]
+        public bool AtLeast
+        {
+            get => _constraint.AtLeast;
+            set
+            {
+                if (_constraint.Type != SceneConstraintType.Plane)
+                {
+                    if (_oneOfSeveral) return;
+                    throw new InvalidOperationException("Bara en constraint för plan har ett minsta avstånd.");
+                }
+                _constraint.AtLeast = value;
+            }
+        }
 
         [Category("Constraint"), DisplayName("Ledpunkt (Verlet-id)"), ReadOnly(true)]
         [Description("För Angle: Verleten där vinkeln mellan riktningarna mot A och B mäts.")]
@@ -118,12 +141,18 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("Avstånd (m)")]
-        [Description("Avståndet mellan mittpunkterna. Gäller bara fast avstånd (Distance).")]
+        [Description("För Fixed: avståndet mellan mittpunkterna. För Plane: avståndet från A:s mitt till planet genom hörnens mittpunkter, positivt på sidans utsida och negativt på dess insida.")]
         public float? Distance
         {
             get => _constraint.Distance;
             set
             {
+                if (_constraint.Type == SceneConstraintType.Plane)
+                {
+                    if (value is not float away || !float.IsFinite(away)) throw new ArgumentOutOfRangeException(nameof(value), "Avståndet måste vara ett tal.");
+                    _constraint.Distance = away;
+                    return;
+                }
                 if (!(value > 0f)) throw new ArgumentOutOfRangeException(nameof(value), "Avståndet måste vara större än 0.");
                 if (_constraint.Type != SceneConstraintType.Distance)
                 {
@@ -169,6 +198,7 @@ namespace VerletEditor
 
         public override string ToString() => _constraint.Type == SceneConstraintType.Angle
             ? $"Constraint Angle {_constraint.A}–{_constraint.Joint}–{_constraint.B}"
+            : _constraint.Type == SceneConstraintType.Plane ? $"Constraint Plane {_constraint.A} – {Corners}"
             : $"Constraint {_constraint.Type} {_constraint.A}–{_constraint.B}";
     }
 }

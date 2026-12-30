@@ -283,7 +283,7 @@ namespace VerletCore
         /// </summary>
         private void Upload(Vector3 light, out Vector2 depth, out Vector2 shadowDepth)
         {
-            int needed = (_shapes.Solids.Count + _shapes.Bowls.Count + _shapes.Glass.Count) * ShapeSize;
+            int needed = (_shapes.Solids.Count + _shapes.Faces.Count + _shapes.Bowls.Count + _shapes.Glass.Count) * ShapeSize;
             if (_data.Length < needed) _data = new float[needed * 2];
             _count = 0;
             _bowlBatches.Clear();
@@ -315,6 +315,19 @@ namespace VerletCore
                 float a = Vector3.Dot(s.A, light), b = Vector3.Dot(s.B, light);
                 shadowNear = MathF.Max(shadowNear, MathF.Max(a + s.RadiusA, b + s.RadiusB));
                 shadowFar = MathF.Min(shadowFar, MathF.Min(a - s.RadiusA, b - s.RadiusB));
+            }
+            // En sida: de fyra hörnen där ett klot har mitten och hur texturen är vriden, och 2 för formen.
+            foreach (var (f, index) in _shapes.Faces.Select((f, i) => (f, i)).OrderBy(e => e.f.Texture is { } t ? NameOf(t) : 0))
+            {
+                var c = f.Corners;
+                Add(new Vector4(c[0], 0f), new Vector4(c[1], 0f), new Vector4(f.Color, 2f), new Vector4(c[2], 0f), new Vector4(c[3], f.Selected ? 1f : 0f),
+                    new Vector4(f.Texture != null ? 1f : 0f, 0f, 1f, _shapes.Solids.Count + index + 1), f.Texture, _solidBatches);
+                foreach (var corner in c)
+                {
+                    (near, far) = (MathF.Max(near, corner.Z), MathF.Min(far, corner.Z));
+                    float toLight = Vector3.Dot(corner, light);
+                    (shadowNear, shadowFar) = (MathF.Max(shadowNear, toLight), MathF.Min(shadowFar, toLight));
+                }
             }
             _solidCount = _count - _solidsFrom;
             foreach (var shell in _shapes.Glass.OrderBy(s => s.Center.Z))

@@ -161,6 +161,7 @@ namespace VerletEditor
             SceneConstraintType.Distance => "fast avstånd",
             SceneConstraintType.Inside => "inuti",
             SceneConstraintType.Angle => "vinkel",
+            SceneConstraintType.Plane => "plan",
             SceneConstraintType.Motion => "rörelse",
             _ => "utanför"
         };
@@ -314,7 +315,8 @@ namespace VerletEditor
                 var kept = Selection._selectedConstraints.Where(c => !removed.Contains(c)).ToList();
                 if (kept.Count < Selection._selectedConstraints.Count)
                     Selection.SetSelection(Selection._selectedVerlets.ToList(), kept,
-                        Selection._selected is SceneConstraint c && removed.Contains(c) ? (object?)kept.LastOrDefault() ?? Selection._selectedVerlets.LastOrDefault() : Selection._selected);
+                        Selection._selected is SceneConstraint c && removed.Contains(c) ? (object?)kept.LastOrDefault() ?? Selection._selectedVerlets.LastOrDefault() : Selection._selected,
+                        Selection._selectedSides.ToList());
                 SetStatusMessage($"{StatusMessage} {removed.Count} dubbletter av constraints togs bort.".Trim());
             }
             SceneChanged?.Invoke(this, e);
@@ -437,6 +439,10 @@ namespace VerletEditor
         [Browsable(false)]
         public IReadOnlyList<SceneVerlet> SelectedVerlets => Selection.SelectedVerlets;
 
+        /// <inheritdoc cref="SceneSelection.SelectedSides"/>
+        [Browsable(false)]
+        public IReadOnlyList<SceneSide> SelectedSides => Selection.SelectedSides;
+
         /// <inheritdoc cref="SceneSelection.SelectedConstraints"/>
         [Browsable(false)]
         public IReadOnlyList<SceneConstraint> SelectedConstraints => Selection.SelectedConstraints;
@@ -460,10 +466,10 @@ namespace VerletEditor
         public void DeselectAllConstraints() => Selection.DeselectAllConstraints();
 
         /// <summary>View > Undo: markerar det som var markerat förut.</summary>
-        internal void RestoreSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary)
+        internal void RestoreSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, List<SceneSide> sides, object? primary)
         {
             Adding.CancelPending();
-            Selection.SetSelection(verlets, constraints, primary);
+            Selection.SetSelection(verlets, constraints, primary, sides);
         }
 
         /// <inheritdoc cref="SceneSelection.SelectAllVerlets"/>
@@ -500,7 +506,16 @@ namespace VerletEditor
         public const float DefaultAngleRange = SceneAdding.DefaultAngleRange;
 
         /// <inheritdoc cref="SceneEditing.DeleteSelected"/>
-        public void DeleteSelected(bool verlets = true, bool constraints = true) => Editing.DeleteSelected(verlets, constraints);
+        public void DeleteSelected(bool verlets = true, bool constraints = true, bool sides = true) => Editing.DeleteSelected(verlets, constraints, sides);
+
+        /// <inheritdoc cref="SideAdding.AddSides"/>
+        public void AddSides() => Adding.Sides.AddSides();
+
+        /// <inheritdoc cref="SceneSelection.SelectAllSides"/>
+        public void SelectAllSides() => Selection.SelectAllSides();
+
+        /// <inheritdoc cref="SceneSelection.DeselectAllSides"/>
+        public void DeselectAllSides() => Selection.DeselectAllSides();
 
         /// <inheritdoc cref="SceneEditing.MoveSelectedToOrigin"/>
         public void MoveSelectedToOrigin() => Editing.MoveSelectedToOrigin();

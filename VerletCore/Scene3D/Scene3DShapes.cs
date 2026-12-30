@@ -3,7 +3,7 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// Formerna i en scen, klot, cylindrar och skålar, i skärmens axlar, och det som är gemensamt för hur de ser ut. Används av både
+    /// Formerna i en scen, klot, cylindrar, skålar och sidor, i skärmens axlar, och det som är gemensamt för hur de ser ut. Används av både
     /// <see cref="Scene3DRenderer"/>, som ritar på processorn, och <see cref="Scene3DGpuRenderer"/>, som ritar på grafikkortet.
     /// </summary>
     internal sealed class Scene3DShapes(IScene3DView owner)
@@ -30,6 +30,12 @@ namespace VerletCore
         private Matrix4x4 _toScreenAxes;
 
         public List<Solid> Solids { get; } = [];
+        /// <summary>
+        /// En sida mellan fyra hörn, i skärmens axlar och i samma ordning som SceneSide.Corners. Den syns från båda hållen.
+        /// </summary>
+        public sealed record Face(Vector3[] Corners, Vector3 Color, SceneTexture? Texture, bool Selected);
+
+        public List<Face> Faces { get; } = [];
         public List<Shell> Bowls { get; } = [];
         public List<Shell> Glass { get; } = [];
 
@@ -45,6 +51,7 @@ namespace VerletCore
         {
             _toScreenAxes = toScreenAxes;
             Solids.Clear();
+            Faces.Clear();
             Bowls.Clear();
             Glass.Clear();
             var hollow = scene.ContainerIds();
@@ -85,7 +92,9 @@ namespace VerletCore
             {
                 bool selected = _owner.IsSelected(c);
                 if (c.Type == SceneConstraintType.Angle || (!selected && !_owner.IsVisible(c))) continue;
-                if (!at.TryGetValue(c.A, out var a) || !at.TryGetValue(c.B, out var b) || Vector3.DistanceSquared(a, b) < 1e-12f) continue;
+                if (!at.TryGetValue(c.A, out var a) || !at.TryGetValue(c.B, out var b)) continue;
+                b = c.LineEnd(a, b, id => at.TryGetValue(id, out var p) ? p : null);
+                if (Vector3.DistanceSquared(a, b) < 1e-12f) continue;
                 if (hidden.GetValueOrDefault(c.A, c.A) == hidden.GetValueOrDefault(c.B, c.B)) continue; // helt inuti samma
                 var color = Linear(selected ? ColorScheme.Selected : ColorScheme.ColorOf(c.Type));
                 bool cylinder = c.Type == SceneConstraintType.Distance;
@@ -95,6 +104,14 @@ namespace VerletCore
                 var skin = cylinder && c.Texture != null && SceneTexture.Get(c.Texture) is { } texture
                     ? SkinOf(texture, Vector3.Normalize(b - a), c.Distance ?? Vector3.Distance(a, b), (radiusA + radiusB) / 2f, selected) : null;
                 Solids.Add(new Solid(a, b, radiusA, radiusB, color, false, cylinder, Skin: skin));
+            }
+
+            foreach (var (side, corners) in SideShape.Of(scene, _owner.PositionOf, hidden))
+            {
+                bool selected = _owner.IsSelected(side);
+                if (!corners.All(c => float.IsFinite(c.X + c.Y + c.Z))) continue;
+                Faces.Add(new Face([.. corners.Select(ToScreenAxes)], Linear(selected ? ColorScheme.Selected : ColorScheme.Side),
+                    side.Texture != null ? SceneTexture.Get(side.Texture) : null, selected));
             }
         }
 
@@ -137,6 +154,12 @@ namespace VerletCore
                 Vector2 a = new(Vector3.Dot(s.A, shadowX), Vector3.Dot(s.A, shadowY)), b = new(Vector3.Dot(s.B, shadowX), Vector3.Dot(s.B, shadowY));
                 min = Vector2.Min(min, Vector2.Min(a - new Vector2(s.RadiusA), b - new Vector2(s.RadiusB)));
                 max = Vector2.Max(max, Vector2.Max(a + new Vector2(s.RadiusA), b + new Vector2(s.RadiusB)));
+            }
+            foreach (var corner in Faces.SelectMany(f => f.Corners))
+            {
+                var p = new Vector2(Vector3.Dot(corner, shadowX), Vector3.Dot(corner, shadowY));
+                min = Vector2.Min(min, p);
+                max = Vector2.Max(max, p);
             }
             float extent = min.X > max.X ? 0f : MathF.Max(max.X - min.X, max.Y - min.Y);
             if (!(extent > 0f && float.IsFinite(extent))) return default;

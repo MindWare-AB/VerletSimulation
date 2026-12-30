@@ -6,14 +6,14 @@ using System.Text.Json.Serialization;
 namespace VerletCore
 {
     /// <summary>
-    /// En scen: Verlets och constraints mellan dem, och inget annat. Sparas och öppnas som JSON,
+    /// En scen: Verlets, constraints mellan dem och sidor med fyra Verlets som hörn. Sparas och öppnas som JSON,
     /// så att den kan byggas i VerletEditor och köras i VerletSimulation.
     /// </summary>
     public partial class Scene
     {
         /// <summary>
         /// Filformatets version. Höjs om formatet ändras så att äldre program inte kan läsa det.
-        /// Version 3 har bara Verlets och constraints. Version 1 och 2, med skål och bollar,
+        /// Version 3 har Verlets, constraints och, om det finns några, sidor. Version 1 och 2, med skål och bollar,
         /// kan fortfarande läsas och görs då om till Verlets och constraints.
         /// </summary>
         public const int CurrentVersion = 3;
@@ -30,6 +30,17 @@ namespace VerletCore
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
 
+        /// <summary>Ytorna mellan Verlets. I filen finns de bara om det finns några, se <see cref="SavedSides"/>.</summary>
+        [JsonIgnore]
+        public List<SceneSide> Sides { get; set; } = new();
+
+        [JsonInclude, JsonPropertyName("sides"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        internal List<SceneSide>? SavedSides
+        {
+            get => Sides.Count > 0 ? Sides : null;
+            set => Sides = value ?? new();
+        }
+
         public static JsonSerializerOptions JsonOptions { get; } = new()
         {
             WriteIndented = true,
@@ -41,12 +52,12 @@ namespace VerletCore
         public int NextId() => Verlets.Count == 0 ? 1 : Verlets.Max(v => v.Id) + 1;
 
         /// <summary>
-        /// Numrerar om Verletarna från 1 och uppåt utan luckor, i samma ordning som förut, och ändrar allt som pekar på dem:
-        /// föräldrar, constraints, vridningar och ledernas Verlets i en rörelse. Returnerar hur många som fick ett nytt nummer.
+        /// Numrerar om Verletarna från 1 och uppåt utan luckor, utifrån och in (<see cref="FromOutside"/>), och ändrar allt som pekar på dem:
+        /// föräldrar, constraints, sidor, vridningar och ledernas Verlets i en rörelse. Returnerar hur många som fick ett nytt nummer.
         /// </summary>
         public int RenumberVerlets()
         {
-            var map = Verlets.OrderBy(v => v.Id).Select((v, i) => (v.Id, New: i + 1)).ToDictionary(p => p.Id, p => p.New);
+            var map = FromOutside().Select((v, i) => (v.Id, New: i + 1)).ToDictionary(p => p.Id, p => p.New);
             // Ett id som inte finns, till exempel en led som har tagits bort, får inte råka peka på en annan Verlet.
             int missing = 0;
             int Map(int id)
@@ -61,7 +72,26 @@ namespace VerletCore
                 if (v.Parent is int parent) v.Parent = Map(parent);
             }
             foreach (var c in Constraints) c.PointTo(Map);
+            foreach (var s in Sides) s.PointTo(Map);
             return changed;
+        }
+
+        /// <summary>
+        /// Verletarna utifrån och in, en nivå i taget: först de som inte ligger inuti någon, sedan de som ligger direkt inuti dem, och så
+        /// vidare. De i samma Verlet kommer efter varandra, i samma ordning som förut. En Verlet ligger inuti sin förälder, eller utan
+        /// förälder i den som den har en constraint inuti mot.
+        /// </summary>
+        private List<SceneVerlet> FromOutside()
+        {
+            var ids = Verlets.Select(v => v.Id).ToHashSet();
+            var around = Constraints.Where(c => c.Type == SceneConstraintType.Inside && ids.Contains(c.B)).GroupBy(c => c.A).ToDictionary(g => g.Key, g => g.First().B);
+            int? Outer(SceneVerlet v) => v.Parent is int p && ids.Contains(p) ? p : around.TryGetValue(v.Id, out int b) ? b : null;
+            var inner = Verlets.OrderBy(v => v.Id).ToLookup(Outer);
+            var order = inner[null].ToList();
+            for (int i = 0; i < order.Count; i++) order.AddRange(inner[order[i].Id]);
+            // De som ligger inuti varandra i en ring nås inte utifrån, och kommer sist.
+            order.AddRange(Verlets.Except(order).OrderBy(v => v.Id).ToList());
+            return order;
         }
 
         /// <summary>Numrerar om alla constraints från 1 och uppåt, i scenens ordning. Returnerar hur många som fick ett nytt nummer.</summary>
@@ -85,26 +115,45 @@ namespace VerletCore
             foreach (var c in without) c.Id = next++;
         }
 
+        /// <summary>Ger varje sida som saknar nummer, eller har samma som en tidigare, nästa lediga, som <see cref="NumberConstraints"/>.</summary>
+        public void NumberSides()
+        {
+            var taken = new HashSet<int>();
+            var without = Sides.Where(s => s.Id <= 0 || !taken.Add(s.Id)).ToList();
+            int next = taken.Count == 0 ? 1 : taken.Max() + 1;
+            foreach (var s in without) s.Id = next++;
+        }
+
         /// <summary>
         /// Tar bort dubbletter: constraints av samma typ mellan samma Verlets som en tidigare, som får vara kvar med sina värden. För fast avstånd,
         /// utanför och vinkel spelar ordningen på Verletarna ingen roll, och en vinkel har också samma ledpunkt. Rörelser räknas inte. Returnerar de borttagna.
         /// </summary>
         public HashSet<SceneConstraint> RemoveDuplicateConstraints()
         {
-            var seen = new HashSet<(SceneConstraintType, int, int, int?)>();
-            var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c.Type == SceneConstraintType.Inside
-                ? (c.Type, c.A, c.B, null) : (c.Type, Math.Min(c.A, c.B), Math.Max(c.A, c.B), c.Joint))).ToHashSet<SceneConstraint>(ReferenceEqualityComparer.Instance);
+            var seen = new HashSet<(SceneConstraintType, int, int, int?, string?)>();
+            var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c.Type switch
+            {
+                SceneConstraintType.Inside => (c.Type, c.A, c.B, null, null),
+                // Ett plan har samma Verlet och samma sida, vilket hörn som än är först.
+                SceneConstraintType.Plane => (c.Type, c.A, 0, null, string.Join(",", c.Corners?.Order() ?? Enumerable.Empty<int>())),
+                _ => (c.Type, Math.Min(c.A, c.B), Math.Max(c.A, c.B), c.Joint, null)
+            })).ToHashSet<SceneConstraint>(ReferenceEqualityComparer.Instance);
             if (duplicates.Count > 0) Constraints.RemoveAll(duplicates.Contains);
             return duplicates;
         }
 
+        /// <summary>Tar bort varje constraint av typen plan vars sida inte finns, till exempel när sidan har tagits bort eller inte har kopierats. Returnerar hur många.</summary>
+        public int DropBrokenPlanes() => Constraints.RemoveAll(c => c.Type == SceneConstraintType.Plane && !Sides.Any(s => c.Corners != null && s.Connects(c.Corners)));
+
         public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
 
-        /// <summary>Tar bort en Verlet och alla constraints den ingår i.</summary>
+        /// <summary>Tar bort en Verlet och alla constraints och sidor den ingår i.</summary>
         public void Remove(SceneVerlet verlet)
         {
             Verlets.Remove(verlet);
             Constraints.RemoveAll(c => c.Involves(verlet.Id));
+            Sides.RemoveAll(s => s.Involves(verlet.Id));
+            DropBrokenPlanes();
             DropBrokenTwists();
         }
 
@@ -139,7 +188,7 @@ namespace VerletCore
         }
 
         /// <summary>Allt i scenen som kan ha en textur.</summary>
-        public IEnumerable<ITextured> Textured() => Verlets.Concat<ITextured>(Constraints);
+        public IEnumerable<ITextured> Textured() => Verlets.Concat<ITextured>(Constraints).Concat(Sides);
 
         public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
@@ -167,6 +216,7 @@ namespace VerletCore
             scene.Constraints ??= new();
             if (version >= 3) ReadOldFixed(json, scene);
             scene.Version = CurrentVersion;
+            scene.DropBrokenPlanes();
             scene.Validate();
             scene.RemoveDuplicateConstraints();
             return scene;
@@ -220,6 +270,9 @@ namespace VerletCore
                     if (!parentOf.TryGetValue(p, out p)) break;
                 }
             }
+            foreach (var s in Sides)
+                if (s?.Corners is not { Count: SceneSide.CornerCount } corners || corners.Distinct().Count() != corners.Count || !corners.All(ids.Contains))
+                    throw new InvalidDataException($"En sida måste ha {SceneSide.CornerCount} olika Verlets som finns som hörn (sida {s?.Id}).");
             foreach (var c in Constraints)
             {
                 if (!ids.Contains(c.A) || !ids.Contains(c.B))
@@ -228,6 +281,9 @@ namespace VerletCore
                     throw new InvalidDataException($"En constraint måste gälla två olika Verlets (id {c.A}).");
                 if (c.Type == SceneConstraintType.Distance && !(c.Distance > 0f))
                     throw new InvalidDataException($"Constrainten för fast avstånd mellan Verlet {c.A} och {c.B} saknar ett avstånd större än 0.");
+                if (c.Type == SceneConstraintType.Plane && (c.Corners is not { Count: SceneSide.CornerCount } plane || plane[0] != c.B
+                    || plane.Contains(c.A) || plane.Distinct().Count() != plane.Count || !plane.All(ids.Contains) || c.Distance is not float away || !float.IsFinite(away)))
+                    throw new InvalidDataException($"Planet för Verlet {c.A} måste ha ett avstånd och en sida med {SceneSide.CornerCount} andra Verlets som hörn.");
                 if (c.Type == SceneConstraintType.Motion && c.Motion == null)
                     throw new InvalidDataException($"Rörelsen för Verlet {c.A} saknar rörelsedata.");
                 if (c.Type == SceneConstraintType.Angle)
@@ -360,6 +416,7 @@ namespace VerletCore
                     scene.Find(idMap[v.Id])!.Parent = idMap[v.Parent!.Value];
                 foreach (var c in ballScene.Constraints)
                     scene.Constraints.Add(c.CopyFor(id => idMap[id]));
+                scene.Sides.AddRange(ballScene.Sides.Select(s => s.CopyFor(id => idMap[id])));
             }
 
             AddContainment(scene, bowl, contents);
@@ -377,6 +434,8 @@ namespace VerletCore
             if (top.Count != 1 || !scene.Verlets.Any(v => v.Parent == top[0].Id)) return scene;
             var root = top[0];
             scene.Constraints.RemoveAll(c => c.Involves(root.Id));
+            scene.Sides.RemoveAll(s => s.Involves(root.Id));
+            scene.DropBrokenPlanes();
             foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
             scene.Verlets.Remove(root);
             return scene;

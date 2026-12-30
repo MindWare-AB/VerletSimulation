@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Markeringen i SceneView: vilka Verlets och constraints som är markerade och vilken av dem panelen visar.</summary>
+    /// <summary>Markeringen i SceneView: vilka Verlets, constraints och sidor som är markerade och vilken av dem panelen visar.</summary>
     internal sealed class SceneSelection
     {
         private readonly SceneView _owner;
@@ -12,14 +12,14 @@ namespace VerletEditor
         internal SceneSelection(SceneView owner) => _owner = owner;
 
         /// <summary>
-        /// Det markerade som panelen visar: en Verlet (SceneVerlet), en constraint (SceneConstraint) eller inget.
+        /// Det markerade som panelen visar: en Verlet (SceneVerlet), en constraint (SceneConstraint), en sida (SceneSide) eller inget.
         /// När flera Verlets är markerade med Ctrl-klick är det den senast markerade. Att sätta
         /// Selected ersätter hela markeringen.
         /// </summary>
         public object? Selected
         {
             get => _selected;
-            set => SetSelection(value is SceneVerlet v ? [v] : [], value is SceneConstraint c ? [c] : [], value);
+            set => SetSelection(value is SceneVerlet v ? [v] : [], value is SceneConstraint c ? [c] : [], value, value is SceneSide s ? [s] : []);
         }
 
         internal object? _selected;
@@ -34,10 +34,17 @@ namespace VerletEditor
 
         internal readonly List<SceneConstraint> _selectedConstraints = new();
 
-        internal void SetSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary)
+        /// <summary>Alla markerade sidor, i den ordning de markerades. De väljs i trädet eller med menyn Side, inte med ett klick i bilden.</summary>
+        public IReadOnlyList<SceneSide> SelectedSides => _selectedSides;
+
+        internal readonly List<SceneSide> _selectedSides = new();
+
+        /// <summary>Byter hela markeringen. Utan <paramref name="sides"/> är ingen sida markerad efteråt.</summary>
+        internal void SetSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, object? primary, List<SceneSide>? sides = null)
         {
+            sides ??= [];
             if (ReferenceEquals(_selected, primary) && _selectedVerlets.SequenceEqual(verlets)
-                && _selectedConstraints.SequenceEqual(constraints)) return;
+                && _selectedConstraints.SequenceEqual(constraints) && _selectedSides.SequenceEqual(sides)) return;
             _selectedVerlets.Clear();
             _selectedVerlets.AddRange(verlets);
             _selectedConstraints.Clear();
@@ -46,47 +53,83 @@ namespace VerletEditor
             _selectedVerletIds.UnionWith(verlets.Select(v => v.Id));
             _selectedConstraintSet.Clear();
             _selectedConstraintSet.UnionWith(constraints);
+            _selectedSides.Clear();
+            _selectedSides.AddRange(sides);
             _selected = primary;
             _owner.Invalidate();
             _owner.RaiseSelectionChanged(EventArgs.Empty);
         }
 
         /// <summary>
-        /// Ctrl-klick: lägger till en Verlet eller en constraint i markeringen, eller tar bort den om den
+        /// Ctrl-klick: lägger till en Verlet, en constraint eller en sida i markeringen, eller tar bort den om den
         /// redan är markerad. Det senast tillagda blir det som panelen visar.
         /// </summary>
         internal void ToggleSelected(object item)
         {
             var verlets = _selectedVerlets.ToList();
             var constraints = _selectedConstraints.ToList();
+            var sides = _selectedSides.ToList();
             bool added = item switch
             {
                 SceneVerlet v => verlets.Remove(v) ? false : Add(verlets, v),
                 SceneConstraint c => constraints.Remove(c) ? false : Add(constraints, c),
+                SceneSide s => sides.Remove(s) ? false : Add(sides, s),
                 _ => false
             };
             object? primary = added ? item
-                : ReferenceEquals(_selected, item) ? (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault()
+                : ReferenceEquals(_selected, item) ? LastOf(verlets, constraints, sides)
                 : _selected;
-            SetSelection(verlets, constraints, primary);
+            SetSelection(verlets, constraints, primary, sides);
 
             static bool Add<T>(List<T> list, T value) { list.Add(value); return true; }
         }
 
-        /// <summary>Avmarkerar alla Verlets. Markerade constraints förblir markerade.</summary>
+        /// <summary>Det som panelen visar när det som den visade inte längre är markerat.</summary>
+        internal static object? LastOf(IEnumerable<SceneVerlet> verlets, IEnumerable<SceneConstraint> constraints, IEnumerable<SceneSide> sides) =>
+            (object?)sides.LastOrDefault() ?? (object?)constraints.LastOrDefault() ?? verlets.LastOrDefault();
+
+        /// <summary>Avmarkerar alla Verlets. Markerade constraints och sidor förblir markerade.</summary>
         public void DeselectAllVerlets()
         {
             _owner.Adding.CancelPending();
-            var constraints = _selectedConstraints.ToList();
-            SetSelection([], constraints, constraints.LastOrDefault());
+            SetSelection([], _selectedConstraints.ToList(), LastOf([], _selectedConstraints, _selectedSides), _selectedSides.ToList());
         }
 
-        /// <summary>Avmarkerar alla constraints. Markerade Verlets förblir markerade.</summary>
+        /// <summary>Avmarkerar alla constraints. Markerade Verlets och sidor förblir markerade.</summary>
         public void DeselectAllConstraints()
         {
             _owner.Adding.CancelPending();
-            var verlets = _selectedVerlets.ToList();
-            SetSelection(verlets, [], verlets.LastOrDefault());
+            SetSelection(_selectedVerlets.ToList(), [], LastOf(_selectedVerlets, [], _selectedSides), _selectedSides.ToList());
+        }
+
+        /// <summary>Avmarkerar alla sidor. Markerade Verlets och constraints förblir markerade.</summary>
+        public void DeselectAllSides()
+        {
+            _owner.Adding.CancelPending();
+            SetSelection(_selectedVerlets.ToList(), _selectedConstraints.ToList(), LastOf(_selectedVerlets, _selectedConstraints, []));
+        }
+
+        /// <summary>Markerar alla sidor med alla hörn inom de markerade Verletarna, eller alla i scenen om ingen Verlet är markerad.</summary>
+        public void SelectAllSides()
+        {
+            if (_owner.Scene == null) return;
+            _owner.Adding.CancelPending();
+            var sides = _owner.Scene.Sides.ToList();
+            string where = "i scenen";
+            if (_selectedVerlets.Count > 0)
+            {
+                where = $"inom {SelectedName()}";
+                var scope = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
+                scope.UnionWith(_selectedVerletIds);
+                sides.RemoveAll(s => !s.Corners.All(scope.Contains));
+            }
+            if (sides.Count == 0)
+            {
+                _owner.SetStatusMessage($"Select All: det finns inga sidor {where}.");
+                return;
+            }
+            SetSelection([], [], sides[^1], sides);
+            _owner.SetStatusMessage($"{sides.Count} sidor {where} markerade.");
         }
 
         /// <summary>
@@ -113,10 +156,10 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Markerar alla constraints inom de markerade Verlets: de där alla Verlets som ingår är markerade eller ligger inuti
-        /// en markerad. En constraint mot något utanför, som inuti mot skålen när gubben är markerad, räknas inte.
-        /// Markerade constraints ritas även om deras typ är dold. Till skillnad från <see cref="SelectAllVerlets"/> gäller det alla nivåer på en gång. Med en
-        /// <paramref name="type"/> markeras bara constraints av den typen, för Constraint > Select.
+        /// Markerar alla constraints en nivå in i de markerade Verlets: de där alla Verlets som ingår är markerade eller ligger direkt
+        /// inuti en markerad, som <see cref="SelectAllVerlets"/>. Med skålen markerad blir det bollarnas constraints mot skålen och mot
+        /// varandra, men inte de inuti bollarna. En constraint mot något utanför, som inuti mot skålen när gubben är markerad, räknas inte.
+        /// Markerade constraints ritas även om deras typ är dold. Med en <paramref name="type"/> markeras bara constraints av den typen, för Constraint > Select.
         /// </summary>
         public void SelectAllConstraints(SceneConstraintType? type = null)
         {
@@ -135,14 +178,14 @@ namespace VerletEditor
             _owner.SetStatusMessage($"{constraints.Count} {kind} inom {where} markerade.");
         }
 
-        /// <summary>Constraints där alla Verlets som ingår är markerade eller ligger inuti en markerad.</summary>
+        /// <summary>Constraints där alla Verlets som ingår är markerade eller ligger direkt inuti en markerad.</summary>
         internal IEnumerable<SceneConstraint> ConstraintsWithinSelected()
         {
             if (_owner.Scene == null || _selectedVerlets.Count == 0) return [];
-            var scope = SceneComposites.ContentsOf(_owner.Scene, _selectedVerletIds);
+            var scope = SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
             scope.UnionWith(_selectedVerletIds);
             return _owner.Scene.Constraints
-                .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint)));
+                .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint)) && (c.Corners == null || c.Corners.All(scope.Contains)));
         }
 
         private bool NoVerletToSelectIn()
@@ -169,5 +212,7 @@ namespace VerletEditor
         internal bool IsSelectedVerlet(int id) => _selectedVerletIds.Contains(id);
 
         internal bool IsSelectedConstraint(SceneConstraint constraint) => _selectedConstraintSet.Contains(constraint);
+
+        internal bool IsSelectedSide(SceneSide side) => _selectedSides.Contains(side);
     }
 }

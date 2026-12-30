@@ -88,7 +88,7 @@ namespace VerletEditor
                     ? $"Verlet {verlet.Id} har redan en constraint {SceneView.NameOf(type)} mot Verlet {outer.Id}."
                 : type == SceneConstraintType.Outside && between.Any(c => c.Type == SceneConstraintType.Inside)
                     ? $"Verlet {verlet.Id} och {outer.Id} har en constraint inuti och kan inte samtidigt vara utanför varandra."
-                : type == SceneConstraintType.Inside && verlet.Radius >= outer.Radius
+                : type == SceneConstraintType.Inside && verlet.Radius > outer.Radius + 1e-4f // lika stora går, med samma mitt
                     ? $"Verlet {verlet.Id} (radie {verlet.Radius:F2} m) får inte plats inuti Verlet {outer.Id} (radie {outer.Radius:F2} m)."
                 : null;
         }
@@ -118,6 +118,71 @@ namespace VerletEditor
             float d = Vector3.Distance(a.Position, b.Position);
             string how = d >= a.Radius + b.Radius ? "ligger utanför varandra" : "skär varandra";
             return $"Verlet {a.Id} och {b.Id} {how}: ingen av dem omsluter den andra helt, så ingen constraint inuti skapades.";
+        }
+
+        /// <summary>
+        /// Constraint > Add > Plane: med en sida och minst en Verlet markerade hålls varje Verlet på det avstånd från sidans plan som den har nu. Med två
+        /// sidor markerade gäller det den andras fyra hörn, så att de två planen hålls isär. De nya constraints markeras.
+        /// </summary>
+        internal void AddPlanesBetweenSelected()
+        {
+            var scene = _owner.Scene!;
+            var sides = _owner.Selection._selectedSides;
+            var verlets = _owner.Selection._selectedVerlets.ToList();
+            const string None = " Ingen constraint skapades.";
+            if (sides.Count == 2 && verlets.Count == 0)
+            {
+                if (sides[1].Corners.Any(sides[0].Involves))
+                {
+                    _owner.ReportError($"Sida {sides[0].Id} och {sides[1].Id} har gemensamma hörn och kan inte hållas isär." + None);
+                    return;
+                }
+                verlets = [.. sides[1].Corners.Select(id => scene.Find(id)!)];
+            }
+            else if (sides.Count != 1 || verlets.Count == 0)
+            {
+                _owner.ReportError("Markera en sida och minst en Verlet, eller två sidor som ska hållas isär. Sidor markeras i trädet, med Ctrl-klick för flera." + None);
+                return;
+            }
+
+            var side = sides[0];
+            if (verlets.FirstOrDefault(v => side.Involves(v.Id)) is { } corner)
+            {
+                _owner.ReportError($"Verlet {corner.Id} är ett hörn i sida {side.Id}, så den kan inte hållas på avstånd från den." + None);
+                return;
+            }
+            var corners = side.Corners.Select(id => scene.Find(id)!).ToList();
+            if (SideShape.NormalOf(corners[0].Position, corners[1].Position, corners[2].Position, corners[3].Position) == Vector3.Zero)
+            {
+                _owner.ReportError($"Sida {side.Id} har ingen yta just nu, så det finns inget plan att mäta mot." + None);
+                return;
+            }
+            if (verlets.SelectMany(v => corners.Select(c => CrossingProblem(c, v))).FirstOrDefault(p => p != null) is { } crossing)
+            {
+                _owner.ReportError(crossing + None);
+                return;
+            }
+
+            var added = verlets.Where(v => !scene.Constraints.Any(c => c.Type == SceneConstraintType.Plane && c.A == v.Id && side.Connects(c.Corners!)))
+                .Select(v => new SceneConstraint
+                {
+                    Type = SceneConstraintType.Plane,
+                    A = v.Id,
+                    B = side.Corners[0],
+                    Corners = [.. side.Corners],
+                    Distance = PlaneConstraint.Measure(v.Position, corners[0].Position, corners[1].Position, corners[2].Position, corners[3].Position).distance
+                }).ToList();
+            if (added.Count == 0)
+            {
+                _owner.ReportError($"Det finns redan en constraint plan mellan sida {side.Id} och de markerade." + None);
+                return;
+            }
+            scene.Constraints.AddRange(added);
+            _owner.Selection.SetSelection([], added, added[^1]);
+            _owner.SetStatusMessage((added.Count == 1 ? $"Verlet {added[0].A} hålls nu {MathF.Abs(added[0].Distance!.Value):0.###} m från planet genom sida {side.Id}."
+                : $"{added.Count} Verlets hålls nu på sina avstånd från planet genom sida {side.Id}.") + " Avståndet, och om det är det minsta tillåtna, ändras i egenskapsfönstret.");
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
         }
 
         /// <summary>Standardintervallet för en ny vinkel: vinkeln den har nu, plus och minus så här många grader.</summary>

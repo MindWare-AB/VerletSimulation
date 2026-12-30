@@ -9,7 +9,7 @@ namespace VerletCore
             #version 330
             layout(location = 0) in vec4 iA;      // mitten eller den ena änden, och radien där
             layout(location = 1) in vec4 iB;      // den andra änden och radien där; för en skål rutornas storlek i x
-            layout(location = 2) in vec4 iColor;  // färgen, och 1 om formen är en cylinder
+            layout(location = 2) in vec4 iColor;  // färgen, och 1 om formen är en cylinder eller 2 om den är en sida, som har sina hörn i iA, iB, iFront och iRight
             layout(location = 3) in vec4 iFront;  // texturens läge: mitten på en cylinder, eller hur ett klot är vridet, och antalet upprepningar
             layout(location = 4) in vec4 iRight;  // texturens högra sida på en cylinder, och 1 om formen är markerad
             layout(location = 5) in vec4 iFlags;  // 1 med textur, 1 med rutnät, 1 om den kastar skugga, och formens nummer
@@ -23,11 +23,24 @@ namespace VerletCore
                 A = vec4(uAxes * iA.xyz, iA.w);
                 B = vec4(uAxes * iB.xyz, iB.w);
                 color = iColor; front = iFront; right = iRight; flags = iFlags;
+                bool side = iColor.w > 1.5;
+                if (side)
+                {
+                    front.xyz = uAxes * iFront.xyz;
+                    right.xyz = uAxes * iRight.xyz;
+                }
                 vec2 a = vec2(uView.x + A.x * uView.z, uView.y - A.y * uView.z);
                 vec2 b = iColor.w > 0.5 ? vec2(uView.x + B.x * uView.z, uView.y - B.y * uView.z) : a;
                 float ra = A.w * uView.z, rb = iColor.w > 0.5 ? B.w * uView.z : ra;
-                vec2 low = clamp(min(a - ra, b - rb) - 1.0, vec2(-1.0), uSize + 1.0);
-                vec2 high = clamp(max(a + ra, b + rb) + 1.0, vec2(-1.0), uSize + 1.0);
+                vec2 lowest = min(a - ra, b - rb), highest = max(a + ra, b + rb);
+                if (side)
+                {
+                    vec2 c = vec2(uView.x + front.x * uView.z, uView.y - front.y * uView.z), d = vec2(uView.x + right.x * uView.z, uView.y - right.y * uView.z);
+                    lowest = min(lowest, min(c, d));
+                    highest = max(highest, max(c, d));
+                }
+                vec2 low = clamp(lowest - 1.0, vec2(-1.0), uSize + 1.0);
+                vec2 high = clamp(highest + 1.0, vec2(-1.0), uSize + 1.0);
                 vec2 at = mix(low, high, vec2(gl_VertexID & 1, gl_VertexID >> 1));
                 gl_Position = uOnlyShadows == 1 && iFlags.z < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(at / uSize * 2.0 - 1.0, 0.0, 1.0);
             }
@@ -39,8 +52,53 @@ namespace VerletCore
             flat in vec4 A, B, color, front, right, flags;
             uniform vec3 uView;
             uniform vec2 uDepth; // djupet närmast betraktaren, och hur långt det är till det bortersta
+
+            // Var i en triangel punkten är, som FlatTriangle: at är vikterna för b och c, och slope hur de ändras per meter i x och y.
+            bool triangle(vec2 p, vec3 a, vec3 b, vec3 c, out vec2 at, out vec4 slope, out vec3 normal, out float z)
+            {
+                vec3 e = b - a, f = c - a, n = cross(e, f);
+                float size = length(n);
+                at = vec2(0.0); slope = vec4(0.0); normal = vec3(0.0, 0.0, 1.0); z = -1e30;
+                if (!(abs(n.z) > 1e-5 * size)) return false;
+                slope = vec4(f.y, -e.y, -f.x, e.x) / n.z;
+                normal = n / (n.z < 0.0 ? -size : size);
+                vec2 d = p - a.xy;
+                at = slope.xy * d.x + slope.zw * d.y;
+                z = a.z + at.x * e.z + at.y * f.z;
+                return at.x >= -1e-5 && at.y >= -1e-5 && at.x + at.y <= 1.00001;
+            }
+
+            // Djupet på en sida. place är läget i bilden, från 0 till 1, och change hur det ändras per meter i x och y.
+            float sideAt(vec2 pixel, out vec2 place, out vec4 change, out vec3 normal)
+            {
+                vec2 p = vec2(pixel.x - uView.x, uView.y - pixel.y) / uView.z, at, at2;
+                vec4 s, s2;
+                vec3 n2;
+                float z, z2;
+                bool first = triangle(p, A.xyz, B.xyz, front.xyz, at, s, normal, z);
+                bool second = triangle(p, A.xyz, front.xyz, right.xyz, at2, s2, n2, z2);
+                if (!first && !second) discard;
+                if (first && !(second && z2 > z))
+                {
+                    place = vec2(at.x + at.y, at.y);
+                    change = vec4(s.x + s.y, s.y, s.z + s.w, s.w);
+                    return z;
+                }
+                normal = n2;
+                place = vec2(at2.x, at2.x + at2.y);
+                change = vec4(s2.x, s2.x + s2.y, s2.z, s2.z + s2.w);
+                return z2;
+            }
+
             float hit(vec2 pixel)
             {
+                if (color.w > 1.5)
+                {
+                    vec2 place;
+                    vec4 change;
+                    vec3 normal;
+                    return sideAt(pixel, place, change, normal);
+                }
                 vec2 d = vec2(pixel.x - (uView.x + A.x * uView.z), (uView.y - A.y * uView.z) - pixel.y);
                 if (color.w < 0.5)
                 {
@@ -161,7 +219,23 @@ namespace VerletCore
             {
                 float z = hit(gl_FragCoord.xy);
                 vec3 point = pointAt(z), normal, surface = color.rgb;
-                if (color.w < 0.5)
+                if (color.w > 1.5)
+                {
+                    vec2 place;
+                    vec4 change;
+                    sideAt(gl_FragCoord.xy, place, change, normal);
+                    if (flags.x > 0.5)
+                    {
+                        vec2 size = vec2(textureSize(uTexture, 0));
+                        float dense = max(length(change.xy * size), length(change.zw * size)) / uView.z;
+                        // En halv pixel in från kanten, så att bilden inte blandas med sin motsatta kant.
+                        float level = dense > 1.0 ? exp2(floor(log2(dense) + 0.5)) : 1.0;
+                        vec2 edge = min(vec2(0.5), 0.5 * level / size);
+                        surface = textureAt(clamp(place, edge, 1.0 - edge), dense);
+                        if (right.w > 0.5) surface = mix(surface, color.rgb, 0.35);
+                    }
+                }
+                else if (color.w < 0.5)
                 {
                     normal = (point - A.xyz) / A.w;
                     if (flags.x > 0.5) surface = coatAt(normal, A.w * uView.z, false);

@@ -20,6 +20,9 @@ namespace VerletEditor
         internal ConstraintRules Rules => _rules ??= new(_owner);
         private ConstraintRules? _rules;
 
+        internal SideAdding Sides => _sides ??= new(_owner);
+        private SideAdding? _sides;
+
         // ---- Vidare till delarna ----
 
         /// <inheritdoc cref="VerletPlacement.BeginAddVerlet"/>

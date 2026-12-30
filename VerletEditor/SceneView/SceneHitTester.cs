@@ -89,7 +89,7 @@ namespace VerletEditor
                 }
                 // Övriga: på strecket mellan mittpunkterna.
                 if (!byId.TryGetValue(c.A, out var va) || !byId.TryGetValue(c.B, out var vb)) continue;
-                PointF a = _owner.Viewport.ToScreen(va), b = _owner.Viewport.ToScreen(vb);
+                PointF a = _owner.Viewport.ToScreen(va), b = _owner.Viewport.ToScreen(c.LineEnd(va.Position, vb.Position, id => byId.GetValueOrDefault(id)?.Position));
                 float distance = DistanceToSegment(screen, a, b);
                 if (distance <= tolerance) constraints.Add((c, distance));
             }

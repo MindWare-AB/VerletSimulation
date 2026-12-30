@@ -144,6 +144,21 @@ namespace VerletCore
                     rebuilt.Add(c);
                     continue;
                 }
+                // Ett plan flyttar en sammansatt Verlet som en kropp. Är avståndet det minsta gäller det i stället dess inre, så att det är de som
+                // stannar mot planet, lika långt från det med sin egen yta som ringen skulle ha gjort.
+                if (c is PlaneConstraint plane)
+                {
+                    var leaves = plane.AtLeast ? LeavesOf(c.A) : [c.A];
+                    var rings = leaves.Concat(plane.Corners).Distinct().Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
+                    foreach (var leaf in leaves)
+                    {
+                        float nearer = c.A.Radius - leaf.Radius, distance = plane.Distance;
+                        if (!ReferenceEquals(leaf, c.A)) distance = distance >= 0f ? MathF.Max(0f, distance - nearer) : MathF.Min(-1e-6f, distance + nearer);
+                        var own = new PlaneConstraint(leaf, plane.Corners, distance, plane.AtLeast);
+                        rebuilt.Add(rings.Count == 0 ? own : new CarriedPlane(own, rings));
+                    }
+                    continue;
+                }
                 compositeOf.TryGetValue(c.A, out var ca);
                 compositeOf.TryGetValue(c.B, out var cb);
                 // En ring som är tung i scenen följer inte sina inre, se FollowChildren: den är en fast behållare, som
@@ -188,7 +203,7 @@ namespace VerletCore
             var nested = new HashSet<(int, int)>();
             foreach (var c in simulation.Constraints)
             {
-                if (c is AngleConstraint) continue; // ändpunkterna i en vinkel kan fortfarande stöta i varandra
+                if (c is AngleConstraint or PlaneConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och sidans hörn, kan fortfarande stöta i varandra
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }

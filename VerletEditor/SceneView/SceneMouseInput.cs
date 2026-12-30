@@ -253,7 +253,7 @@ namespace VerletEditor
             else if (!(hit is SceneVerlet clicked && _owner.Selection._selectedVerlets.Contains(clicked)))
                 _owner.Selection.Selected = hit;
             else if (!ReferenceEquals(_owner.Selection._selected, clicked))
-                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked);
+                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked, _owner.Selection._selectedSides.ToList());
 
             // Constraints kan inte dras, de följer med sina Verlets.
             if (hit is SceneVerlet)

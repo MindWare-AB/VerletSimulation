@@ -17,6 +17,7 @@ namespace VerletEditor
         public bool IsBowl(SceneVerlet verlet) => false; // en tom Verlet visas alltid fylld i editorn
         public bool IsSelected(SceneVerlet verlet) => owner.Selection.IsSelectedVerlet(verlet.Id);
         public bool IsSelected(SceneConstraint constraint) => owner.Selection.IsSelectedConstraint(constraint);
+        public bool IsSelected(SceneSide side) => owner.Selection.IsSelectedSide(side);
         public bool IsVisible(SceneConstraint constraint) => owner.Renderer.IsVisible(constraint);
         public bool HasGrid(SceneVerlet verlet) => owner.Renderer.HasGrid(verlet);
         public float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => owner.Facing.YawOf(verlet, byId);

@@ -39,6 +39,7 @@ namespace VerletEditor
         /// eftersom deras inversa massa är 0. Lyckas det skrivs de nya positionerna tillbaka till scenen och vyn
         /// ritas om. Är inte alla constraints uppfyllda när <see cref="MaxIterations"/> varv är nådda avbryts
         /// iterationen: scenen lämnas som den var, och ett felmeddelande med det största felet visas.
+        /// Flyttar en constraint en Verlet som har andra inuti sig följer de med, se <see cref="ContentsMovedBy"/>.
         /// Ett olåst fast avstånd (<see cref="SceneConstraint.Unlocked"/>) är inte med, utan får längden som det har när de andra är uppfyllda.
         /// </summary>
         public void IterateConstraints()
@@ -65,11 +66,27 @@ namespace VerletEditor
 
             var built = SceneBuilder.Build(_owner.Scene);
             var solved = built.Constraints.Where((_, i) => !IsUnlocked(_owner.Scene.Constraints[i])).ToList(); // samma ordning som scenen
+            var contents = ContentsMovedBy(_owner.Scene, built);
             int rounds = 0;
             float worst = WorstError(solved, out _);
             while (worst > IterateTolerance && rounds < MaxIterations)
             {
-                foreach (var c in solved) c.Solve();
+                foreach (var c in solved)
+                {
+                    if (!contents.TryGetValue(c, out var carriers))
+                    {
+                        c.Solve();
+                        continue;
+                    }
+                    var from = carriers.ConvertAll(p => p.Outer.Position);
+                    c.Solve();
+                    for (int i = 0; i < carriers.Count; i++)
+                    {
+                        var moved = carriers[i].Outer.Position - from[i];
+                        if (moved == Vector3.Zero) continue;
+                        foreach (var inner in carriers[i].Inner) inner.Position += moved;
+                    }
+                }
                 rounds++;
                 worst = WorstError(solved, out _);
             }
@@ -82,6 +99,7 @@ namespace VerletEditor
                 var c = index >= 0 ? _owner.Scene.Constraints[index] : null;
                 string which = c == null ? "" : c.Type == SceneConstraintType.Angle
                     ? $", i vinkeln vid Verlet {c.Joint} mellan Verlet {c.A} och {c.B}"
+                    : c.Type == SceneConstraintType.Plane ? $", i avståndet mellan Verlet {c.A} och sidan med hörnen {string.Join(", ", c.Corners!)}"
                     : $", i constraint {SceneView.NameOf(c.Type)} mellan Verlet {c.A} och {c.B}";
                 _owner.SetStatusMessage($"Iterate avbröts: ingen lösning efter {MaxIterations} varv; största fel {FormatError(worst)}.");
                 _owner.RaiseIterationFailed($"Ingen lösning hittades där alla constraints är uppfyllda.\n\n" +
@@ -93,14 +111,14 @@ namespace VerletEditor
             }
 
             // SceneBuilder bygger Verlets i samma ordning som scenen.
-            int moved = 0;
+            int movedCount = 0;
             for (int i = 0; i < _owner.Scene.Verlets.Count; i++)
             {
                 var target = _owner.Scene.Verlets[i];
                 var position = built.Verlets[i].Position;
                 if (target.Position == position) continue;
                 target.Position = position;
-                moved++;
+                movedCount++;
             }
 
             // De olåsta får längden som de har nu.
@@ -117,19 +135,57 @@ namespace VerletEditor
 
             _owner.SetStatusMessage((rounds == 0
                 ? "Iterate: alla constraints var redan uppfyllda."
-                : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {moved} Verlets flyttades.") +
+                : $"Iterate: alla constraints uppfyllda efter {rounds} varv. {movedCount} Verlets flyttades.") +
                 (reset > 0 ? $" {reset} avstånd fick först ny längd." : "") + (lockedNow > 0 ? $" {lockedNow} avstånd låstes." : "") +
                 (resized > 0 ? $" {resized} olåsta avstånd fick ny längd." : ""));
 
             _owner.Composites.ResetCompositePositions(); // de inre har flyttats av sina constraints, inte med ringen
             _owner.Viewport.GrowToFit();
-            if (moved > 0 || resized > 0 || reset > 0 || lockedNow > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
+            if (movedCount > 0 || resized > 0 || reset > 0 || lockedNow > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.RaiseSelectionChanged(EventArgs.Empty); // så att positionerna i egenskapsfönstret följer med
             _owner.Invalidate();
             _owner.Update(); // rita om direkt
         }
 
         private static bool IsUnlocked(SceneConstraint c) => c.Unlocked && c.Type == SceneConstraintType.Distance;
+
+        /// <summary>
+        /// För varje constraint de av dess Verlets som har andra inuti sig, på alla nivåer, och som tar med sig dem när constrainten
+        /// flyttar den: två bollar som skjuts isär flyttas då hela, i stället för att innehållet släpar efter och ska dras ikapp varv
+        /// för varv. En constraint mellan en Verlet och något inuti den själv flyttar bara de två, och fasta Verlets följer aldrig med.
+        /// </summary>
+        private static Dictionary<Constraint, List<(Verlet Outer, List<Verlet> Inner)>> ContentsMovedBy(Scene scene, BuiltScene built)
+        {
+            var indexOf = scene.Verlets.Select((v, i) => (v.Id, i)).ToDictionary(p => p.Id, p => p.i);
+            var direct = scene.Verlets.Where(v => v.Parent != null).Select(v => (Outer: v.Parent!.Value, Inner: v.Id))
+                .Concat(scene.Constraints.Where(c => c.Type == SceneConstraintType.Inside).Select(c => (Outer: c.B, Inner: c.A)))
+                .Where(p => indexOf.ContainsKey(p.Outer)).ToLookup(p => p.Outer, p => p.Inner);
+
+            var within = new Dictionary<int, HashSet<int>>();
+            HashSet<int> Within(int id)
+            {
+                if (within.TryGetValue(id, out var known)) return known;
+                var all = new HashSet<int>();
+                var next = new Stack<int>(direct[id]);
+                while (next.TryPop(out int inner))
+                    if (all.Add(inner))
+                        foreach (int deeper in direct[inner]) next.Push(deeper);
+                return within[id] = all;
+            }
+
+            var moved = new Dictionary<Constraint, List<(Verlet, List<Verlet>)>>(ReferenceEqualityComparer.Instance);
+            for (int i = 0; i < scene.Constraints.Count; i++)
+            {
+                var c = scene.Constraints[i];
+                if (c.Type == SceneConstraintType.Motion) continue;
+                var ids = new HashSet<int>(c.Corners ?? []) { c.A, c.B };
+                if (c.Joint is int joint) ids.Add(joint);
+                var carriers = ids.Where(id => Within(id).Count > 0 && !Within(id).Overlaps(ids))
+                    .Select(id => (built.Verlets[indexOf[id]], Within(id).Select(inner => built.Verlets[indexOf[inner]]).Where(v => v.InverseMass > 0f).ToList())).ToList();
+                if (carriers.Count > 0) moved[built.Constraints[i]] = carriers;
+            }
+            return moved;
+        }
 
         /// <summary>Ett fel i meter som text: i millimeter, eller i meter när det är stort.</summary>
         private static string FormatError(float meters) =>
@@ -150,6 +206,7 @@ namespace VerletEditor
                     AngleConstraint ac => MathF.Max(ac.AngleError, MathF.Abs(ac.TwistError) * MathF.Sin(ac.Angle * MathF.PI / 180f)) * MathF.PI / 180f *
                         MathF.Min(Vector3.Distance(ac.A.Position, ac.Joint.Position), Vector3.Distance(ac.B.Position, ac.Joint.Position)),
                     InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
+                    PlaneConstraint pc => MathF.Abs(pc.Error),
                     SceneOnlyConstraint => 0f, // en rörelse gör inget när scenen itereras
                     _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)
                 };

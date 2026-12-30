@@ -6,8 +6,8 @@
     "halfExtent": 5,
     "centerX": 0,
     "centerY": 0,
-    "yaw": 0,
-    "pitch": 0
+    "yaw": 0.26400033,
+    "pitch": 0.12800013
   },
   "verlets": [
     {

@@ -2,7 +2,7 @@
 
 En Verlet-simulering i 3D med en editor för scener, skriven i C# med .NET 10 och Windows Forms.
 
-En scen består bara av Verlets, alltså klot med position, radie och massa, och constraints mellan dem. En skål är till exempel en stor, fast Verlet som andra Verlets hålls inuti.
+En scen består bara av Verlets, alltså klot med position, radie och massa, constraints mellan dem och sidor, ytor med fyra Verlets som hörn, som kan ha en bild. En skål är till exempel en stor, fast Verlet som andra Verlets hålls inuti.
 
 ## Projekt
 
@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.24
+## Nytt i version 4.25
 
-Editorn kan öppna den senaste filen igen med File > Reopen och lägga till Verlets från en fil. Fasta avstånd kan låsas upp, och Iterate kan sätta om längderna och låsa alla avstånd. VerletSimulation sparar som .scen.
+Scener kan ha sidor, ytor med en bild, och constrainten Plane håller en Verlet på avstånd från en sida. I editorn är det enklare att lägga till och markera constraints på en nivå i taget, och Iterate klarar bollar som ligger i varandra.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

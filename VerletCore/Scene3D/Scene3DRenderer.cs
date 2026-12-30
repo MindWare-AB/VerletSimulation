@@ -22,6 +22,7 @@ namespace VerletCore
         private readonly IScene3DView _owner;
         private readonly Scene3DShapes _shapes;
         private readonly List<Solid> _solids;
+        private readonly List<Face> _faces;
         private readonly List<Shell> _bowls, _glass;
 
         private int _width, _height; // bildens storlek; hälften av vyns eller mindre när den är grov
@@ -29,7 +30,7 @@ namespace VerletCore
         private int[] _pixels = []; // bilden som räknas: _screen, eller _small när den är grov
         private int[] _small = [];
         private float[] _depth = [];
-        private int[] _hit = []; // formen i varje pixel: 0 ingen, i + 1 för _solids[i] och -(i + 1) för _bowls[i]
+        private int[] _hit = []; // formen i varje pixel: 0 ingen, i + 1 för _solids[i], sedan _faces, och -(i + 1) för _bowls[i]
         private int[] _screen = []; // vyns alla pixlar
 
         /// <summary>En skarp bild som tar längre tid än så, i millisekunder, ersätts av en grov medan något rör sig.</summary>
@@ -52,7 +53,7 @@ namespace VerletCore
         {
             _owner = owner;
             _shapes = new Scene3DShapes(owner);
-            (_solids, _bowls, _glass) = (_shapes.Solids, _shapes.Bowls, _shapes.Glass);
+            (_solids, _faces, _bowls, _glass) = (_shapes.Solids, _shapes.Faces, _shapes.Bowls, _shapes.Glass);
             _sharpen.Tick += (_, _) =>
             {
                 _sharpen.Stop();
@@ -113,6 +114,7 @@ namespace VerletCore
             _originY = origin.Y / factor;
             _light = Vector3.Normalize(ToScreenAxes(LightInScene));
 
+            _triangles = [.. _faces.Select(f => SideShape.Triangles(f.Corners))];
             BuildShadowMap();
             Bands(_height, (from, to) => { Trace(from, to); Shade(from, to); });
             DrawBackdrop(factor);
@@ -129,6 +131,8 @@ namespace VerletCore
             }
             _painted = Stopwatch.GetTimestamp();
         }
+
+        private (FlatTriangle First, FlatTriangle Second)[] _triangles = []; // för varje sida i _faces
 
         private float _scale, _originX, _originY, _pixelsPerMeter;
         private Matrix4x4 _toScreenAxes, _fromScreenAxes; // vyns vridning medan bilden ritas, och tillbaka
@@ -224,6 +228,37 @@ namespace VerletCore
             }
             for (int i = 0; i < _solids.Count; i++)
                 Rasterize(_solids[i], i + 1, _width, from, to, _originX, _originY, _scale, _depth, _hit);
+            for (int i = 0; i < _faces.Count; i++)
+                RasterizeFace(_faces[i].Corners, _triangles[i], _solids.Count + i + 1, _width, from, to, _originX, _originY, _scale, _depth, _hit);
+        }
+
+        /// <summary>Skriver en sida i en djupbuffert, som <see cref="Rasterize"/>.</summary>
+        private static void RasterizeFace(Vector3[] corners, (FlatTriangle First, FlatTriangle Second) triangles, int id,
+                                          int width, int from, int to, float ox, float oy, float scale, float[] depth, int[]? hit)
+        {
+            float left = float.MaxValue, right = float.MinValue, top = float.MaxValue, bottom = float.MinValue;
+            foreach (var c in corners)
+            {
+                (left, right) = (MathF.Min(left, ox + c.X * scale), MathF.Max(right, ox + c.X * scale));
+                (top, bottom) = (MathF.Min(top, oy - c.Y * scale), MathF.Max(bottom, oy - c.Y * scale));
+            }
+            if (!(right >= 0f && left < width && bottom >= from && top < to)) return;
+            int x0 = (int)MathF.Max(0f, left), x1 = (int)MathF.Min(width, right + 1f);
+            int y0 = (int)MathF.Max(from, top), y1 = (int)MathF.Min(to, bottom + 1f);
+            Fill(triangles.First);
+            Fill(triangles.Second);
+
+            void Fill(in FlatTriangle triangle)
+            {
+                if (!triangle.Visible) return;
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++)
+                    {
+                        if (!triangle.Contains((x + 0.5f - ox) / scale, (oy - y - 0.5f) / scale, out _, out _, out float z)) continue;
+                        int p = y * width + x;
+                        if (z > depth[p]) { depth[p] = z; if (hit != null) hit[p] = id; }
+                    }
+            }
         }
 
         /// <summary>
@@ -296,10 +331,12 @@ namespace VerletCore
             (_shadowX, _shadowY, _shadowScale, _shadowOriginX, _shadowOriginY, _shadowBias) = (frame.X, frame.Y, frame.Scale, frame.OriginX, frame.OriginY, frame.Bias);
             Vector3 ToLight(Vector3 p) => new(Vector3.Dot(p, _shadowX), Vector3.Dot(p, _shadowY), Vector3.Dot(p, _light));
             var casters = _solids.Where(s => s.Shadow).Select(s => s with { A = ToLight(s.A), B = ToLight(s.B) }).ToArray();
+            var faces = _faces.Select(f => f.Corners.Select(ToLight).ToArray()).Select(c => (Corners: c, Triangles: SideShape.Triangles(c))).ToArray();
             Bands(ShadowSize, (from, to) =>
             {
                 Array.Fill(_shadow, float.NegativeInfinity, from * ShadowSize, (to - from) * ShadowSize);
                 foreach (var s in casters) Rasterize(s, 0, ShadowSize, from, to, _shadowOriginX, _shadowOriginY, _shadowScale, _shadow, null);
+                foreach (var f in faces) RasterizeFace(f.Corners, f.Triangles, 0, ShadowSize, from, to, _shadowOriginX, _shadowOriginY, _shadowScale, _shadow, null);
             });
         }
 
@@ -343,7 +380,7 @@ namespace VerletCore
                         continue;
                     }
                     var point = new Vector3((x + 0.5f - _originX) / _scale, (_originY - y - 0.5f) / _scale, _depth[p]);
-                    _pixels[p] = ShadeSolid(_solids[hit - 1], point);
+                    _pixels[p] = hit <= _solids.Count ? ShadeSolid(_solids[hit - 1], point) : ShadeFace(hit - 1 - _solids.Count, point);
                 }
             }
         }
@@ -379,6 +416,34 @@ namespace VerletCore
             }
         }
 
+        /// <summary>
+        /// En sida: bilden är fäst i hörnen, och ytan är platt i var och en av de två trianglarna. En markerad är gulaktig, som en cylinder.
+        /// </summary>
+        private int ShadeFace(int index, Vector3 point)
+        {
+            var face = _faces[index];
+            var (first, second) = _triangles[index];
+            bool inFirst = first.Contains(point.X, point.Y, out float b, out float c, out float z);
+            bool useFirst = inFirst && !(second.Contains(point.X, point.Y, out float b2, out float c2, out float z2) && z2 > z);
+            if (!useFirst) second.Contains(point.X, point.Y, out b, out c, out _);
+            var triangle = useFirst ? first : second;
+            var surface = face.Color;
+            if (face.Texture is { } texture)
+            {
+                // Bildens hörn: A är (0, 0), och B och C är (1, 0) och (1, 1) i den första triangeln, (1, 1) och (0, 1) i den andra.
+                Vector2 At(float b, float c) => useFirst ? new Vector2(b + c, c) : new Vector2(b, b + c);
+                var size = new Vector2(texture.Width, texture.Height);
+                float dense = MathF.Max((At(triangle.Bx, triangle.Cx) * size).Length(), (At(triangle.By, triangle.Cy) * size).Length()) / _scale;
+                // En halv pixel in från kanten, så att bilden inte blandas med sin motsatta kant.
+                float level = dense > 1f ? MathF.Pow(2f, MathF.Floor(MathF.Log2(dense) + 0.5f)) : 1f;
+                var edge = Vector2.Min(new Vector2(0.5f), new Vector2(0.5f * level) / size);
+                var at = Vector2.Clamp(At(b, c), edge, Vector2.One - edge);
+                surface = texture.At(at.X, at.Y, dense);
+                if (face.Selected) surface = Vector3.Lerp(surface, face.Color, 0.35f);
+            }
+            return Lit(surface, triangle.Normal, point);
+        }
+
         private int ShadeSolid(in Solid s, Vector3 point)
         {
             Vector3 normal, surface = s.Color;
@@ -406,7 +471,12 @@ namespace VerletCore
                 }
             }
             normal = Vector3.Normalize(normal);
-            var color = s.Grid ? Vector3.Lerp(surface, GridColor, GridAt(normal, s.RadiusA * _scale)) : surface;
+            return Lit(s.Grid ? Vector3.Lerp(surface, GridColor, GridAt(normal, s.RadiusA * _scale)) : surface, normal, point);
+        }
+
+        /// <summary>Färgen på en yta med färgen <paramref name="color"/>, med ljus och skugga.</summary>
+        private int Lit(Vector3 color, Vector3 normal, Vector3 point)
+        {
             float facing = Vector3.Dot(normal, _light);
             float light = facing > 0f ? facing * LightAt(point, normal) : 0f;
             // Himmelsljus uppifrån, ett svagt ljus från betraktaren, och en blänkande punkt.

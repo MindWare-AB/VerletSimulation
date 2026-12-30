@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace VerletCore
 {
-    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint.</summary>
+    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint, och för plan en Verlet och de fyra hörnen i en sida.</summary>
     public class SceneConstraint : ITextured
     {
         /// <summary>
@@ -19,9 +19,22 @@ namespace VerletCore
         public int A { get; set; }
         public int B { get; set; }
 
-        /// <summary>Avståndet i meter för fast avstånd; används inte för de andra typerna.</summary>
+        /// <summary>
+        /// Avståndet i meter för fast avstånd, och för plan, där det är positivt på sidans utsida och negativt på dess insida; används inte för de andra typerna.
+        /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? Distance { get; set; }
+
+        /// <summary>
+        /// Hörnen i sidan som ett plan gäller, i samma ordning som i sidan (SceneSide.Corners); används inte för de andra typerna. Tas sidan bort
+        /// försvinner constrainten, se <see cref="Scene.DropBrokenPlanes"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<int>? Corners { get; set; }
+
+        /// <summary>Sant om avståndet för ett plan är det minsta tillåtna, så att Verleten får vara längre bort; används inte för de andra typerna.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool AtLeast { get; set; }
 
         /// <summary>
         /// Sant om ett fast avstånd är olåst: Constraint > Iterate i VerletEditor bryr sig då inte om dess längd, utan ger det den längd
@@ -99,6 +112,8 @@ namespace VerletCore
             A = map(A),
             B = map(B),
             Distance = Distance,
+            Corners = Corners?.Select(map).ToList(),
+            AtLeast = AtLeast,
             Unlocked = Unlocked,
             Texture = Texture,
             Joint = Joint is int joint ? map(joint) : null,
@@ -120,12 +135,21 @@ namespace VerletCore
         {
             A = map(A);
             B = map(B);
+            Corners = Corners?.Select(map).ToList();
             if (Joint is int joint) Joint = map(joint);
             if (Twist is { } t) (t.Origin, t.Left, t.Right) = (map(t.Origin), map(t.Left), map(t.Right));
             Joints = Joints?.ToDictionary(kv => kv.Key, kv => map(kv.Value));
         }
 
-        public bool Involves(int id) => A == id || B == id || Joint == id;
+        public bool Involves(int id) => A == id || B == id || Joint == id || Corners?.Contains(id) == true;
+
+        /// <summary>
+        /// Dit strecket från A ritas: B:s mitt <paramref name="b"/>, eller för ett plan punkten i planet mitt för A.
+        /// </summary>
+        public Vector3 LineEnd(Vector3 a, Vector3 b, Func<int, Vector3?> positionOf) =>
+            Type == SceneConstraintType.Plane && Corners is { Count: SceneSide.CornerCount } c
+            && positionOf(c[0]) is { } p0 && positionOf(c[1]) is { } p1 && positionOf(c[2]) is { } p2 && positionOf(c[3]) is { } p3
+                ? PlaneConstraint.Measure(a, p0, p1, p2, p3).foot : b;
 
         public bool Connects(int a, int b) => (A == a && B == b) || (A == b && B == a);
     }

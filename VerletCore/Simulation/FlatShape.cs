@@ -53,9 +53,13 @@ namespace VerletCore
             Verlets(scene.Verlets.Where(v => v.Parent != null && !composites.Contains(v.Id)));
             foreach (var v in outer) Ring(v, width * 1.5f);
 
+            foreach (var (_, corners) in SideShape.Of(scene, view.PositionOf))
+                for (int i = 0; i < corners.Length; i++)
+                    shapes.Add(FlatShape.Line(ToScreen(Turned(corners[i])), ToScreen(Turned(corners[(i + 1) % corners.Length])), width, ColorScheme.Side));
+
             foreach (var c in scene.Constraints)
                 if (c.Type != SceneConstraintType.Angle && view.IsVisible(c) && at.TryGetValue(c.A, out var a) && at.TryGetValue(c.B, out var b))
-                    shapes.Add(FlatShape.Line(ToScreen(a), ToScreen(b), width, ColorScheme.ColorOf(c.Type)));
+                    shapes.Add(FlatShape.Line(ToScreen(a), ToScreen(c.LineEnd(a, b, id => at.TryGetValue(id, out var p) ? p : null)), width, ColorScheme.ColorOf(c.Type)));
             return shapes;
 
             // Behållare först, de största längst bak, och sedan de andra, de närmaste sist.

@@ -24,7 +24,7 @@ public static class SceneTools
     }
 
     /// <summary>
-    /// Lägger till en kopia av en Verlet, med allt inuti den och alla deras constraints, på samma plats som originalet.
+    /// Lägger till en kopia av en Verlet, med allt inuti den och alla deras constraints och sidor, på samma plats som originalet.
     /// Constraints mot andra Verlets, till exempel att den ska vara inuti skålen, gäller också kopian. Returnerar kopian.
     /// </summary>
     public static SceneVerlet Copy(this Scene scene, SceneVerlet verlet)
@@ -43,6 +43,8 @@ public static class SceneTools
         foreach (var original in originals)
             if (original.Parent is int parent) copyOf[original.Id].Parent = Map(parent);
         scene.Constraints.AddRange(scene.Constraints.Where(c => copyOf.Keys.Any(c.Involves)).Select(c => c.CopyFor(Map)).ToList());
+        scene.Sides.AddRange(scene.Sides.Where(s => s.Corners.All(copyOf.ContainsKey)).Select(s => s.CopyFor(Map)).ToList());
+        scene.DropBrokenPlanes(); // en kopia av bara några av en sidas hörn har ingen egen sida
         return copyOf[verlet.Id];
     }
 

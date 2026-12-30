@@ -1,0 +1,115 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1,
+    "halfExtent": 8.283857,
+    "centerX": -0.0073344684,
+    "centerY": 0.0035565454,
+    "yaw": 1.5119962,
+    "pitch": -1.0639964
+  },
+  "verlets": [
+    {
+      "id": 5,
+      "x": -0.0056447997,
+      "y": 0.0025385094,
+      "z": -0.0070148692,
+      "radius": 0.8618751,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 4,
+      "x": -0.0056447997,
+      "y": 0.0025385094,
+      "z": -0.0070148692,
+      "radius": 0.8618751,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 5,
+      "texture": "football"
+    },
+    {
+      "id": 1,
+      "x": -0.23770356,
+      "y": 0.39365155,
+      "z": 0.07365598,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 2,
+      "x": 0.42788935,
+      "y": 0.0197509,
+      "z": -0.16538309,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 3,
+      "x": -0.20710492,
+      "y": -0.40575808,
+      "z": 0.07067706,
+      "radius": 0.4,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "type": "distance",
+      "a": 1,
+      "b": 2,
+      "distance": 0.8
+    },
+    {
+      "id": 2,
+      "type": "distance",
+      "a": 1,
+      "b": 3,
+      "distance": 0.8
+    },
+    {
+      "id": 3,
+      "type": "distance",
+      "a": 2,
+      "b": 3,
+      "distance": 0.8
+    },
+    {
+      "id": 4,
+      "type": "inside",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "id": 5,
+      "type": "inside",
+      "a": 2,
+      "b": 4
+    },
+    {
+      "id": 6,
+      "type": "inside",
+      "a": 3,
+      "b": 4
+    },
+    {
+      "type": "inside",
+      "a": 4,
+      "b": 5
+    }
+  ]
+}

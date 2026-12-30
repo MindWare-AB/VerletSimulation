@@ -73,6 +73,7 @@ namespace VerletEditor
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showAngleMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            showPlaneMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             hScrollBar.ValueChanged += (_, _) => ApplyScroll();
             vScrollBar.ValueChanged += (_, _) => ApplyScroll();
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
@@ -88,7 +89,7 @@ namespace VerletEditor
 
             addVerletMenuItem.Click += (_, _) => sceneView.BeginAddVerlet();
             addFromFileMenuItem.Click += (_, _) => AddFromFileWithDialog();
-            removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false);
+            removeVerletMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: true, constraints: false, sides: false);
             duplicateVerletMenuItem.Click += (_, _) => sceneView.DuplicateSelected();
             // Tangenterna Ctrl+X, Ctrl+C och Ctrl+V hanteras av vyn, se SceneMouseInput.
             cutVerletMenuItem.Click += (_, _) => sceneView.CutSelected();
@@ -116,7 +117,13 @@ namespace VerletEditor
             addInsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Inside);
             addOutsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Outside);
             addAngleMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Angle);
-            removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true);
+            addPlaneMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Plane);
+            removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true, sides: false);
+            addSideMenuItem.Click += (_, _) => sceneView.AddSides();
+            removeSideMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: false, sides: true);
+            selectAllSidesMenuItem.Click += (_, _) => sceneView.SelectAllSides();
+            deselectAllSidesMenuItem.Click += (_, _) => sceneView.DeselectAllSides();
+            sideMenu.DropDownOpening += (_, _) => UpdateMenus();
             verletMenu.DropDownOpening += (_, _) => UpdateMenus();
             constraintMenu.DropDownOpening += (_, _) => UpdateMenus();
             viewMenu.DropDownOpening += (_, _) => UpdateMenus();
@@ -267,6 +274,7 @@ namespace VerletEditor
             showInsideMenuItem.Checked = false; // inuti, utanför och vinklar visas bara när man väljer det
             showOutsideMenuItem.Checked = false;
             showAngleMenuItem.Checked = false;
+            showPlaneMenuItem.Checked = false;
             _updatingControls = false;
             UpdateVisibleTypes();
 
@@ -300,6 +308,7 @@ namespace VerletEditor
             if (showInsideMenuItem.Checked) visible.Add(SceneConstraintType.Inside);
             if (showOutsideMenuItem.Checked) visible.Add(SceneConstraintType.Outside);
             if (showAngleMenuItem.Checked) visible.Add(SceneConstraintType.Angle);
+            if (showPlaneMenuItem.Checked) visible.Add(SceneConstraintType.Plane);
             sceneView.Invalidate();
         }
 
@@ -446,11 +455,13 @@ namespace VerletEditor
 
         /// <summary>
         /// File > Retargeting: gör om den markerade kroppen så att den ser ut som den i <see cref="RetargetingModel"/>, se
-        /// <see cref="SceneView.Retarget"/>. Finns inte filen i VerletData får man välja en annan scen med en kropp.
+        /// <see cref="SceneView.Retarget"/>. Finns inte filen i VerletData eller en mapp i den får man välja en annan scen med en kropp.
         /// </summary>
         private void Retarget()
         {
             string folder = DataFolder.Find(DataFolder.Scenes) ?? "", path = SceneFileName.In(folder, RetargetingModel);
+            if (!File.Exists(path) && folder != ""
+                && Directory.EnumerateFiles(folder, Path.GetFileName(path), SearchOption.AllDirectories).FirstOrDefault() is { } found) path = found;
             if (!File.Exists(path))
             {
                 using var ask = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = $"{Path.GetFileName(path)} finns inte: välj scenen med kroppen som är förebild", InitialDirectory = folder };
@@ -611,7 +622,7 @@ namespace VerletEditor
         [
             (selectDistanceMenuItem, SceneConstraintType.Distance), (selectInsideMenuItem, SceneConstraintType.Inside),
             (selectOutsideMenuItem, SceneConstraintType.Outside), (selectAngleMenuItem, SceneConstraintType.Angle),
-            (selectMotionMenuItem, SceneConstraintType.Motion)
+            (selectPlaneMenuItem, SceneConstraintType.Plane), (selectMotionMenuItem, SceneConstraintType.Motion)
         ];
 
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
@@ -641,6 +652,10 @@ namespace VerletEditor
             renumberConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             addConstraintMenuItem.Enabled = _scene.Verlets.Count >= 2;
+            addSideMenuItem.Enabled = _scene.Verlets.Count >= SceneSide.CornerCount;
+            removeSideMenuItem.Enabled = sceneView.SelectedSides.Count > 0;
+            deselectAllSidesMenuItem.Enabled = sceneView.SelectedSides.Count > 0;
+            selectAllSidesMenuItem.Enabled = _scene.Sides.Count > 0;
         }
 
         // ---- Markering ----
@@ -652,6 +667,7 @@ namespace VerletEditor
         private void UpdatePanel()
         {
             _scene.NumberConstraints(); // nya constraints, och de i en fil från en äldre version, har inget nummer än
+            _scene.NumberSides();
             UpdatePropertyGrid();
             UpdateVerletTree();
             UpdateMenus();
@@ -667,6 +683,7 @@ namespace VerletEditor
             SceneConstraintType.Inside => "Inside",
             SceneConstraintType.Outside => "Outside",
             SceneConstraintType.Angle => "Angle",
+            SceneConstraintType.Plane => "Plane",
             _ => "Motion"
         };
 
@@ -674,12 +691,19 @@ namespace VerletEditor
         /// Rubriken överst i egenskapsfönstret. För Verlets "Verlet" och id, t.ex. "Verlet 12", eller hur många när de
         /// är flera; id visas här i stället för som en rad bland egenskaperna. För constraints typen, t.ex. "Fixed"
         /// eller "Angle", och hur många när de är flera; inte heller typen är en rad bland egenskaperna. Rubriken döljs
-        /// när inget är markerat, och när både Verlets och constraints är markerade, eftersom fönstret då är tomt.
+        /// när inget är markerat, och när olika sorter, som både Verlets och constraints, är markerade, eftersom fönstret då är tomt.
         /// </summary>
         private void UpdatePropertyHeading()
         {
             var verlets = sceneView.SelectedVerlets;
             var constraints = sceneView.SelectedConstraints;
+            var sides = sceneView.SelectedSides;
+            if (sides.Count > 0)
+            {
+                propertyHeading.Text = sides.Count == 1 ? $"Side {sides[0].Id}" : $"Sides ({sides.Count} markerade)";
+                propertyHeading.Visible = verlets.Count == 0 && constraints.Count == 0;
+                return;
+            }
             if (verlets.Count > 0 && constraints.Count == 0)
             {
                 propertyHeading.Text = verlets.Count == 1 ? $"Verlet {verlets.First().Id}" : $"Verlets ({verlets.Count} markerade)";
@@ -708,7 +732,7 @@ namespace VerletEditor
         /// </summary>
         private void UpdatePropertyGrid()
         {
-            object[] selection = [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints];
+            object[] selection = [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints, .. sceneView.SelectedSides];
             UpdatePropertyHeading();
 
             if (_gridSelection != null && selection.SequenceEqual(_gridSelection))
@@ -725,6 +749,7 @@ namespace VerletEditor
                     SceneVerlet v => (object)new VerletProperties(v, sceneView.SetRadius),
                     SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
                     SceneConstraint c => new ConstraintProperties(c, several),
+                    SceneSide s => new SideProperties(s),
                     _ => o
                 })
                 .ToArray();

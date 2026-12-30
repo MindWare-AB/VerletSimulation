@@ -15,6 +15,7 @@ namespace VerletCore
             DistanceConstraint => SceneConstraintType.Distance,
             InsideConstraint => SceneConstraintType.Inside,
             AngleConstraint => SceneConstraintType.Angle,
+            PlaneConstraint => SceneConstraintType.Plane,
             SceneOnlyConstraint => SceneConstraintType.Motion,
             _ => SceneConstraintType.Outside
         };
