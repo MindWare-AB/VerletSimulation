@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.30
+## Nytt i version 4.31
 
-Krockarna går vidare in till Verletarna inuti, och det som når skålen studsar. Fotbollen är gemensam för alla scener, och Texture Scale ser till att bilden inte sticker ut.
+Gubbarna kan ha kläder av ytor med textur, som i DressedBowl och DressedBowl1. Verlets studsar mot varandra, de med textur har friktion, och constrainten för fast avstånd heter Distance överallt.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

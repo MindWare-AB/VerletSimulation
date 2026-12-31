@@ -2,6 +2,16 @@
 
 Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-versionen är fryst som v1.0 och 3D-versionen utan editor som v2.0.
 
+## Nytt i version 4.31
+
+- **Påklädda gubbar:** DressedBowl och DressedBowl1 är nya i mappen Body. Det är BodyBowl med en gubbe som har en väst av Surfaces, hud på lederna och ett ansikte. DressedBowl1 är en lättare version med färre Verlets och avstånd.
+- **Verlets studsar mot varandra** med 65 procent av farten kvar, också hela fotbollar.
+- **Friktion** är en egenskap för Verlets med textur.
+- **Distance** är namnet på constrainten för fast avstånd också i menyerna, egenskapsfönstret och meddelandena, där den hette Fixed.
+- **Musen:** Esc avbryter ett drag. I VerletSimulation vrider Shift och Alt det yttersta.
+- **View > Show Volume** bockas i när en volym får en textur.
+- **Koden** är städad: ett gemensamt sätt att bära med sig innehållet, studsen räknas på ett enda ställe, och det som inget använde är borttaget.
+
 ## Nytt i version 4.30
 
 - **Krockarna går vidare inåt.** Krockar två yttre Verlets jämförs det som är inuti dem, tills tomma Verlets stöter i varandra. Också mot skålen, ytor och volymer räknas bara de inre, så en grupp vrids och tumlar när den landar.
@@ -277,7 +287,7 @@ Data/
     MotionData/              07.asf, 07_01.amc
     VerletEditor/            Colors.verlet, Kub.verlet, Kvadrat.verlet
         Ball/                Ball, BallBowl, FootBall, FootBallBowl, Surface och Volume (verlet)
-        Body/                BodyBowl och Human (verlet)
+        Body/                BodyBowl, DressedBowl, DressedBowl1 och Human (verlet)
     VerletSimulation/        BallBowl, BodyBowl och FootBallBowl (scen)
     TextureData/             skin_human_pale-1024.png, !skin_human_warm-1024.png,
                              !skin_joint-1024.png, brown_leather_albedo_1k.jpg,
@@ -391,6 +401,9 @@ En yta (Surface) och en volym (Volume), båda SceneFigure, är till för att lä
 - **I 3D** ritas trianglarna (FlatTriangle) med samma ljus och skugga som det andra. Processorn och grafikkortet räknar likadant. Utan bild är en Surface ljusblå (ColorScheme.SurfaceFigure) och en Volume ljusgrön (ColorScheme.VolumeFigure). Gult är bara det som är markerat, också för dem. Ligger en Surface på en av trianglarna i en Volume ritas bara ytan där. Ligger hörnen i en Verlet som inte är genomskinlig (Transparent False) syns de inte.
 - **Ett fast avstånd längs en kant** på en Surface eller Volume ritas i 3D som en tunn tråd i stället för en cylinder, eftersom cylindrarna annars täcker nästan hela ytan, som i 3verlets. Har det en egen bild är det fortfarande en cylinder.
 - **I 2D** är en Surface fylld med halvgenomskinligt ljusblått och en Volume med lika genomskinligt ljusgrönt (ColorScheme.FillOf), så att de syns utan att dölja det bakom och inuti, och har kanter i samma färg. Av en Volume fylls bara de trianglar som är vända mot betraktaren (FigureShape.FacingTriangles), så att den är lika tät överallt. En vald är gul och tätare, med gula kanter ovanpå constraints. Ytor ritas ovanpå volymer. En bild syns bara i 3D.
+- **En påklädd gubbe** finns i DressedBowl.verlet, som är BodyBowl med samma skål, boll och gång. Bålen är en väst av 32 Surfaces med lädertexturen, mellan 18 små Verlets i tre ringar: vid axlarna, bröstet och höfterna. Varje sådan Verlet väger 0,05 kg och hålls på plats av fasta avstånd till båda axlarna och båda höfterna, och ringarnas fram- och baksida av fasta avstånd mellan sig. Surfaces passar bättre än Volumes här, eftersom en tetraeder är för kantig. Lederna har hudtexturen, huvudet texturen head, och axlar, armbågar, höfter, knän och huvud är tjockare än i Human; fötterna är lika stora, så att gången är densamma. Under 20 till 30 sekunders gång var västen högst 5 cm ur läge. En bild tar ungefär 50 % längre tid att räkna än i BodyBowl.
+- **En lättare påklädd gubbe** finns i DressedBowl1.verlet. Västen är 20 Surfaces mellan bara 8 egna Verlets, fyra vid axlarna och fyra vid höfterna, med gubbens egna axlar och höfter som hörn i sidorna. De hålls av 32 fasta avstånd i stället för 78, och var högst 4 cm ur läge under 30 sekunders gång. Bröstet är rakt i stället för välvt. En bild tar ungefär 25 % längre tid att räkna än i BodyBowl.
+- **Det som kostar** är varken texturerna eller avstånden, utan den omslutande Verleten runt gubben: TestCollisions.FollowChildren räknar ut den minsta sfären runt alla hans Verlets (SceneRoot.Enclosing) i varje varv, 80 gånger per bild. Det är ungefär hälften av räknetiden också för en gubbe utan kläder, och ökar med antalet Verlets i honom.
 - **Simuleringen påverkas inte** av dem i sig. Verlets krockar inte med en Surface eller en Volume om de inte har en constraint mot den, och en Volume håller inte sin form av sig själv; det gör fasta avstånd mellan hörnen.
 - **När en Verlet tas bort** försvinner de ytor och volymer den är hörn i. Vid Duplicate, Copy, Paste, Add..., Import och SceneTools.Copy följer de med om alla hörnen gör det.
 
