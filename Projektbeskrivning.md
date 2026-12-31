@@ -2,6 +2,18 @@
 
 Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-versionen är fryst som v1.0 och 3D-versionen utan editor som v2.0.
 
+## Nytt i version 4.30
+
+- **Krockarna går vidare inåt.** Krockar två yttre Verlets jämförs det som är inuti dem, tills tomma Verlets stöter i varandra. Också mot skålen, ytor och volymer räknas bara de inre, så en grupp vrids och tumlar när den landar.
+- **Studs mot skålen:** det som når insidan av en fast behållare studsar med hälften av farten kvar. Gubbarna studsar inte.
+- **Texture Scale** gör klotet med texturen mindre i 3D, så att det inte sticker ut ur skålen. När en textur läggs på räknas rätt värde ut.
+- **Gemensam fotboll:** bollarna i BallBowl och FootBallBowl hämtas från FootBall.verlet i båda programmen. Ändras bollen i en scen frågar Save om den ska ändras i alla.
+- **Volume Inside och Volume Outside** håller en Verlet inuti en volym eller låter den studsa mot utsidan. En volym väljs med ett klick i bilden, är ljusgrön och syns med View > Show Volume. Constrainten Plane är borttagen.
+- **Musen:** ett drag flyttar alla sorters objekt, Shift ändrar storleken på det valda och Alt vrider det. Utan något valt vrider Alt vyn. Ett klick väljer först Verlets, sedan ytor, volymer och sist de yttre.
+- **View > Reset** ställer vyn och rutnätet som från början.
+- **Mapparna:** scenerna ligger i Data/VerletEditor och Data/VerletSimulation, och varje program börjar i sin egen. VerletSimulation sparar också där.
+- **Scenerna:** Surface och Volume är nya i mappen Ball, och 3verlets och 4verlets är borttagna.
+
 ## Nytt i version 4.29
 
 - **Surface och Volume** ersätter Side. En Surface är en triangel med tre Verlets som hörn, och en Volume är en tetraeder med fyra. De har var sin meny. Sidor i äldre filer blir två ytor var.

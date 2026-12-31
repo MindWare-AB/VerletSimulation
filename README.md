@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.29
+## Nytt i version 4.30
 
-Ytor (Surface) och volymer (Volume) ersätter sidorna. En Verlet kan studsa mot en yta, och en yta väljs med ett klick i bilden.
+Krockarna går vidare in till Verletarna inuti, och det som når skålen studsar. Fotbollen är gemensam för alla scener, och Texture Scale ser till att bilden inte sticker ut.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
