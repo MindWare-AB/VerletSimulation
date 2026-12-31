@@ -6,8 +6,13 @@ namespace VerletEditor
     {
         private readonly SceneVerlet _verlet;
 
-        // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs.
-        protected override bool IsShown(string propertyName) => !(propertyName == nameof(Mass) && _verlet.Pinned);
+        // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs. Utan textur finns inget att skala.
+        protected override bool IsShown(string propertyName) => propertyName switch
+        {
+            nameof(Mass) => !_verlet.Pinned,
+            nameof(TextureScale) => _verlet.Texture != null,
+            _ => true
+        };
 
         // Ändrar radien i editorn: bara Verletens egen, inte det som ligger inuti, se SceneComposites.SetRadius.
         private readonly Action<SceneVerlet, float>? _setRadius;
@@ -63,6 +68,15 @@ namespace VerletEditor
         {
             get => _verlet.Texture;
             set => _verlet.Texture = TextureFileEditor.Check(value);
+        }
+
+        [Category("Texture"), DisplayName("Texture Scale"), DefaultValue(1f)]
+        [Description("Hur stort klotet med bilden ritas i 3D, som andel av radien: 1 är hela och 0,5 halva. Det är Verletarna inuti som stöter i skålen, så en mindre bild sticker inte ut ur den. Visas när Verleten har en textur. Påverkar inte simuleringen.")]
+        public float TextureScale
+        {
+            get => _verlet.TextureScale ?? 1f;
+            set => _verlet.TextureScale = !(value > 0f && float.IsFinite(value)) ? throw new ArgumentOutOfRangeException(nameof(value), "Texture Scale måste vara större än 0.")
+                : value == 1f ? null : value; // hela storleken sparas inte
         }
 
         [Category("Texture"), DisplayName("Transparent")]

@@ -44,6 +44,7 @@ namespace VerletCore
                 verlet.Radius = look.Radius;
                 verlet.Color = look.Color;
                 verlet.Texture = look.Texture;
+                verlet.TextureScale = look.TextureScale;
                 verlet.Transparent = look.Transparent;
             }
             var names = ids.ToDictionary(kv => kv.Value, kv => kv.Key);

@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Alt + drag som vrider vyn, Shift + drag som ändrar storleken och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
+    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Alt + drag som vrider det markerade, Shift + drag som ändrar storleken och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
     internal sealed class SceneMouseInput
     {
         private readonly SceneView _owner;
@@ -23,17 +23,20 @@ namespace VerletEditor
 
         /// <summary>
         /// Vad en musrörelse med tangenterna ska göra: Shift ändrar storleken på de markerade Verletarna, ytorna och volymerna eller, när
-        /// inget sådant är markerat, vrider den yttersta Verleten med allt inuti, Alt och Alt + Shift vrider alltid vyn, och annars
+        /// inget sådant är markerat, vrider den yttersta Verleten med allt inuti, Alt vrider det markerade eller, när inget är markerat, vyn,
+        /// Alt + Shift vrider alltid vyn, och annars
         /// vrids den om punkten är tom. På en Verlet eller en constraint händer inget, så att vyn inte vrids medan flera markeras med
         /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift vyn. Alt med vänster knapp gör samma sak, se MouseDown.
         /// </summary>
         private bool BeginHold(Keys keys, Point at)
         {
             _turning = null;
+            _turningSelected = null;
             _heldResize = null;
             if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet) return false;
             if (keys == Keys.Shift && HasSize) return (_heldResize = BeginResize(at)) != null;
             if (keys == Keys.Shift) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
+            if (keys == Keys.Alt && !BeginTurnSelected()) return false;
             bool always = keys == Keys.Shift || ((keys & Keys.Alt) != 0 && (keys & Keys.Control) == 0);
             if (!always && _owner.HitTester.ObjectsAt(at).Count > 0) return false;
             _held = (at, RotationPivot());
@@ -57,10 +60,82 @@ namespace VerletEditor
         private SceneTurn.Target? _turning;
         private bool _turnChanged;
 
-        /// <summary>Musen har flyttats: vrider den yttersta Verleten med allt inuti, eller vyn kring <paramref name="pivot"/>.</summary>
+        /// <summary>
+        /// Det markerade som Alt och musen vrider: Verletarna som ett drag skulle flytta, se <see cref="DragTargets"/>, id för dem och allt inuti
+        /// dem, och id för dem vars rutnät och textur vrids med.
+        /// </summary>
+        private sealed record SelectedTurn(List<SceneVerlet> Verlets, HashSet<int> Contents, HashSet<int> Turned)
+        {
+            /// <summary>En ensam Verlets mitt, annars mitten av den minsta sfären runt Verletarna, eller hörnens eller ändarnas mitt.</summary>
+            internal Vector3 Center(bool spheres) => Verlets.Count == 1 ? Verlets[0].Position
+                : spheres ? SceneRoot.Enclosing(Verlets).center
+                : Verlets.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / Verlets.Count;
+        }
+
+        private SelectedTurn? _turningSelected;
+
+        // Hur långt musen har flyttats sedan Alt började vrida det markerade, och hur mycket det har vridits av det.
+        private (float dx, float dy, Quaternion turn) _selectedTurned;
+
+        /// <summary>
+        /// Alt trycks ner: det markerade ska vridas, eller vyn när inget är markerat. False om något av det markerade är låst inuti
+        /// något annat, så att inget vrids; statusraden säger varför.
+        /// </summary>
+        private bool BeginTurnSelected()
+        {
+            if (_owner.Selection.RootSelected) return true;
+            var targets = DragTargets();
+            if (_dragBlocked is { } reason)
+            {
+                _owner.SetStatusMessage(reason);
+                _dragBlocked = null;
+                return false;
+            }
+            if (targets.Count == 0) return true;
+            HashSet<int> contents = [.. targets.Select(v => v.Id), .. _owner.Composites.DescendantsOf(targets).Select(v => v.Id)];
+            _selectedTurned = (0f, 0f, Quaternion.Identity);
+            _turningSelected = new SelectedTurn(targets, contents, SceneTurn.WithoutBodies(_owner.Scene!, contents));
+            return true;
+        }
+
+        /// <summary>Vrider det markerade runt dess mitt så som vyn skulle ha vridits, med det svarta strecket från mitten till musen.</summary>
+        private void TurnSelected(SelectedTurn target, float dx, float dy, Point to)
+        {
+            if (!target.Verlets.All(_owner.Scene!.Verlets.Contains)) return; // Reset View har bytt ut scenens Verlets
+            var center = target.Center(_owner.Selection._selectedVerlets.Count > 0);
+            RotationLine = (center, to);
+            // Räknas från där vridningen började, så att den blir som vyns också när musen dras snett, och går tillbaka med musen.
+            var (startDx, startDy, before) = _selectedTurned;
+            var whole = _owner.Viewport.TurnBy(startDx + dx, startDy + dy);
+            _selectedTurned = (startDx + dx, startDy + dy, whole);
+            var turn = Quaternion.Normalize(whole * Quaternion.Conjugate(before));
+            // En omslutande Verlet följer det som vrids inuti den, som vid ett drag.
+            bool enclosed = target.Verlets.Any(v => v.Parent is int p && _owner.Scene.Find(p) is { Enclosing: true });
+            TurnContents(target.Contents, center, turn, keep: !enclosed);
+            _owner.Turn.AddOnly(target.Turned, turn);
+            _owner.Invalidate();
+        }
+
+        /// <summary>Vrider dessa Verlets runt <paramref name="center"/>, i testet om det går och annars i scenen.</summary>
+        private void TurnContents(HashSet<int> contents, Vector3 center, Quaternion turn, bool keep)
+        {
+            if (_owner.TurnInTest(contents, center, turn)) return;
+            if (!_turnChanged) _owner.RaiseDragStarted();
+            _turnChanged = true;
+            foreach (var v in _owner.Scene!.Verlets.Where(v => contents.Contains(v.Id))) v.Position = SceneTurn.Around(v.Position, center, turn);
+            _owner.PositionsChanged(keep);
+            _owner.RaiseSelectionChanged(EventArgs.Empty); // så att koordinaterna i panelen följer med
+        }
+
+        /// <summary>Musen har flyttats: vrider det markerade, den yttersta Verleten med allt inuti, eller vyn kring <paramref name="pivot"/>.</summary>
         private void Rotate(Point from, Point to, Vector3 pivot)
         {
             float dx = to.X - from.X, dy = to.Y - from.Y;
+            if (_turningSelected is { } selected)
+            {
+                TurnSelected(selected, dx, dy, to);
+                return;
+            }
             if (_turning is not { } target)
             {
                 RotationLine = (pivot, to);
@@ -70,14 +145,7 @@ namespace VerletEditor
             if (!_owner.Scene!.Verlets.Contains(target.Outer)) return; // Reset View har bytt ut scenens Verlets
             var center = target.Outer.Position;
             var turn = SceneTurn.ByMouse(new EditorScene3D(_owner), dx, dy);
-            if (!_owner.TurnInTest(target.Contents, center, turn))
-            {
-                if (!_turnChanged) _owner.RaiseDragStarted();
-                _turnChanged = true;
-                foreach (var v in _owner.Scene.Verlets.Where(v => target.Contents.Contains(v.Id))) v.Position = SceneTurn.Around(v.Position, center, turn);
-                _owner.PositionsChanged(keep: true);
-                _owner.RaiseSelectionChanged(EventArgs.Empty); // så att koordinaterna i panelen följer med
-            }
+            TurnContents(target.Contents, center, turn, keep: true);
             _owner.Turn.Add(target.Turned, center, turn);
             _owner.Invalidate();
         }
@@ -95,6 +163,7 @@ namespace VerletEditor
         private void EndRotate()
         {
             _turning = null;
+            _turningSelected = null;
             HideRotationLine();
             _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
             if (!_turnChanged) return;
@@ -269,9 +338,10 @@ namespace VerletEditor
             bool alt = (Control.ModifierKeys & Keys.Alt) != 0;
             _altClick = false;
             _turning = null;
+            _turningSelected = null;
 
-            // Alt + drag vrider alltid vyn, vad som än ligger under pekaren, så att det går även när en Verlet fyller
-            // hela vyn. Inget markeras, avmarkeras, placeras eller flyttas. Dras inte musen är det ett Alt-klick, som
+            // Alt + drag vrider det markerade, vad som än ligger under pekaren, och vyn när inget är markerat eller med Alt + Shift, så
+            // att det går även när en Verlet fyller hela vyn. Inget markeras, avmarkeras, placeras eller flyttas. Dras inte musen är det ett Alt-klick, som
             // görs när knappen släpps, se AltClick.
             if (alt && !ctrl)
             {
@@ -285,7 +355,7 @@ namespace VerletEditor
                 _rotated = false;
                 _clearOnClick = false;
                 _mouseDownAt = e.Location;
-                _rotate = (e.Location, RotationPivot());
+                _rotate = shift || !_altClick || BeginTurnSelected() ? (e.Location, RotationPivot()) : null;
                 return;
             }
 

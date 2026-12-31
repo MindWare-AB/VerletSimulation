@@ -4,55 +4,44 @@ using System.Reflection;
 namespace VerletCore
 {
     /// <summary>
-    /// Kollisioner i testsimuleringen under File > Import Motion. En scen från editorn har inga constraints för
-    /// utanför mellan alla par, som scenen med 100 bollar har, så utan det här kolliderar
-    /// ingenting. Kollisionerna hanteras i två steg:
+    /// Kollisionerna i en simulering, i Test > Iterate i VerletEditor och i VerletSimulation. En scen har oftast inga constraints för
+    /// utanför mellan sina Verlets, så utan det här går de rakt igenom varandra.
     ///
-    /// 1. Kropparna på översta nivån, vanliga Verlets och sammansatta Verlets, jämförs med sina yttre
-    ///    sfärer: en sammansatt Verlets ring och en vanlig Verlets eget klot.
-    /// 2. Överlappar två kroppar kolliderar deras Verlets parvis, de inre Verlets i en sammansatt och
-    ///    en vanlig Verlet själv, med samma constraint för utanför som i 100-bollarsscenen.
+    /// Verlets som ligger i samma Verlet, eller på översta nivån, krockar med varandra. En Verlet med något inuti sig är bara en första,
+    /// snabb kontroll: överlappar två inte händer ingenting, och annars jämförs det som är inuti dem, nivå för nivå, tills det är
+    /// tomma Verlets som stöter i varandra. Den yttre stöter alltså aldrig själv i något, vare sig den har en textur eller inte. Det gäller
+    /// också constraints för inuti, utanför, yta och volym: en boll av flera Verlets i en skål stannar när en av dem når skålen.
     ///
-    /// Par som redan har en constraint mellan sig hoppas över, liksom kroppar där den ena ska vara
-    /// inuti den andra, t.ex. bollar i skålen. Tunga Verlets flyttas aldrig, eftersom deras inversa massa är 0.
+    /// Par som har en egen constraint mellan sig hoppas över, liksom par där den ena ska vara inuti den andra. Tunga Verlets flyttas
+    /// aldrig, eftersom deras inversa massa är 0.
     ///
-    /// En sammansatt Verlets ring följer med sina inre Verlets: i simuleringen är ringen tung, så att
-    /// gravitationen inte drar i den, och efter varje kollisionsvarv flyttas den till den minsta sfären
-    /// runt sina inre, och de inres constraints inuti mot sin egen ring tas bort. En constraint mellan ringen och
-    /// något utanför den, t.ex. att en boll ska vara inuti skålen, gäller ringen själv och flyttar den och dess inre
-    /// lika mycket, som en kropp. Undantaget är en omslutande Verlet runt en kropp: där gäller inuti och utanför var
-    /// och en av lederna, så att fötterna når golvet. En ring som är tung i scenen rör sig aldrig.
+    /// Två omslutande Verlets, alltså två gubbar, krockar med lederna och delarna mellan dem, se LimbCollisions. Delarna i samma gubbe
+    /// krockar inte med varandra.
     ///
-    /// En omslutande Verlet, ringen som editorn lägger runt en inläst kropp, kolliderar med andra omslutande Verlets
-    /// som ett klot: i steg 2 stöter de två ringarna i varandra i stället för sina leder, och var och en tar med sig
-    /// sin kropp lika långt som den knuffas. I VerletSimulation (bodiesTouch) är det i stället lederna och delarna mellan dem, se LimbCollisions, som stöter i varandra
-    /// också mellan två kroppar, så att de kan få kontakt; ringarna får då överlappa. Mot allt annat kolliderar kroppens leder som vanligt. En omslutande
-    /// Verlet får också sin radie efter kroppens ställning, så att hela kroppen alltid ligger inuti den.
+    /// En sammansatt Verlets ring följer med sina inre Verlets: i simuleringen är ringen tung, så att gravitationen inte drar i den, och
+    /// efter varje kollisionsvarv flyttas den till den minsta sfären runt sina inre. De inres constraints inuti mot sin egen ring tas bort.
+    /// Ett fast avstånd till ringen från något utanför den flyttar ringen och dess inre lika mycket. En ring som är tung i scenen rör sig
+    /// aldrig och är en fast behållare, som skålen. En omslutande Verlet får också sin radie efter kroppens ställning.
     /// </summary>
     public sealed partial class TestCollisions : Constraint
     {
-        private readonly List<Body> _bodies;
+        private readonly List<(Body A, Body B)> _pairs; // de som kan krocka: alla par på översta nivån, och i varje Verlet med något inuti
         private readonly List<Composite> _composites; // de innersta först, så att en yttre ring följer inre ringar
         private readonly Dictionary<Verlet, int> _index;
         private readonly HashSet<(int, int)> _constrained;
         private readonly HashSet<(int, int)> _nested;
-        private readonly Dictionary<(int, int), OutsideConstraint> _contacts = new();
-        private readonly bool _bodiesTouch;
         private readonly Simulation _simulation;
-        private readonly Dictionary<(int, int), LimbCollisions> _limbs = []; // för varje par av kroppar som har varit nära varandra
-        private readonly Dictionary<Verlet, Composite> _enclosing; // de omslutande Verlets, efter sin ring
+        private readonly Dictionary<(int, int), LimbCollisions> _limbs = []; // för varje par av gubbar eller tomma Verlets som har varit nära varandra
 
-        private TestCollisions(Verlet any, List<Body> bodies, List<Composite> composites, Dictionary<Verlet, int> index,
-                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested, bool bodiesTouch, Simulation simulation) : base(any, any)
+        private TestCollisions(Verlet any, List<(Body A, Body B)> pairs, List<Composite> composites, Dictionary<Verlet, int> index,
+                               HashSet<(int, int)> constrained, HashSet<(int, int)> nested, Simulation simulation) : base(any, any)
         {
             _simulation = simulation;
-            _bodiesTouch = bodiesTouch;
             _index = index;
-            _bodies = bodies;
+            _pairs = pairs;
             _composites = composites;
             _constrained = constrained;
             _nested = nested;
-            _enclosing = composites.Where(c => c.Enclosing).ToDictionary(c => c.Ring);
         }
 
         /// <summary>
@@ -70,9 +59,8 @@ namespace VerletCore
         /// <summary>
         /// Lägger till kollisionerna i en simulering som just har byggts ur <paramref name="scene"/> med SceneBuilder,
         /// så att dess Verlets ligger i samma ordning som scenens. Returnerar false om de inte stämmer med scenen.
-        /// Med <paramref name="bodiesTouch"/> krockar två kroppar med sina leder, armar, ben och bål i stället för med sina omslutande Verlets.
         /// </summary>
-        public static bool Install(Simulation simulation, Scene scene, bool bodiesTouch = false)
+        public static bool Install(Simulation simulation, Scene scene)
         {
             var verlets = simulation.Verlets;
             if (verlets.Count != scene.Verlets.Count || verlets.Count == 0) return false;
@@ -93,7 +81,6 @@ namespace VerletCore
                 return result;
             }
             int Depth(Verlet v) { int d = 0; while (parentOf.TryGetValue(v, out var p) && d < verlets.Count) { v = p; d++; } return d; }
-            Verlet Top(Verlet v) { int d = 0; while (parentOf.TryGetValue(v, out var p) && d < verlets.Count) { v = p; d++; } return v; }
 
             // Sammansatta Verlets: ringen blir tung i simuleringen och följer sina inre.
             var pinnedInScene = scene.Verlets.Where(v => v.Pinned).Select(v => byId[v.Id]).ToHashSet();
@@ -109,37 +96,44 @@ namespace VerletCore
                 .ToList();
             foreach (var composite in composites) composite.Ring.IsPinned = true;
 
-            // Kropparna på översta nivån.
-            var bodies = verlets.Where(v => !parentOf.ContainsKey(v)).Select(v =>
+            // Det som krockar, nivå för nivå. Lederna i en gubbe är en grupp utan krockar inbördes.
+            Body BodyOf(Verlet v)
             {
-                var members = DescendantsOf(v).Append(v).ToHashSet();
-                var leaves = members.Where(m => !childrenOf.ContainsKey(m)).ToList();
+                var inner = childrenOf.TryGetValue(v, out var children) ? children.Select(BodyOf).ToList() : [];
                 var parts = new List<Limb>();
-                if (bodiesTouch && enclosing.Contains(v))
+                if (enclosing.Contains(v))
                 {
-                    parts.AddRange(leaves.Select(leaf => new Limb(leaf, leaf)));
+                    var members = DescendantsOf(v).Where(m => !childrenOf.ContainsKey(m)).ToHashSet();
+                    parts.AddRange(members.Select(leaf => new Limb(leaf, leaf)));
                     parts.AddRange(simulation.Constraints.OfType<DistanceConstraint>()
-                        .Where(c => c.A != c.B && members.Contains(c.A) && members.Contains(c.B) && !childrenOf.ContainsKey(c.A) && !childrenOf.ContainsKey(c.B))
-                        .Select(c => new Limb(c.A, c.B)));
+                        .Where(c => c.A != c.B && members.Contains(c.A) && members.Contains(c.B)).Select(c => new Limb(c.A, c.B)));
                 }
-                return new Body(v, leaves, members, parts);
-            }).ToList();
+                return new Body(v, inner, parts, inner.Count > 0 ? [.. inner.SelectMany(b => b.Leaves)] : [v]);
+            }
+            var groups = new List<List<Body>>();
+            void AddGroup(List<Body> group)
+            {
+                if (group.Count > 1) groups.Add(group);
+                foreach (var body in group)
+                    if (body.Parts.Count == 0 && body.Inner.Count > 0) AddGroup(body.Inner);
+            }
+            AddGroup([.. verlets.Where(v => !parentOf.ContainsKey(v)).Select(BodyOf)]);
 
             // Ringen är ett skal som följer sina inre Verlets. Därför, i testsimuleringen:
             //  - De inre Verlets constraints för inuti mot sin egen ring tas bort. De hålls ihop av sina egna
             //    constraints, och ringen flyttas efter dem. Annars drar den stillastående ringen tillbaka
             //    dem vid varje rörelse åt sidan, och den sammansatta Verleten bromsas.
-            //  - En constraint mellan ringen och en Verlet utanför den, t.ex. inuti skålen, gäller ringen och flyttar
-            //    hela den sammansatta Verleten, så att en boll aldrig sticker ut ur skålen.
-            //  - Är ringen en omslutande Verlet runt en kropp gäller inuti och utanför i stället var och en av lederna.
-            //    Annars stannar kroppen när ringen når skålen, med fötterna i luften.
+            //  - Constraints för inuti, utanför, yta och volym mellan ringen och något utanför den gäller i stället var och en av de
+            //    tomma Verletarna inuti. Annars stannar en gubbe när ringen når skålen, med fötterna i luften, och en boll av flera
+            //    Verlets faller som en sten utan att vridas av det den träffar.
+            //  - Ett fast avstånd till ringen flyttar ringen med allt inuti.
             var compositeOf = composites.ToDictionary(c => c.Ring);
-            List<Verlet> LeavesOf(Verlet v) => compositeOf.TryGetValue(v, out var comp)
-                ? comp.Descendants.Where(d => !childrenOf.ContainsKey(d)).ToList()
+            // Det som stöter i omvärlden för en Verlet: de tomma inuti den, på alla nivåer, och annars den själv. En fast behållare är sig själv.
+            List<Verlet> TouchingOf(Verlet v) => compositeOf.TryGetValue(v, out var comp) && !comp.PinnedInScene
+                ? [.. comp.Children.SelectMany(TouchingOf)]
                 : [v];
-            // Det som stöter i omvärlden för en Verlet: lederna i en kropp, annars den själv.
-            List<Verlet> TouchingOf(Verlet v) => compositeOf.TryGetValue(v, out var comp) && comp.Enclosing ? LeavesOf(v) : [v];
             List<Composite> RingsAmong(params Verlet[] some) => some.Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
+            var separate = new HashSet<(int, int)>(); // par vars constraint för utanför redan håller isär allt som är inuti dem
             var rebuilt = new List<Constraint>();
             foreach (var c in simulation.Constraints)
             {
@@ -150,13 +144,12 @@ namespace VerletCore
                     rebuilt.Add(c);
                     continue;
                 }
-                // Mot en yta eller volym stannar lederna i en kropp, och annars Verleten själv, också en sammansatt, som då flyttas hel. Lederna
-                // studsar inte, så att gubben kan gå på den.
+                // Mot en yta eller volym stannar det som är inuti, som mot allt annat. Lederna i en gubbe studsar inte, så att han kan gå på den.
                 if (c is TouchConstraint touch)
                 {
                     foreach (var part in TouchingOf(c.A))
                     {
-                        var own = touch.For(part, ReferenceEquals(part, c.A) ? touch.Bounce : 0f);
+                        var own = touch.For(part, enclosing.Contains(c.A) ? 0f : touch.Bounce);
                         if (RingsAmong([part, .. touch.Corners]) is { Count: > 0 } rings)
                         {
                             own.Carrying = solve => Carry(rings, solve);
@@ -183,10 +176,12 @@ namespace VerletCore
                 else if (c is InsideConstraint && aOutside && cb == null)
                 {
                     foreach (var part in TouchingOf(c.A))
-                        rebuilt.Add(ReferenceEquals(part, c.A) ? new CarriedInside(part, c.B, [ca!]) : new InsideConstraint(part, c.B));
+                        rebuilt.Add(RingsAmong(part) is { Count: > 0 } rings ? new CarriedInside(part, c.B, rings) : new InsideConstraint(part, c.B));
                 }
                 else if (c is OutsideConstraint)
                 {
+                    if (ca is not { PinnedInScene: true } && cb is not { PinnedInScene: true } && !(enclosing.Contains(c.A) && enclosing.Contains(c.B)))
+                        separate.Add(Key(c.A, c.B));
                     foreach (var a in TouchingOf(c.A))
                         foreach (var b in TouchingOf(c.B))
                             rebuilt.Add(RingsAmong(a, b) is { Count: > 0 } rings ? new CarriedOutside(a, b, rings) : new OutsideConstraint(a, b));
@@ -207,17 +202,33 @@ namespace VerletCore
             simulation.Constraints.Clear();
             simulation.Constraints.AddRange(rebuilt);
 
-            // Par med en egen constraint kolliderar inte; kroppar där den ena ska vara inuti den andra inte heller.
+            // Par med en egen constraint kolliderar inte. Ska den ena vara inuti den andra gör inte heller de som de ligger i det.
             var constrained = new HashSet<(int, int)>();
             var nested = new HashSet<(int, int)>();
             foreach (var c in simulation.Constraints)
             {
                 if (c is AngleConstraint or TouchConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och hörnen i en yta eller volym, kan fortfarande stöta i varandra
                 constrained.Add(Key(c.A, c.B));
-                if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
+                if (c is not InsideConstraint) continue;
+                foreach (var a in Outward(c.A))
+                    foreach (var b in Outward(c.B))
+                        if (a != b) nested.Add(Key(a, b));
             }
-            simulation.Constraints.Add(new TestCollisions(verlets[0], bodies, composites, index, constrained, nested, bodiesTouch, simulation));
+            var pairs = new List<(Body, Body)>();
+            foreach (var group in groups)
+                for (int i = 0; i < group.Count; i++)
+                    for (int j = i + 1; j < group.Count; j++)
+                        if (Key(group[i].Outer, group[j].Outer) is var pair && !nested.Contains(pair) && !separate.Contains(pair)) pairs.Add((group[i], group[j]));
+            simulation.Constraints.Add(new TestCollisions(verlets[0], pairs, composites, index, constrained, nested, simulation));
             return true;
+
+            // Verleten och de som den ligger i, utåt.
+            List<Verlet> Outward(Verlet v)
+            {
+                var result = new List<Verlet> { v };
+                while (parentOf.TryGetValue(v, out var p) && result.Count <= verlets.Count) result.Add(v = p);
+                return result;
+            }
         }
 
         /// <summary>Ett par Verlets som deras platser i simuleringen, den lägsta först.</summary>
@@ -227,103 +238,54 @@ namespace VerletCore
             return i <= j ? (i, j) : (j, i);
         }
 
-        /// <summary>
-        /// Ett kollisionsvarv: först de yttre sfärerna, sedan Verlets i de kroppar som överlappar. Två omslutande
-        /// Verlets kolliderar i stället med varandra, som klot: de knuffas isär efter sina massor, och var och en tar
-        /// med sig sin kropp lika långt.
-        /// </summary>
+        /// <summary>Ett kollisionsvarv: de som ligger i samma Verlet jämförs parvis, se <see cref="Collide"/>.</summary>
         public override void Solve()
         {
-            for (int i = 0; i < _bodies.Count; i++)
-            {
-                var a = _bodies[i];
-                for (int j = i + 1; j < _bodies.Count; j++)
-                {
-                    var b = _bodies[j];
-                    float reach = a.Outer.Radius + b.Outer.Radius;
-                    _limbs.TryGetValue((i, j), out var limbs);
-                    if (Vector3.DistanceSquared(a.Outer.Position, b.Outer.Position) >= reach * reach)
-                    {
-                        limbs?.Reset();
-                        continue;
-                    }
-                    var pair = PairOf(_index, a.Outer, b.Outer);
-                    if (_nested.Contains(pair)) continue;
-
-                    if (!_bodiesTouch && _enclosing.TryGetValue(a.Outer, out var ea) && _enclosing.TryGetValue(b.Outer, out var eb))
-                    {
-                        if (!_constrained.Contains(pair)) CollideEnclosing(ea, eb);
-                        continue;
-                    }
-
-                    if (a.Parts.Count > 0 && b.Parts.Count > 0)
-                    {
-                        if (limbs == null) _limbs[(i, j)] = limbs = new LimbCollisions(_simulation, a.Parts, b.Parts, a.Outer, b.Outer);
-                        limbs.Solve();
-                        continue;
-                    }
-
-                    foreach (var va in a.Leaves)
-                        foreach (var vb in b.Leaves)
-                        {
-                            var key = PairOf(_index, va, vb);
-                            if (_constrained.Contains(key)) continue;
-                            if (!_contacts.TryGetValue(key, out var contact))
-                                _contacts[key] = contact = new OutsideConstraint(va, vb);
-                            contact.Solve();
-                        }
-                }
-            }
+            foreach (var (a, b) in _pairs) Collide(a, b, a, b);
             FollowChildren();
         }
 
         /// <summary>
-        /// Två omslutande Verlets som överlappar knuffas isär, som klot, efter sina massor, och var och en tar med sig
-        /// hela sin kropp. Knuffen flyttar både position och förra position, så att den inte i sig blir en hastighet:
-        /// ringarna ändrar radie med kroppens ställning, och en överlapp på några centimeter skulle annars skjuta iväg
-        /// kropparna. I stället tas den del av hastigheten bort som för kropparna mot varandra, fördelad efter massorna,
-        /// som en stöt utan studs. En tung ring, eller en tung led, flyttas inte.
+        /// Överlappar de två inte händer ingenting. Annars jämförs det som är inuti dem, och två tomma Verlets skjuts isär, utan att få fart
+        /// om de låg i varandra från början. Två gubbar krockar med alla sina delar. <paramref name="wholeA"/> och <paramref name="wholeB"/>
+        /// är de i gruppen som <paramref name="a"/> och <paramref name="b"/> är eller ligger i.
         /// </summary>
-        private static void CollideEnclosing(Composite a, Composite b)
+        private void Collide(Body a, Body b, Body wholeA, Body wholeB)
         {
-            Vector3 delta = b.Ring.Position - a.Ring.Position;
-            float distance = delta.Length();
-            float overlap = a.Ring.Radius + b.Ring.Radius - distance;
-            if (overlap <= 0f) return;
-            float wa = a.PinnedInScene || a.Ring.Mass <= 0f ? 0f : 1f / a.Ring.Mass;
-            float wb = b.PinnedInScene || b.Ring.Mass <= 0f ? 0f : 1f / b.Ring.Mass;
-            float sum = wa + wb;
-            if (sum <= 0f) return;
-            Vector3 normal = distance > 1e-6f ? delta / distance : Vector3.UnitZ;
-
-            // Hastigheten som förskjutning per delsteg: medelvärdet för kroppens rörliga leder.
-            static Vector3 Velocity(Composite c)
+            float reach = a.Outer.Radius + b.Outer.Radius;
+            bool apart = Vector3.DistanceSquared(a.Outer.Position, b.Outer.Position) >= reach * reach;
+            bool limbs = a.Parts.Count > 0 && b.Parts.Count > 0;
+            if (apart && !limbs) return;
+            var pair = PairOf(_index, a.Outer, b.Outer);
+            if (limbs)
             {
-                Vector3 total = Vector3.Zero;
-                int count = 0;
-                foreach (var v in c.Movable)
+                _limbs.TryGetValue(pair, out var known);
+                if (apart)
                 {
-                    if (v.IsPinned) continue;
-                    total += v.Position - v.PreviousPosition;
-                    count++;
+                    known?.Reset();
+                    return;
                 }
-                return count > 0 ? total / count : Vector3.Zero;
+                if (_nested.Contains(pair)) return;
+                if (known == null) _limbs[pair] = known = new LimbCollisions(_simulation, a.Parts, b.Parts, a.Outer, b.Outer, a.Leaves, b.Leaves);
+                known.Solve();
+                return;
             }
-            float approach = Vector3.Dot(Velocity(b) - Velocity(a), normal); // negativ när de närmar sig
+            if (_nested.Contains(pair)) return;
 
-            static void Shift(Composite c, Vector3 move, Vector3 slowDown)
+            if (a.Inner.Count > 0)
             {
-                c.Ring.Position += move;
-                foreach (var v in c.Movable)
-                {
-                    if (v.IsPinned) continue;
-                    v.Position += move;
-                    v.PreviousPosition += move + slowDown;
-                }
+                foreach (var inner in a.Inner) Collide(inner, b, wholeA, wholeB);
+                return;
             }
-            Vector3 stop = approach < 0f ? normal * approach : Vector3.Zero;
-            Shift(a, -normal * (overlap * wa / sum), -stop * (wa / sum));
-            Shift(b, normal * (overlap * wb / sum), stop * (wb / sum));
+            if (b.Inner.Count > 0)
+            {
+                foreach (var inner in b.Inner) Collide(a, inner, wholeA, wholeB);
+                return;
+            }
+            if (_constrained.Contains(pair)) return;
+            if (!_limbs.TryGetValue(pair, out var contact))
+                _limbs[pair] = contact = new LimbCollisions(_simulation, [new Limb(a.Outer, a.Outer)], [new Limb(b.Outer, b.Outer)], a.Outer, b.Outer, wholeA.Leaves, wholeB.Leaves);
+            contact.Solve();
         }
 
         /// <summary>

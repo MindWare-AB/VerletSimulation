@@ -3,8 +3,11 @@ namespace VerletCore
     /// <summary>Mapparna med filer i projektets mapp Data, där programmens fildialoger startar.</summary>
     public static class DataFolder
     {
-        /// <summary>Scenfilerna (verlet), se <see cref="SceneFileName"/>.</summary>
-        public const string Scenes = "VerletData";
+        /// <summary>Scenerna som görs i VerletEditor (verlet), se <see cref="SceneFileName"/>.</summary>
+        public const string EditorScenes = "VerletEditor";
+
+        /// <summary>Scenerna som sparas i VerletSimulation (scen).</summary>
+        public const string SimulationScenes = "VerletSimulation";
 
         /// <summary>Rörelsefilerna (asf och amc).</summary>
         public const string Motions = "MotionData";

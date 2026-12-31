@@ -110,6 +110,12 @@ namespace VerletEditor
             _owner.RaiseViewChanged(EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Vridningen i scenen som får ett objekt att se ut att vridas precis som när <see cref="RotateBy"/> vrider vyn lika mycket.
+        /// </summary>
+        internal Quaternion TurnBy(float dx, float dy) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(
+            AxesFor(Yaw + dx * RotatePerPixel, Pitch + dy * RotatePerPixel) * _fromScreenAxes));
+
         /// <summary>Tar bort vridningen, så att vyn visar rakt ovanifrån eller från sidan igen.</summary>
         internal void ResetRotation()
         {
@@ -121,13 +127,18 @@ namespace VerletEditor
 
         private void UpdateRotation()
         {
+            _toScreenAxes = AxesFor(Yaw, Pitch);
+            _fromScreenAxes = Matrix4x4.Transpose(_toScreenAxes);
+        }
+
+        private Matrix4x4 AxesFor(float yaw, float pitch)
+        {
             // Scenens axlar uttryckta i skärmens: från sidan x, y, z; ovanifrån x, −z (z går nedåt) och y (mot betraktaren).
             Matrix4x4 baseAxes = _view == EditorView.Top
                 ? new Matrix4x4(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)
                 : Matrix4x4.Identity;
             // System.Numerics multiplicerar radvektorer: först grundvyn, sedan kring skärmens y och sist kring skärmens x.
-            _toScreenAxes = baseAxes * Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateRotationX(Pitch);
-            _fromScreenAxes = Matrix4x4.Transpose(_toScreenAxes);
+            return baseAxes * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateRotationX(pitch);
         }
 
         /// <summary>En punkt eller riktning i scenen uttryckt i skärmens axlar: x åt höger, y uppåt och z mot betraktaren.</summary>

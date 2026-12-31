@@ -41,11 +41,17 @@ namespace VerletCore
         /// <summary>Minns att <paramref name="ids"/>, och planet, har vridits med <paramref name="turn"/> runt <paramref name="center"/>.</summary>
         public void Add(IEnumerable<int> ids, Vector3 center, Quaternion turn)
         {
-            foreach (int id in ids) _state.Verlets[id] = Quaternion.Normalize(turn * Of(id));
+            AddOnly(ids, turn);
             _state = _state with
             {
                 Plane = _state.Plane * Matrix4x4.CreateTranslation(-center) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(center)
             };
+        }
+
+        /// <summary>Minns att bara <paramref name="ids"/> har vridits med <paramref name="turn"/>, inte planet.</summary>
+        public void AddOnly(IEnumerable<int> ids, Quaternion turn)
+        {
+            foreach (int id in ids) _state.Verlets[id] = Quaternion.Normalize(turn * Of(id));
         }
 
         /// <summary>Var en punkt hamnar när den vrids runt <paramref name="center"/>.</summary>
@@ -68,10 +74,7 @@ namespace VerletCore
             if (outer == null) return null;
 
             var contents = scene.ContentsOf([outer.Id]);
-            var bodies = MotionConstraints.In(scene).Select(c => c.A).ToHashSet();
-            var turned = contents.Except(scene.ContentsOf(bodies)).Except(bodies).ToHashSet();
-            if (!bodies.Contains(outer.Id)) turned.Add(outer.Id);
-            return new Target(outer, contents, turned);
+            return new Target(outer, contents, WithoutBodies(scene, contents.Append(outer.Id)));
 
             bool IsAt(SceneVerlet v, int index)
             {
@@ -79,6 +82,13 @@ namespace VerletCore
                 var away = new Vector2(at.X - view.OriginOnScreen.X - p.X, at.Y - view.OriginOnScreen.Y + p.Y);
                 return away.Length() <= v.Radius * view.PixelsPerMeter;
             }
+        }
+
+        /// <summary>De av <paramref name="ids"/> vars rutnät och textur vrids med: inte en kropp med en rörelse, som reser den igen.</summary>
+        public static HashSet<int> WithoutBodies(Scene scene, IEnumerable<int> ids)
+        {
+            var bodies = MotionConstraints.In(scene).Select(c => c.A).ToHashSet();
+            return [.. ids.Except(scene.ContentsOf(bodies)).Except(bodies)];
         }
 
         /// <summary>

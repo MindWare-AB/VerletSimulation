@@ -85,9 +85,9 @@ namespace VerletCore
                     ? CoatOf(v, texture, selected) : null;
                 var own = _owner.TurnOf(v);
                 var turn = coat != null ? new Axes(coat.Right, coat.Front) : new Axes(Vector3.Transform(Vector3.UnitX, own), Vector3.Transform(Vector3.UnitZ, own));
-                if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.Radius, v.Radius, color, true, true, grid, Coat: coat, Turn: turn));
-                else if (v.Pinned) Bowls.Add(new Shell(position, v.Radius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat, turn));
-                else Glass.Add(new Shell(position, v.Radius, color, selected, grid, coat, turn));
+                if (!hollow.Contains(v.Id)) Solids.Add(new Solid(position, position, v.DrawnRadius, v.DrawnRadius, color, true, true, grid, Coat: coat, Turn: turn));
+                else if (v.Pinned) Bowls.Add(new Shell(position, v.DrawnRadius, selected ? color : Linear(ColorScheme.Bowl3D), selected, grid, coat, turn));
+                else Glass.Add(new Shell(position, v.DrawnRadius, color, selected, grid, coat, turn));
             }
 
             Coat CoatOf(SceneVerlet v, SceneTexture texture, bool selected)

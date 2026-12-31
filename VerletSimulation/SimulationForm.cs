@@ -448,7 +448,7 @@ public class SimulationForm : Form
     private void OpenWithDialog()
     {
         if (!MayDiscard()) return;
-        using var dialog = new OpenFileDialog { Title = "Open", Filter = SceneFileName.OpenFilter, InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+        using var dialog = new OpenFileDialog { Title = "Open", Filter = SceneFileName.OpenFilter, InitialDirectory = DataFolder.Find(DataFolder.SimulationScenes) ?? "" };
         if (dialog.ShowDialog(this) == DialogResult.OK) Open(dialog.FileName);
     }
 
@@ -477,21 +477,24 @@ public class SimulationForm : Form
     }
 
     /// <summary>
-    /// File > Save: en .scen skrivs över, och en scen från VerletEditor sparas bredvid som .scen med samma namn, så att editorns fil är
-    /// kvar som den var. Finns den .scen-filen redan får användaren välja namnet, eller säga ja till att den skrivs över.
+    /// File > Save: en .scen skrivs över, och en scen från VerletEditor sparas som .scen med samma namn i Data/VerletSimulation, så att
+    /// editorns fil är kvar som den var. Finns den .scen-filen redan får användaren välja namnet, eller säga ja till att den skrivs över.
     /// </summary>
     private bool Save()
     {
         if (_path == null) return SaveAs();
         if (_canOverwrite) return SaveTo(_path);
-        string simulated = Path.ChangeExtension(_path, SceneFileName.SimulatedExtension);
+        string simulated = Path.Combine(SaveFolder, Path.ChangeExtension(Path.GetFileName(_path), SceneFileName.SimulatedExtension));
         return File.Exists(simulated) ? SaveAs() : SaveTo(simulated);
     }
+
+    /// <summary>Mappen som scenen sparas i: dess egen när den redan är sparad härifrån, annars Data/VerletSimulation, eller bredvid originalet om den inte finns.</summary>
+    private string SaveFolder => (_canOverwrite ? null : DataFolder.Find(DataFolder.SimulationScenes)) ?? Path.GetDirectoryName(_path) ?? "";
 
     private bool SaveAs()
     {
         using var dialog = SceneFileName.SaveDialog("Save As", _path == null ? "" : Path.ChangeExtension(Path.GetFileName(_path), SceneFileName.SimulatedExtension),
-            Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "");
+            SaveFolder);
         return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
     }
 

@@ -88,6 +88,17 @@ namespace VerletCore
         public string? Texture { get; set; }
 
         /// <summary>
+        /// Hur stort klotet med texturen ritas i 3D, som andel av radien, eller null för hela. Bara det som ligger inuti en Verlet stöter i
+        /// skålen, så en textur i full storlek kan sticka ut ur den. Ändrar varken radien eller simuleringen, och används inte utan textur.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? TextureScale { get; set; }
+
+        /// <summary>Radien som Verleten ritas med i 3D, se <see cref="TextureScale"/>.</summary>
+        [JsonIgnore]
+        public float DrawnRadius => Texture != null && TextureScale is > 0f and var scale ? Radius * scale : Radius;
+
+        /// <summary>
         /// Om det som ligger inuti Verleten syns i 3D: valt av användaren, eller null för grundvärdet, som är false med en textur och
         /// true utan. Läs <see cref="IsTransparent"/>. Skrivs bara när den är vald, och som "isTransparent", eftersom "transparent" i äldre
         /// filer var en annan egenskap, som hoppas över.
@@ -108,6 +119,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture, Transparent = Transparent };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture, TextureScale = TextureScale, Transparent = Transparent };
     }
 }

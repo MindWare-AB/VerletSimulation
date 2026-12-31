@@ -403,7 +403,7 @@ namespace VerletEditor
         private void OpenWithDialog()
         {
             if (!ConfirmDiscard()) return;
-            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = "Öppna scen", InitialDirectory = DataFolder.Find(DataFolder.EditorScenes) ?? "" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 TryOpen(dialog.FileName);
         }
@@ -481,16 +481,16 @@ namespace VerletEditor
             }
         }
 
-        /// <summary>Scenen i VerletData vars kropp är förebilden för File > Retargeting.</summary>
+        /// <summary>Scenen i Data/VerletEditor vars kropp är förebilden för File > Retargeting.</summary>
         private const string RetargetingModel = "Human";
 
         /// <summary>
         /// File > Retargeting: gör om den markerade kroppen så att den ser ut som den i <see cref="RetargetingModel"/>, se
-        /// <see cref="SceneView.Retarget"/>. Finns inte filen i VerletData eller en mapp i den får man välja en annan scen med en kropp.
+        /// <see cref="SceneView.Retarget"/>. Finns inte filen i Data/VerletEditor eller en mapp i den får man välja en annan scen med en kropp.
         /// </summary>
         private void Retarget()
         {
-            string folder = DataFolder.Find(DataFolder.Scenes) ?? "", path = SceneFileName.In(folder, RetargetingModel);
+            string folder = DataFolder.Find(DataFolder.EditorScenes) ?? "", path = SceneFileName.In(folder, RetargetingModel);
             if (!File.Exists(path) && folder != ""
                 && Directory.EnumerateFiles(folder, Path.GetFileName(path), SearchOption.AllDirectories).FirstOrDefault() is { } found) path = found;
             if (!File.Exists(path))
@@ -540,7 +540,7 @@ namespace VerletEditor
         /// <summary>Frågar efter en scenfil och läser den. Null om användaren avbryter eller filen inte går att läsa.</summary>
         private (Scene scene, string path)? AskForScene(string title)
         {
-            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = title, InitialDirectory = DataFolder.Find(DataFolder.Scenes) ?? "" };
+            using var dialog = new OpenFileDialog { Filter = SceneFileName.OpenFilter, Title = title, InitialDirectory = DataFolder.Find(DataFolder.EditorScenes) ?? "" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return null;
             try
             {
@@ -563,7 +563,7 @@ namespace VerletEditor
         private bool SaveAs()
         {
             using var dialog = SceneFileName.SaveDialog("Spara scen", SceneFileName.Suggest(_path, "scen.verlet"),
-                Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.Scenes) ?? "");
+                Path.GetDirectoryName(_path) ?? DataFolder.Find(DataFolder.EditorScenes) ?? "");
             return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
         }
 

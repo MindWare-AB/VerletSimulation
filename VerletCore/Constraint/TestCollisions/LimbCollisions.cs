@@ -16,9 +16,11 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Krockarna mellan två kroppars alla delar, lederna och cylindrarna mellan dem.
+        /// Krockarna mellan två kroppars alla delar, lederna och cylindrarna mellan dem. Två tomma Verlets är kroppar med en enda led.
+        /// <paramref name="wholeA"/> och <paramref name="wholeB"/> är det som flyttas tillsammans när de skjuts isär utan att få fart.
         /// </summary>
-        private sealed class LimbCollisions(Simulation simulation, List<Limb> partsA, List<Limb> partsB, Verlet outerA, Verlet outerB)
+        private sealed class LimbCollisions(Simulation simulation, List<Limb> partsA, List<Limb> partsB, Verlet outerA, Verlet outerB,
+                                            List<Verlet> wholeA, List<Verlet> wholeB)
         {
             /// <summary>Så nära varandra, i meter, ska två delar vara för att jämföras i de närmaste varven.</summary>
             private const float Margin = 0.05f;
@@ -117,26 +119,28 @@ namespace VerletCore
             /// <summary>Flyttar kropparna isär, så att avståndet mellan dem ändras med <paramref name="apart"/>, fördelat efter massorna och utan att ändra farten.</summary>
             private void ShiftBodies(Vector3 apart)
             {
-                float massA = MassOf(partsA), massB = MassOf(partsB);
+                float massA = MassOf(wholeA), massB = MassOf(wholeB);
                 if (massA + massB <= 0f) return;
-                Shift(partsA, -apart * (massB / (massA + massB)));
-                Shift(partsB, apart * (massA / (massA + massB)));
+                // Den som är tung, med massan 0 här, står still, och den andra flyttas hela vägen.
+                float shareA = massA <= 0f ? 0f : massB <= 0f ? 1f : massB / (massA + massB);
+                Shift(wholeA, -apart * shareA);
+                Shift(wholeB, apart * (1f - shareA));
 
-                static float MassOf(List<Limb> parts)
+                static float MassOf(List<Verlet> whole)
                 {
                     float mass = 0f;
-                    foreach (var part in parts)
-                        if (part.IsJoint && part.A.InverseMass > 0f) mass += 1f / part.A.InverseMass;
+                    foreach (var v in whole)
+                        if (v.InverseMass > 0f) mass += 1f / v.InverseMass;
                     return mass;
                 }
 
-                static void Shift(List<Limb> parts, Vector3 move)
+                static void Shift(List<Verlet> whole, Vector3 move)
                 {
-                    foreach (var part in parts)
+                    foreach (var v in whole)
                     {
-                        if (!part.IsJoint || part.A.InverseMass <= 0f) continue;
-                        part.A.Position += move;
-                        part.A.PreviousPosition += move;
+                        if (v.InverseMass <= 0f) continue;
+                        v.Position += move;
+                        v.PreviousPosition += move;
                     }
                 }
             }
