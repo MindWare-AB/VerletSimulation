@@ -368,7 +368,7 @@ namespace VerletEditor
             // addDistanceMenuItem
             //
             addDistanceMenuItem.Name = "addDistanceMenuItem";
-            addDistanceMenuItem.Text = "&Fixed";
+            addDistanceMenuItem.Text = "&Distance";
             //
             // addInsideMenuItem
             //
@@ -441,7 +441,7 @@ namespace VerletEditor
             // selectDistanceMenuItem
             //
             selectDistanceMenuItem.Name = "selectDistanceMenuItem";
-            selectDistanceMenuItem.Text = "&Fixed";
+            selectDistanceMenuItem.Text = "&Distance";
             //
             // selectInsideMenuItem
             //
@@ -620,7 +620,7 @@ namespace VerletEditor
             showDistanceMenuItem.CheckOnClick = true;
             showDistanceMenuItem.CheckState = CheckState.Checked;
             showDistanceMenuItem.Name = "showDistanceMenuItem";
-            showDistanceMenuItem.Text = "Show &Fixed";
+            showDistanceMenuItem.Text = "Show Dista&nce";
             //
             // showInsideMenuItem
             //

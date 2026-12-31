@@ -12,7 +12,7 @@ namespace VerletEditor
         private readonly bool _oneOfSeveral;
 
         /// <summary>
-        /// Bara det som typen använder visas. Alla har A och B. Fixed (Distance) har avståndet, om det är låst och texturen. Inside och Outside har
+        /// Bara det som typen använder visas. Alla har A och B. Distance har avståndet, om det är låst och texturen. Inside och Outside har
         /// inget mer. Angle har ledpunkten och minsta och största böjning, och vridningen bara om vinkeln har en, vilket
         /// bara vinklar i en kropp från en rörelsefil har.
         /// </summary>
@@ -125,7 +125,7 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("Avstånd (m)")]
-        [Description("För Fixed: avståndet mellan mittpunkterna.")]
+        [Description("För Distance: avståndet mellan mittpunkterna.")]
         public float? Distance
         {
             get => _constraint.Distance;

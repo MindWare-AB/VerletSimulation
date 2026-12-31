@@ -56,7 +56,7 @@ namespace VerletEditor
             {
                 if (_owner.Selection._selectedVerlets.Count < 2)
                 {
-                    _owner.ReportError("Markera minst två Verlets för ett fast avstånd, med Ctrl-klick i bilden eller trädet, och välj sedan Add > Fixed igen. " +
+                    _owner.ReportError("Markera minst två Verlets för ett fast avstånd, med Ctrl-klick i bilden eller trädet, och välj sedan Add > Distance igen. " +
                         (_owner.Selection._selectedVerlets.Count == 1 ? $"Nu är bara Verlet {_owner.Selection._selectedVerlets[0].Id} markerad." : "Nu är ingen Verlet markerad.") + " Ingen constraint skapades.");
                     return;
                 }

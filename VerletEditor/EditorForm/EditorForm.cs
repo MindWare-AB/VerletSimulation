@@ -47,7 +47,7 @@ namespace VerletEditor
             sceneView.StatusMessageChanged += (_, _) => UpdateTitleAndStatus();
             sceneView.ConfirmRemoval = message => MessageBox.Show(this, message, "Ta bort Verlets",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
-            sceneView.ConfirmOuterDistances = message => MessageBox.Show(this, message, "Add Fixed",
+            sceneView.ConfirmOuterDistances = message => MessageBox.Show(this, message, "Add Distance",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Verlet Editor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -726,7 +726,7 @@ namespace VerletEditor
 
         /// <summary>
         /// Rubriken överst i egenskapsfönstret. För Verlets "Verlet" och id, t.ex. "Verlet 12", eller hur många när de
-        /// är flera; id visas här i stället för som en rad bland egenskaperna. För constraints typen, t.ex. "Fixed"
+        /// är flera; id visas här i stället för som en rad bland egenskaperna. För constraints typen, t.ex. "Distance"
         /// eller "Angle", och hur många när de är flera; inte heller typen är en rad bland egenskaperna. Rubriken döljs
         /// när inget är markerat, och när olika sorter, som både Verlets och constraints, är markerade, eftersom fönstret då är tomt.
         /// </summary>

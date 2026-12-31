@@ -15,7 +15,7 @@ namespace VerletCore
     {
         private static readonly Dictionary<SceneConstraintType, ConstraintKind> All = new ConstraintKind[]
         {
-            new(SceneConstraintType.Distance, "Fixed", "fast avstånd", ColorScheme.Distance),
+            new(SceneConstraintType.Distance, "Distance", "fast avstånd", ColorScheme.Distance),
             new(SceneConstraintType.Inside, "Inside", "inuti", ColorScheme.Inside),
             new(SceneConstraintType.Outside, "Outside", "utanför", ColorScheme.Outside),
             new(SceneConstraintType.Angle, "Angle", "vinkel", ColorScheme.Angle),

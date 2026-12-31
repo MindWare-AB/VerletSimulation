@@ -91,7 +91,7 @@ namespace VerletEditor
             return _owner.ConfirmOuterDistances($"{names} är markerad{(outer.Count > 1 ? "e" : "")} tillsammans med Verlets som ligger inuti.\n\n" +
                 $"Då skapas också {(distances == 1 ? "ett fast avstånd" : $"{distances} fasta avstånd")} från den yttres mittpunkt till de inre, " +
                 "och då kan det bli omöjligt för Iterate att uppfylla alla.\n\n" +
-                $"Vill du bara ha avstånd mellan de inre väljer du Avbryt, avmarkerar {names} med Ctrl-klick i trädet och väljer Add > Fixed igen.\n\n" +
+                $"Vill du bara ha avstånd mellan de inre väljer du Avbryt, avmarkerar {names} med Ctrl-klick i trädet och väljer Add > Distance igen.\n\n" +
                 "Vill du skapa alla avstånden ändå?");
         }
 
