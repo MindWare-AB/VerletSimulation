@@ -41,7 +41,9 @@
       "color": "#4696E6",
       "pinned": false,
       "parent": 5,
-      "texture": "football"
+      "sharedFrom": "FootBall",
+      "texture": "football",
+      "textureScale": 0.45
     },
     {
       "id": 1,

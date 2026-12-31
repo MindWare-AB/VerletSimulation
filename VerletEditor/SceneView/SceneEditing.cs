@@ -406,6 +406,18 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        /// <summary>Ger alla gemensamma Verlets i scenen det som står i deras filer, se <see cref="SharedVerlets"/>.</summary>
+        public void UpdateShared()
+        {
+            if (_owner.Scene is not { } scene) return;
+            SharedVerlets.Update(scene);
+            _owner.Composites.ResetCompositePositions();
+            if (_owner.Selection._selectedVerlets.Any(v => !scene.Verlets.Contains(v)) || _owner.Selection._selectedConstraints.Any(c => !scene.Constraints.Contains(c)))
+                _owner.Selection.SetSelection([], [], null);
+            _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.Invalidate();
+        }
+
         // ---- Retargeting ----
 
         /// <summary>

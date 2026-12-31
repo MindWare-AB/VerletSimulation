@@ -20,6 +20,13 @@ namespace VerletCore
         /// <summary>Läser filen. Kastar som <see cref="Scene.Load"/> om den inte är en giltig scen.</summary>
         public static Opened Load(string path)
         {
+            var opened = Read(path);
+            SharedVerlets.Update(opened.Scene); // fotbollen är som i sin egen fil
+            return opened;
+        }
+
+        private static Opened Read(string path)
+        {
             if (IsFromSimulation(path)) return new Opened(FromSimulation(path), null, null, null, null, true);
             var scene = Scene.Load(path);
             // En fil som sparades innan rörelsen blev en constraint, före 19 december, har rörelsen i fältet "motion".

@@ -81,6 +81,13 @@ namespace VerletCore
         public bool Locked { get; set; }
 
         /// <summary>
+        /// Namnet på filen i Data/VerletEditor, utan ändelse, som Verleten och allt inuti den hämtas från när scenen öppnas, eller null för en
+        /// som bara finns i scenen. Se <see cref="SharedVerlets"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SharedFrom { get; set; }
+
+        /// <summary>
         /// Bildfilen med texturen som klotet ritas med i 3D i VerletEditor, eller null för den vanliga färgen, som
         /// <see cref="SceneConstraint.Texture"/>.
         /// </summary>
@@ -119,6 +126,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, Texture = Texture, TextureScale = TextureScale, Transparent = Transparent };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, SharedFrom = SharedFrom, Texture = Texture, TextureScale = TextureScale, Transparent = Transparent };
     }
 }

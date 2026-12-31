@@ -683,6 +683,9 @@ namespace VerletEditor
         public SceneVerlet? SelectedVerlet =>
             Selection._selected as SceneVerlet ?? (Selection._selectedVerlets.Count == 1 ? Selection._selectedVerlets[0] : null);
 
+        /// <inheritdoc cref="SceneEditing.UpdateShared"/>
+        public void UpdateShared() => Editing.UpdateShared();
+
         /// <inheritdoc cref="SceneEditing.AddFromFile"/>
         public void AddFromFile(Scene source, string path) => Editing.AddFromFile(source, path);
 

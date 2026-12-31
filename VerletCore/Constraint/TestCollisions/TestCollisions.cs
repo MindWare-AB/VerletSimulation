@@ -199,6 +199,9 @@ namespace VerletCore
                     });
                 }
             }
+            // Mot insidan av en fast behållare, som skålen, studsar allt utom lederna i en gubbe, så att han kan gå i den.
+            foreach (var c in rebuilt.OfType<InsideConstraint>())
+                if (pinnedInScene.Contains(c.B) && !Outward(c.A).Any(enclosing.Contains)) c.Bounce = InsideConstraint.ContainerBounce;
             simulation.Constraints.Clear();
             simulation.Constraints.AddRange(rebuilt);
 

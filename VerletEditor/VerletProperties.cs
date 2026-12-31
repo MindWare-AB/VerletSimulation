@@ -11,14 +11,19 @@ namespace VerletEditor
         {
             nameof(Mass) => !_verlet.Pinned,
             nameof(TextureScale) => _verlet.Texture != null,
+            nameof(SharedFrom) => _verlet.SharedFrom != null,
             _ => true
         };
 
         // Ändrar radien i editorn: bara Verletens egen, inte det som ligger inuti, se SceneComposites.SetRadius.
         private readonly Action<SceneVerlet, float>? _setRadius;
 
-        public VerletProperties(SceneVerlet verlet, Action<SceneVerlet, float>? setRadius = null)
+        // Den Texture Scale som passar det som är inuti Verleten, se TextureFit.
+        private readonly Func<SceneVerlet, float>? _fittingScale;
+
+        public VerletProperties(SceneVerlet verlet, Action<SceneVerlet, float>? setRadius = null, Func<SceneVerlet, float>? fittingScale = null)
         {
+            _fittingScale = fittingScale;
             _verlet = verlet;
             _setRadius = setRadius;
         }
@@ -61,23 +66,44 @@ namespace VerletEditor
             set => _verlet.Pinned = value;
         }
 
+        [Category("Egenskaper"), DisplayName("Shared From"), RefreshProperties(RefreshProperties.All)]
+        [Description("Den gemensamma filen i Data/VerletEditor som Verleten hämtas från när scenen öppnas, med radie, massa, textur och allt inuti. Ändras Verleten här frågar Save om den gemensamma ska ändras. Töm fältet för att göra den till en egen Verlet i den här scenen.")]
+        public string? SharedFrom
+        {
+            get => _verlet.SharedFrom;
+            set => _verlet.SharedFrom = string.IsNullOrWhiteSpace(value) ? null : value.Trim() == _verlet.SharedFrom ? _verlet.SharedFrom
+                : throw new ArgumentException("Fältet kan bara tömmas. Lägg till en annan gemensam Verlet med Verlet > Add...");
+        }
+
         [Category("Texture"), DisplayName("Texture"), DefaultValue(null), RefreshProperties(RefreshProperties.All)] // Transparent kan ändras
         [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. Påverkar inte simuleringen.")]
         [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
         public string? Texture
         {
             get => _verlet.Texture;
-            set => _verlet.Texture = TextureFileEditor.Check(value);
+            set
+            {
+                bool had = _verlet.Texture != null;
+                _verlet.Texture = TextureFileEditor.Check(value);
+                // En ny textur får den skala som passar. Byts bilden behålls skalan, och utan bild finns ingen.
+                if (_verlet.Texture == null) _verlet.TextureScale = null;
+                else if (!had) TextureScale = FittingScale;
+            }
         }
 
-        [Category("Texture"), DisplayName("Texture Scale"), DefaultValue(1f)]
-        [Description("Hur stort klotet med bilden ritas i 3D, som andel av radien: 1 är hela och 0,5 halva. Det är Verletarna inuti som stöter i skålen, så en mindre bild sticker inte ut ur den. Visas när Verleten har en textur. Påverkar inte simuleringen.")]
+        private float FittingScale => _fittingScale?.Invoke(_verlet) ?? 1f;
+
+        [Category("Texture"), DisplayName("Texture Scale")]
+        [Description("Hur stort klotet med bilden ritas i 3D, som andel av radien: 1 är hela och 0,5 halva. Det är Verletarna inuti som stöter i skålen, så en mindre bild sticker inte ut ur den. När en textur läggs på räknas värdet ut så att bilden precis inte sticker ut. Ta bort texturen och lägg på den igen för att räkna ut det på nytt. Visas när Verleten har en textur. Påverkar inte simuleringen.")]
         public float TextureScale
         {
             get => _verlet.TextureScale ?? 1f;
             set => _verlet.TextureScale = !(value > 0f && float.IsFinite(value)) ? throw new ArgumentOutOfRangeException(nameof(value), "Texture Scale måste vara större än 0.")
                 : value == 1f ? null : value; // hela storleken sparas inte
         }
+
+        private bool ShouldSerializeTextureScale() => TextureScale != FittingScale; // fet stil i egenskapsfönstret
+        private void ResetTextureScale() => TextureScale = FittingScale;
 
         [Category("Texture"), DisplayName("Transparent")]
         [Description("Om det som ligger inuti Verleten syns i 3D (View > Show 3D). False döljer det, och då går det inte heller att klicka på där. Från början False när Verleten har en textur och True när den inte har det. I 2D syns alltid allt. Påverkar inte simuleringen.")]

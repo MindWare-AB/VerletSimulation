@@ -370,6 +370,9 @@ namespace VerletEditor
                     _dirty = true;
                     UpdateTitleAndStatus();
                 }
+                var lost = scene.Verlets.Select(v => v.SharedFrom).OfType<string>().Distinct().Where(n => SharedVerlets.FileOf(n) == null).ToList();
+                if (lost.Count > 0 && notes.Count == 0)
+                    sceneView.SetStatusMessage($"Den gemensamma filen {string.Join(", ", lost)} finns inte, så scenens egen kopia används.");
                 var missing = scene.Textured().Select(t => t.Texture).OfType<string>().Distinct().Where(t => SceneTexture.Get(t) == null).ToList();
                 if (missing.Count > 0 && notes.Count == 0)
                     sceneView.SetStatusMessage($"{missing.Count} texturer kunde inte läsas, och det som har dem ritas med sin vanliga färg: {string.Join(", ", missing)}");
@@ -567,10 +570,36 @@ namespace VerletEditor
             return dialog.ShowDialog(this) == DialogResult.OK && SaveTo(dialog.FileName);
         }
 
+        /// <summary>
+        /// Har en gemensam Verlet ändrats i scenen frågar Save om den gemensamma filen ska ändras, så att den ändras i alla scener, eller om
+        /// den ska bli en egen Verlet här. Annars skulle ändringen försvinna när scenen öppnas igen. False om användaren avbryter.
+        /// </summary>
+        private bool SaveSharedVerlets(string path)
+        {
+            foreach (var group in SharedVerlets.Changed(_scene).GroupBy(v => v.SharedFrom!).ToList())
+            {
+                if (string.Equals(SharedVerlets.FileOf(group.Key), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) continue; // det är den som sparas
+                var changed = sceneView.SelectedVerlet is { } selected && group.Contains(selected) ? selected : group.First();
+                var answer = _askAboutShared($"Verlet {changed.Id} är ändrad och kommer från den gemensamma filen {group.Key}.\n\nVill du ändra den i alla scener?\n\n"
+                    + "Ja: den gemensamma filen ändras.\nNej: den blir en egen Verlet i den här scenen.");
+                if (answer == DialogResult.Cancel) return false;
+                if (answer == DialogResult.No) { foreach (var v in group) v.SharedFrom = null; continue; }
+                SharedVerlets.SaveShared(_scene, changed);
+                // Medan ett test går får de andra i scenen ändringen när den öppnas igen.
+                if (group.Key is var name && !SceneTestRunning && !_steppedSinceSnapshot && SharedVerlets.Changed(_scene).Any(v => v.SharedFrom == name)) sceneView.UpdateShared();
+            }
+            return true;
+        }
+
+        // Ett fält, så att ett prov kan svara utan att någon klickar.
+        private Func<string, DialogResult> _askAboutShared = text =>
+            MessageBox.Show(text, "Gemensam Verlet", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+
         private bool SaveTo(string path)
         {
             try
             {
+                if (!SaveSharedVerlets(path)) return false;
                 // Rörelserna är constraints i scenen och sparas med den, liksom vyns zoom, position och vridning.
                 _scene.Camera = sceneView.Camera;
                 SceneRoot.SaveWithRoot(_scene, path);
@@ -791,7 +820,7 @@ namespace VerletEditor
             propertyGrid.SelectedObjects = selection
                 .Select(o => o switch
                 {
-                    SceneVerlet v => (object)new VerletProperties(v, sceneView.SetRadius),
+                    SceneVerlet v => (object)new VerletProperties(v, sceneView.SetRadius, verlet => TextureFit.ScaleFor(_scene, verlet)),
                     SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
                     SceneConstraint c => new ConstraintProperties(c, several),
                     SceneFigure f => new FigureProperties(f),
