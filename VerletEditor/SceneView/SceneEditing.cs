@@ -12,12 +12,12 @@ namespace VerletEditor
         internal SceneEditing(SceneView owner) => _owner = owner;
 
         /// <summary>
-        /// Tar bort det markerade: de markerade constraints och sidorna, och de markerade Verlets tillsammans med
-        /// alla constraints och sidor de ingår i. En sort som är false tas inte bort,
-        /// som när Verlet > Remove, Constraint > Remove och Side > Remove bara tar bort sin sort. Ligger de markerade
-        /// på olika nivåer frågar den först, se <see cref="RemovalConfirmed"/>.
+        /// Tar bort det markerade: de markerade constraints, ytorna och volymerna, och de markerade Verlets tillsammans med
+        /// alla constraints, ytor och volymer de ingår i. En sort som är false tas inte bort, som när Remove i menyerna Verlet,
+        /// Surface, Volume och Constraint bara tar bort sin sort. Ligger de markerade på olika nivåer frågar den först, se
+        /// <see cref="RemovalConfirmed"/>.
         /// </summary>
-        public void DeleteSelected(bool verlets = true, bool constraints = true, bool sides = true)
+        public void DeleteSelected(bool verlets = true, bool constraints = true, bool surfaces = true, bool volumes = true)
         {
             if (_owner.Scene == null) return;
             var removeVerlets = verlets ? _owner.Selection._selectedVerlets.ToList() : [];
@@ -29,8 +29,8 @@ namespace VerletEditor
             }
             if (!RemovalConfirmed(removeVerlets)) return;
             int removedConstraints = constraints ? _owner.Scene.Constraints.RemoveAll(_owner.Selection.IsSelectedConstraint) : 0;
-            int removedSides = sides ? _owner.Scene.Sides.RemoveAll(_owner.Selection.IsSelectedSide) : 0;
-            if (removeVerlets.Count == 0 && removedConstraints == 0 && removedSides == 0)
+            var removedFigures = _owner.Scene.Figures.Where(f => (f.IsVolume ? volumes : surfaces) && _owner.Selection.IsSelectedFigure(f)).ToList();
+            if (removeVerlets.Count == 0 && removedConstraints == 0 && removedFigures.Count == 0)
             {
                 if (_owner.Selection.RootSelected) _owner.SetStatusMessage("Root är scenens översta nivå och går inte att ta bort.");
                 return;
@@ -39,16 +39,17 @@ namespace VerletEditor
             // En sammansatt Verlet tas bort tillsammans med allt den innehåller.
             var ids = _owner.Composites.WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
             removedConstraints += _owner.Scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B) || (c.Joint is int j && ids.Contains(j)));
-            removedSides += _owner.Scene.Sides.RemoveAll(s => s.Corners.Any(ids.Contains));
-            removedConstraints += _owner.Scene.DropBrokenPlanes();
+            removedFigures = [.. removedFigures.Union(_owner.Scene.Figures.Where(f => f.Corners.Any(ids.Contains)))];
+            _owner.Scene.Figures.RemoveAll(removedFigures.Contains);
+            removedConstraints += _owner.Scene.DropBrokenSurfaces();
             _owner.Scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
             _owner.Scene.DropBrokenTwists();
 
-            string also = removedSides > 0 ? $" och {removedSides} sidor" : "";
-            string and = removedSides > 0 ? "," : " och";
+            string removed = SceneFigure.Count(removedFigures), also = removed != "" ? $" och {removed}" : "";
+            string and = removed != "" ? "," : " och";
             _owner.SetStatusMessage(removeVerlets.Count switch
             {
-                0 => removedConstraints == 0 ? $"{removedSides} sidor togs bort." : $"{removedConstraints} constraints{also} togs bort.",
+                0 => removedConstraints == 0 ? $"{removed} togs bort." : $"{removedConstraints} constraints{also} togs bort.",
                 1 => $"Verlet {removeVerlets[0].Id}{and} {removedConstraints} constraints{also} togs bort.",
                 _ => $"{removeVerlets.Count} Verlets{and} {removedConstraints} constraints{also} togs bort."
             });
@@ -57,8 +58,8 @@ namespace VerletEditor
             var keepVerlets = _owner.Selection._selectedVerlets.Where(v => !ids.Contains(v.Id)).ToList();
             var remaining = new HashSet<SceneConstraint>(_owner.Scene.Constraints, ReferenceEqualityComparer.Instance);
             var keepConstraints = _owner.Selection._selectedConstraints.Where(remaining.Contains).ToList();
-            var keepSides = _owner.Selection._selectedSides.Where(_owner.Scene.Sides.Contains).ToList();
-            _owner.Selection.SetSelection(keepVerlets, keepConstraints, SceneSelection.LastOf(keepVerlets, keepConstraints, keepSides), keepSides);
+            var keepFigures = _owner.Selection._selectedFigures.Where(_owner.Scene.Figures.Contains).ToList();
+            _owner.Selection.SetSelection(keepVerlets, keepConstraints, SceneSelection.LastOf(keepVerlets, keepConstraints, keepFigures), keepFigures);
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.Invalidate();
         }
@@ -96,7 +97,7 @@ namespace VerletEditor
         // ---- Cut, Copy och Paste ----
 
         /// <summary>
-        /// Urklippet för Verlet > Cut, Copy och Paste: de urklippta eller kopierade Verlets, med allt de innehåller, och constraints och sidor mellan dem,
+        /// Urklippet för Verlet > Cut, Copy och Paste: de urklippta eller kopierade Verlets, med allt de innehåller, och constraints, ytor och volymer mellan dem,
         /// med sina id och positioner. De yttersta har ingen förälder. Det finns kvar när en annan scen öppnas, och kan
         /// klistras in flera gånger.
         /// </summary>
@@ -136,8 +137,8 @@ namespace VerletEditor
 
             var removed = new HashSet<SceneConstraint>(involved, ReferenceEqualityComparer.Instance);
             _owner.Scene.Constraints.RemoveAll(removed.Contains);
-            _owner.Scene.Sides.RemoveAll(s => s.Corners.Any(ids.Contains));
-            _owner.Scene.DropBrokenPlanes();
+            _owner.Scene.Figures.RemoveAll(s => s.Corners.Any(ids.Contains));
+            _owner.Scene.DropBrokenSurfaces();
             _owner.Scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
             _owner.Scene.DropBrokenTwists();
 
@@ -186,7 +187,7 @@ namespace VerletEditor
                 clipboard.Verlets.Add(copy);
             }
             clipboard.Constraints.AddRange(involved.Where(Inside).Select(c => c.CopyFor(id => id)));
-            clipboard.Sides.AddRange(_owner.Scene.Sides.Where(s => s.Corners.All(ids.Contains)).Select(s => s.CopyFor(id => id)));
+            clipboard.Figures.AddRange(_owner.Scene.Figures.Where(s => s.Corners.All(ids.Contains)).Select(s => s.CopyFor(id => id)));
             clipboard.DropBrokenTwists();
             _clipboard = clipboard;
             _clipboardTwins.Clear();
@@ -299,7 +300,7 @@ namespace VerletEditor
 
             scene.Verlets.AddRange(copies);
             scene.Constraints.AddRange(constraints);
-            scene.Sides.AddRange(clipboard.Sides.Select(s => s.CopyFor(id => idMap[id])));
+            scene.Figures.AddRange(clipboard.Figures.Select(s => s.CopyFor(id => idMap[id])));
             scene.DropBrokenTwists();
             twins.UnionWith(top);
 
@@ -606,9 +607,9 @@ namespace VerletEditor
                 _owner.Scene.Constraints.Add(c.CopyFor(id => copyOf.TryGetValue(id, out var copied) ? copied.Id : id));
                 copiedConstraints++;
             }
-            // En sida kopieras när alla hörnen gör det; annars skulle kopian sitta fast i originalet.
-            _owner.Scene.Sides.AddRange(_owner.Scene.Sides.Where(s => s.Corners.All(copyOf.ContainsKey)).Select(s => s.CopyFor(id => copyOf[id].Id)).ToList());
-            copiedConstraints -= _owner.Scene.DropBrokenPlanes();
+            // En yta eller volym kopieras när alla hörnen gör det; annars skulle kopian sitta fast i originalet.
+            _owner.Scene.Figures.AddRange(_owner.Scene.Figures.Where(s => s.Corners.All(copyOf.ContainsKey)).Select(s => s.CopyFor(id => copyOf[id].Id)).ToList());
+            copiedConstraints -= _owner.Scene.DropBrokenSurfaces();
             // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring, också när de
             // är markerade tillsammans med den Verlet de ligger i, som efter Select All.
             var inside = _owner.Composites.DescendantsOf(_owner.Selection._selectedVerlets).Select(v => v.Id).ToHashSet();
@@ -807,7 +808,7 @@ namespace VerletEditor
             _owner.Scene.Verlets.Add(composite);
             _owner.Scene.Verlets.AddRange(copies);
             _owner.Scene.Constraints.AddRange(constraints);
-            _owner.Scene.Sides.AddRange(imported.Sides.Select(s => s.CopyFor(id => idMap[id])));
+            _owner.Scene.Figures.AddRange(imported.Figures.Select(s => s.CopyFor(id => idMap[id])));
             _owner.Composites.ResetCompositePositions();
 
             _owner.Selection.SetSelection([composite], [], composite);

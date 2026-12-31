@@ -1,7 +1,7 @@
 namespace VerletEditor
 {
     // Trädet under egenskapsfönstret: Verlet-hierarkin i scenen, med de inre Verlets i en sammansatt Verlet som undernoder,
-    // och alla constraints, med sitt typnamn, och sidor under den Verlet de hör till.
+    // och alla constraints, med sitt typnamn, och ytor och volymer under den Verlet de hör till.
     public partial class EditorForm
     {
         // Noden för Root, scenens översta nivå, som allt annat ligger under. Den finns alltid, även i en tom scen.
@@ -13,8 +13,8 @@ namespace VerletEditor
         // Trädets nod för varje constraint.
         private readonly Dictionary<SceneConstraint, TreeNode> _constraintNodes = new(ReferenceEqualityComparer.Instance);
 
-        // Trädets nod för varje sida.
-        private readonly Dictionary<SceneSide, TreeNode> _sideNodes = new(ReferenceEqualityComparer.Instance);
+        // Trädets nod för varje yta och volym.
+        private readonly Dictionary<SceneFigure, TreeNode> _figureNodes = new(ReferenceEqualityComparer.Instance);
 
         // Varje Verlet, dess id, förälder och text när trädet byggdes senast, så att det bara byggs om när hierarkin har ändrats.
         private List<(SceneVerlet Verlet, int Id, int? Parent, string Text)> _treeShape = [];
@@ -22,8 +22,8 @@ namespace VerletEditor
         // Varje constraint, Verleten den ligger under (null överst) och dess text när trädet byggdes senast.
         private List<(SceneConstraint Constraint, int? Owner, string Text)> _treeConstraints = [];
 
-        // Detsamma för varje sida.
-        private List<(SceneSide Side, int? Owner, string Text)> _treeSides = [];
+        // Detsamma för varje yta och volym.
+        private List<(SceneFigure Figure, int? Owner, string Text)> _treeFigures = [];
 
         // Sant medan trädets markering sätts från koden, så att den inte skickas tillbaka till scenen.
         private bool _updatingTree;
@@ -43,7 +43,7 @@ namespace VerletEditor
         // Textfärg för constraints i trädet, och för en rörelse.
         private static readonly Color TreeConstraintColor = Color.FromArgb(90, 90, 90);
         private static readonly Color TreeMotionColor = Color.FromArgb(0, 120, 150);
-        private static readonly Color TreeSideColor = Color.FromArgb(170, 90, 0);
+        private static readonly Color TreeFigureColor = Color.FromArgb(40, 110, 200);
 
         private void InitVerletTree()
         {
@@ -182,7 +182,7 @@ namespace VerletEditor
                 }
                 if (shift && NodeRange(_treeAnchor ?? sceneView.Selected, item) is { } range)
                 {
-                    sceneView.RestoreSelection([.. range.OfType<SceneVerlet>()], [.. range.OfType<SceneConstraint>()], [.. range.OfType<SceneSide>()], item);
+                    sceneView.RestoreSelection([.. range.OfType<SceneVerlet>()], [.. range.OfType<SceneConstraint>()], [.. range.OfType<SceneFigure>()], item);
                     return;
                 }
                 _treeAnchor = item;
@@ -234,12 +234,12 @@ namespace VerletEditor
             var names = JointNames();
             var shape = _scene.Verlets.Select(v => (v, v.Id, v.Parent, TreeText(v, names))).ToList();
             var parents = _scene.Verlets.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First().Parent);
-            _scene.NumberSides();
-            var constraints = _scene.Constraints.Select(c => (c, OwnerOf(c, parents), c.Type == SceneConstraintType.Plane
-                ? $"Plane {c.Id}: {NameOf(c.A, names)} – Side {_scene.Sides.FirstOrDefault(s => s.Connects(c.Corners!))?.Id}" : ConstraintText(c, names))).ToList();
-            var sides = _scene.Sides.Select(s => (s, NearestAround(s.Corners, parents), $"Side {s.Id}: {string.Join(" – ", s.Corners.Select(id => NameOf(id, names)))}")).ToList();
-            if (_rootNode == null || !shape.SequenceEqual(_treeShape) || !constraints.SequenceEqual(_treeConstraints) || !sides.SequenceEqual(_treeSides))
-                RebuildVerletTree(shape, constraints, sides);
+            _scene.NumberFigures();
+            var constraints = _scene.Constraints.Select(c => (c, OwnerOf(c, parents), c.HasSurface
+                ? $"{HeadingOf(c.Type)} {c.Id}: {NameOf(c.A, names)} – {_scene.Figures.FirstOrDefault(f => f.Connects(c.Corners!))?.Name}" : ConstraintText(c, names))).ToList();
+            var figures = _scene.Figures.Select(f => (f, NearestAround(f.Corners, parents), $"{f.Name}: {string.Join(" – ", f.Corners.Select(id => NameOf(id, names)))}")).ToList();
+            if (_rootNode == null || !shape.SequenceEqual(_treeShape) || !constraints.SequenceEqual(_treeConstraints) || !figures.SequenceEqual(_treeFigures))
+                RebuildVerletTree(shape, constraints, figures);
             ShowSelectionInTree();
         }
 
@@ -326,7 +326,7 @@ namespace VerletEditor
 
         private void RebuildVerletTree(List<(SceneVerlet Verlet, int Id, int? Parent, string Text)> shape,
                                        List<(SceneConstraint Constraint, int? Owner, string Text)> constraints,
-                                       List<(SceneSide Side, int? Owner, string Text)> sides)
+                                       List<(SceneFigure Figure, int? Owner, string Text)> figures)
         {
             // Utfällda noder förblir utfällda, och trädet står kvar där det var rullat.
             // Efter Verletarnas id nu, som kan vara nya efter Verlet > Renumber.
@@ -343,7 +343,7 @@ namespace VerletEditor
                 verletTree.Nodes.Add(_rootNode = new TreeNode("Root") { Tag = SceneSelection.Root });
                 _treeNodes.Clear();
                 _constraintNodes.Clear();
-                _sideNodes.Clear();
+                _figureNodes.Clear();
                 var texts = shape.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Text);
                 foreach (var verlet in _scene.Verlets)
                     _treeNodes[verlet.Id] = new TreeNode(texts[verlet.Id]) { Tag = verlet };
@@ -366,8 +366,8 @@ namespace VerletEditor
                 }
 
                 // Sidorna efter Verletarna under samma Verlet.
-                foreach (var (side, owner, text) in sides)
-                    NodesOf(owner).Add(_sideNodes[side] = new TreeNode(text) { Tag = side, ForeColor = TreeSideColor });
+                foreach (var (figure, owner, text) in figures)
+                    NodesOf(owner).Add(_figureNodes[figure] = new TreeNode(text) { Tag = figure, ForeColor = TreeFigureColor });
 
                 // De andra constraints efter Verletarna under samma Verlet, i scenens ordning.
                 foreach (var (constraint, owner, text) in constraints.Where(c => c.Constraint.Type != SceneConstraintType.Motion))
@@ -380,7 +380,7 @@ namespace VerletEditor
                 {
                     SceneVerlet v when _treeNodes.TryGetValue(v.Id, out var n) => n,
                     SceneConstraint c when _constraintNodes.TryGetValue(c, out var n) => n,
-                    SceneSide s when _sideNodes.TryGetValue(s, out var n) => n,
+                    SceneFigure s when _figureNodes.TryGetValue(s, out var n) => n,
                     _ => first || ReferenceEquals(topTag, SceneSelection.Root) ? _rootNode : null
                 };
                 if (topNode != null) verletTree.TopNode = topNode;
@@ -392,7 +392,7 @@ namespace VerletEditor
             }
             _treeShape = shape;
             _treeConstraints = constraints;
-            _treeSides = sides;
+            _treeFigures = figures;
             _treeScene = _scene;
 
             // Sant om noden, eller någon av dess föräldrar i trädet, är Verleten med id.
@@ -410,7 +410,7 @@ namespace VerletEditor
         /// </summary>
         private void ShowSelectionInTree()
         {
-            var selection = sceneView.SelectedVerlets.Cast<object>().Concat(sceneView.SelectedConstraints).Concat(sceneView.SelectedSides).ToList();
+            var selection = sceneView.SelectedVerlets.Cast<object>().Concat(sceneView.SelectedConstraints).Concat(sceneView.SelectedFigures).ToList();
             if (sceneView.Selection.RootSelected) selection.Add(SceneSelection.Root);
             bool changed = !_treeSelection.SetEquals(selection);
             if (changed)
@@ -440,7 +440,7 @@ namespace VerletEditor
             {
                 SceneVerlet v => _treeNodes.GetValueOrDefault(v.Id),
                 SceneConstraint c => _constraintNodes.GetValueOrDefault(c),
-                SceneSide s => _sideNodes.GetValueOrDefault(s),
+                SceneFigure s => _figureNodes.GetValueOrDefault(s),
                 _ => ReferenceEquals(item, SceneSelection.Root) ? _rootNode : null
             };
         }

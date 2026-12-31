@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Vad som finns under en punkt på skärmen i SceneView: en Verlet, en constraint eller inget.</summary>
+    /// <summary>Vad som finns under en punkt på skärmen i SceneView: en Verlet, en constraint, en yta eller inget.</summary>
     internal sealed class SceneHitTester
     {
         private readonly SceneView _owner;
@@ -66,7 +66,8 @@ namespace VerletEditor
         /// Det som klick på punkten kan markera, i den ordning som nya klick på samma ställe går igenom det, se CycleClick:
         /// constraints vars streck eller vinkelbåge punkten ligger på eller nära, det närmaste först, och bara dem. Finns ingen
         /// constraint där är det Verletarna som innehåller punkten: de tomma först, och sedan de med något inuti sig, som skålen, den
-        /// innersta och minsta först och sedan utåt. Tomt om det inte finns något. Bara det som syns räknas.
+        /// innersta och minsta först och sedan utåt. En yta kommer efter Verletarna, men före dem som den ligger i, som annars skulle
+        /// täcka den. Tomt om det inte finns något. Bara det som syns räknas.
         /// </summary>
         internal List<object> ObjectsAt(Point screen)
         {
@@ -101,7 +102,33 @@ namespace VerletEditor
             hollow.UnionWith(_owner.Composites.CompositeIds());
             hollow.UnionWith(_owner.Scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id));
             hollow.ExceptWith(hidden.Values); // det som är i dem syns inte, så de är som tomma
-            return [.. VerletsContaining(screen).OrderBy(v => hollow.Contains(v.Id))];
+            List<object> objects = [.. VerletsContaining(screen).OrderBy(v => hollow.Contains(v.Id))];
+            foreach (var surface in SurfacesAt(screen, tolerance, hidden))
+            {
+                int around = objects.FindIndex(o => o is SceneVerlet v && hollow.Contains(v.Id) && SceneComposites.ContentsOf(_owner.Scene, [v.Id]).IsSupersetOf(surface.Corners));
+                objects.Insert(around < 0 ? objects.Count : around, surface);
+            }
+            return objects;
+        }
+
+        /// <summary>
+        /// Ytorna (Surface) under en punkt, den närmast betraktaren först. Kanten räknas också, så att en yta som ses rakt från sidan går att
+        /// klicka på. En volym väljs i trädet.
+        /// </summary>
+        private List<SceneFigure> SurfacesAt(Point screen, float tolerance, IReadOnlyDictionary<int, int> hidden)
+        {
+            var hits = new List<(SceneFigure figure, float depth)>();
+            foreach (var (figure, corners) in FigureShape.Of(_owner.Scene!, (v, _) => v.Position, hidden))
+            {
+                if (figure.IsVolume) continue;
+                // Triangeln i bilden: hörnen i pixlar, utan djup. Djupet räknas med hörnens andelar i punkten.
+                Vector3 Flat(PointF p) => new(p.X, p.Y, 0f);
+                var (point, shares) = SurfaceConstraint.Closest(new Vector3(screen.X, screen.Y, 0f),
+                    Flat(_owner.Viewport.ToScreen(corners[0])), Flat(_owner.Viewport.ToScreen(corners[1])), Flat(_owner.Viewport.ToScreen(corners[2])));
+                if (Distance(new PointF(point.X, point.Y), screen) > tolerance) continue;
+                hits.Add((figure, Vector3.Dot(shares, new Vector3(_owner.Viewport.NearDepth(corners[0]), _owner.Viewport.NearDepth(corners[1]), _owner.Viewport.NearDepth(corners[2])))));
+            }
+            return [.. hits.OrderByDescending(h => h.depth).Select(h => h.figure)];
         }
 
         /// <summary>

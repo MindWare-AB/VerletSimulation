@@ -3,15 +3,19 @@ using System.Numerics;
 
 namespace VerletCore
 {
-    /// <summary>En fylld cirkel, en ring eller ett streck, i pixlar i vyn. En cirkel har sin mitt i <paramref name="From"/>.</summary>
-    internal readonly record struct FlatShape(FlatKind Kind, PointF From, PointF To, float Radius, float Width, Color Color)
+    /// <summary>
+    /// En fylld cirkel, en ring, ett streck eller en fylld triangel, i pixlar i vyn. En cirkel har sin mitt i <paramref name="From"/>, och en triangel
+    /// sitt tredje hörn i <paramref name="Third"/>. Bara en triangel kan vara genomskinlig.
+    /// </summary>
+    internal readonly record struct FlatShape(FlatKind Kind, PointF From, PointF To, float Radius, float Width, Color Color, PointF Third = default)
     {
         public static FlatShape Disc(PointF center, float radius, Color color) => new(FlatKind.Disc, center, center, radius, 0f, color);
         public static FlatShape Ring(PointF center, float radius, float width, Color color) => new(FlatKind.Ring, center, center, radius, width, color);
         public static FlatShape Line(PointF from, PointF to, float width, Color color) => new(FlatKind.Line, from, to, 0f, width, color);
+        public static FlatShape Triangle(PointF a, PointF b, PointF c, Color color) => new(FlatKind.Triangle, a, b, 0f, 0f, color, c);
     }
 
-    internal enum FlatKind { Disc, Ring, Line }
+    internal enum FlatKind { Disc, Ring, Line, Triangle }
 
     /// <summary>
     /// 2D-vyn i VerletSimulation, View > 2D: scenen som ringar och streck, med samma färger och i samma ordning som SceneRenderer i
@@ -53,9 +57,12 @@ namespace VerletCore
             Verlets(scene.Verlets.Where(v => v.Parent != null && !composites.Contains(v.Id)));
             foreach (var v in outer) Ring(v, width * 1.5f);
 
-            foreach (var (_, corners) in SideShape.Of(scene, view.PositionOf))
-                for (int i = 0; i < corners.Length; i++)
-                    shapes.Add(FlatShape.Line(ToScreen(Turned(corners[i])), ToScreen(Turned(corners[(i + 1) % corners.Length])), width, ColorScheme.Side));
+            var figures = FigureShape.Of(scene, view.PositionOf);
+            foreach (var (figure, c) in figures)
+                if (!figure.IsVolume) shapes.Add(FlatShape.Triangle(ToScreen(Turned(c[0])), ToScreen(Turned(c[1])), ToScreen(Turned(c[2])), ColorScheme.SurfaceFill()));
+            foreach (var (_, corners) in figures)
+                foreach (var (from, to) in FigureShape.Edges(corners))
+                    shapes.Add(FlatShape.Line(ToScreen(Turned(from)), ToScreen(Turned(to)), width, ColorScheme.Figure));
 
             foreach (var c in scene.Constraints)
                 if (c.Type != SceneConstraintType.Angle && view.IsVisible(c) && at.TryGetValue(c.A, out var a) && at.TryGetValue(c.B, out var b))
@@ -129,6 +136,12 @@ namespace VerletCore
                 {
                     using var brush = new SolidBrush(s.Color);
                     g.FillEllipse(brush, box);
+                    continue;
+                }
+                if (s.Kind == FlatKind.Triangle)
+                {
+                    using var brush = new SolidBrush(s.Color);
+                    g.FillPolygon(brush, [s.From, s.To, s.Third]);
                     continue;
                 }
                 using var pen = new Pen(s.Color, s.Width) { StartCap = LineCap.Round, EndCap = LineCap.Round };

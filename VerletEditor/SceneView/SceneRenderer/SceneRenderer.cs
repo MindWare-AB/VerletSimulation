@@ -61,14 +61,22 @@ namespace VerletEditor
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             var hidden = _owner.HiddenVerlets();
-            // En sida ritas i 2D bara som sina kanter, så att det som är bakom syns.
+            // En yta är i 2D en halvgenomskinlig triangel med kanter, och en volym bara sina kanter, så att det som är bakom syns.
             if (!solid)
-                foreach (var (side, corners) in SideShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(s => _owner.Selection.IsSelectedSide(s.Side)))
+            {
+                var figures = FigureShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(f => _owner.Selection.IsSelectedFigure(f.Figure)).ToList();
+                foreach (var (figure, corners) in figures.Where(f => !f.Figure.IsVolume))
                 {
-                    bool selected = _owner.Selection.IsSelectedSide(side);
-                    using var pen = new Pen(selected ? ColorScheme.Selected : ColorScheme.Side, selected ? width * 1.6f : width);
-                    g.DrawPolygon(pen, corners.Select(_owner.Viewport.ToScreen).ToArray());
+                    using var brush = new SolidBrush(ColorScheme.SurfaceFill(_owner.Selection.IsSelectedFigure(figure)));
+                    g.FillPolygon(brush, corners.Select(_owner.Viewport.ToScreen).ToArray());
                 }
+                foreach (var (figure, corners) in figures)
+                {
+                    bool selected = _owner.Selection.IsSelectedFigure(figure);
+                    using var pen = new Pen(selected ? ColorScheme.Selected : ColorScheme.Figure, selected ? width * 1.6f : width);
+                    foreach (var (from, to) in FigureShape.Edges(corners)) g.DrawLine(pen, _owner.Viewport.ToScreen(from), _owner.Viewport.ToScreen(to));
+                }
+            }
             foreach (var constraint in _owner.Scene.Constraints.OrderBy(c => _owner.Selection.IsSelectedConstraint(c)))
             {
                 bool selected = _owner.Selection.IsSelectedConstraint(constraint);
@@ -85,6 +93,14 @@ namespace VerletEditor
                     continue;
                 }
                 g.DrawLine(pen, _owner.Viewport.ToScreen(va), _owner.Viewport.ToScreen(constraint.LineEnd(va.Position, vb.Position, id => byId.GetValueOrDefault(id)?.Position)));
+            }
+
+            // Kanterna på det markerade ritas om ovanpå constraints, som ofta går längs dem.
+            if (!solid && _owner.Selection._selectedFigures.Count > 0)
+            {
+                using var pen = new Pen(ColorScheme.Selected, width * 1.6f);
+                foreach (var (_, corners) in FigureShape.Of(_owner.Scene, (v, _) => v.Position).Where(f => _owner.Selection.IsSelectedFigure(f.Figure)))
+                    foreach (var (from, to) in FigureShape.Edges(corners)) g.DrawLine(pen, _owner.Viewport.ToScreen(from), _owner.Viewport.ToScreen(to));
             }
 
             // Hastighetspilarna sist, ovanpå allt annat: Verlets, constraints och markeringen.

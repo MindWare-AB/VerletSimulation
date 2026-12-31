@@ -52,6 +52,7 @@ namespace VerletCore
         private Constraint[] _plan = [];
         private Constraint[] _planSource = [];
         private CollisionGrid? _grid;
+        private SurfaceConstraint[] _bouncing = []; // ytorna som något studsar mot
 
         private void UpdatePlan()
         {
@@ -63,6 +64,7 @@ namespace VerletCore
             }
             _planSource = [.. Constraints];
             _grid = CollisionGrid.Create(Constraints);
+            _bouncing = [.. Constraints.OfType<SurfaceConstraint>().Where(c => c.Bounce > 0f)];
             var plan = new List<Constraint>();
             bool gridAdded = false;
             foreach (var c in Constraints)
@@ -102,6 +104,7 @@ namespace VerletCore
             var plan = _plan;
             var isCollision = new bool[plan.Length];
             for (int i = 0; i < isCollision.Length; i++) isCollision[i] = plan[i] is CollisionGrid;
+            var bouncing = _bouncing.Where(c => !RollingBalls.Any(b => b.Ball == c.A)).ToArray(); // en RollingBall räknar sina egna studsar
             int collisionCount = _grid?.PairCount ?? 0;
             _grid?.ResetCounts();
 
@@ -122,6 +125,7 @@ namespace VerletCore
                     verlet.Position += displacement + Gravity * h * h;
                 }
                 foreach (var ball in RollingBalls) ball.Moved(h);
+                foreach (var surface in bouncing) surface.Begin();
 
                 long now = Stopwatch.GetTimestamp();
                 integration += now - t;
@@ -147,6 +151,7 @@ namespace VerletCore
                 }
 
                 foreach (var ball in RollingBalls) ball.End(h);
+                foreach (var surface in bouncing) surface.End(h);
                 foreach (var verlet in all)
                 {
                     if (verlet.InverseMass == 0f) continue;

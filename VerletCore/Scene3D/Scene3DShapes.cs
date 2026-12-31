@@ -3,7 +3,7 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// Formerna i en scen, klot, cylindrar, skålar och sidor, i skärmens axlar, och det som är gemensamt för hur de ser ut. Används av både
+    /// Formerna i en scen, klot, cylindrar, skålar och trianglar, i skärmens axlar, och det som är gemensamt för hur de ser ut. Används av både
     /// <see cref="Scene3DRenderer"/>, som ritar på processorn, och <see cref="Scene3DGpuRenderer"/>, som ritar på grafikkortet.
     /// </summary>
     internal sealed class Scene3DShapes(IScene3DView owner)
@@ -38,7 +38,8 @@ namespace VerletCore
 
         public List<Solid> Solids { get; } = [];
         /// <summary>
-        /// En sida mellan fyra hörn, i skärmens axlar och i samma ordning som SceneSide.Corners. Den syns från båda hållen.
+        /// En triangel, som är en yta eller en av en volyms fyra, med sina tre hörn i skärmens axlar: det vid bildens överkant, det nedre högra och
+        /// det nedre vänstra. Den syns från båda hållen.
         /// </summary>
         public sealed record Face(Vector3[] Corners, Vector3 Color, SceneTexture? Texture, bool Selected);
 
@@ -97,6 +98,8 @@ namespace VerletCore
             }
 
             float thread = 0.75f * _owner.DeviceDpi / 96f / pixelsPerMeter;
+            // Ett fast avstånd längs kanten på en yta eller volym är också en tråd, om det inte har en egen bild; cylindern skulle täcka ytan.
+            var edges = scene.Figures.SelectMany(f => f.Corners.SelectMany(a => f.Corners.Where(b => a < b).Select(b => (a, b)))).ToHashSet();
             foreach (var c in scene.Constraints)
             {
                 bool selected = _owner.IsSelected(c);
@@ -106,7 +109,7 @@ namespace VerletCore
                 if (Vector3.DistanceSquared(a, b) < 1e-12f) continue;
                 if (hidden.GetValueOrDefault(c.A, c.A) == hidden.GetValueOrDefault(c.B, c.B)) continue; // helt inuti samma
                 var color = Linear(selected ? ColorScheme.Selected : ColorScheme.ColorOf(c.Type));
-                bool cylinder = c.Type == SceneConstraintType.Distance;
+                bool cylinder = c.Type == SceneConstraintType.Distance && (c.Texture != null || !edges.Contains((Math.Min(c.A, c.B), Math.Max(c.A, c.B))));
                 // En ihålig Verlet, som skålen eller ringen runt en kropp, har inget klot att fästa i; där blir änden en tråd.
                 float End(int id) => cylinder && !hollow.Contains(id) ? MathF.Max(thread, byId[id].Radius * CylinderShare) : thread;
                 float radiusA = End(c.A), radiusB = End(c.B);
@@ -115,12 +118,19 @@ namespace VerletCore
                 Solids.Add(new Solid(a, b, radiusA, radiusB, color, false, cylinder, Skin: skin));
             }
 
-            foreach (var (side, corners) in SideShape.Of(scene, _owner.PositionOf, hidden))
+            // Där flera har samma tre hörn, som en yta på en volym, ritas bara en: ytan framför volymen, och den markerade framför de andra.
+            var drawn = new HashSet<(int, int, int)>();
+            foreach (var (figure, corners) in FigureShape.Of(scene, _owner.PositionOf, hidden).OrderBy(f => !_owner.IsSelected(f.Figure)).ThenBy(f => f.Figure.IsVolume))
             {
-                bool selected = _owner.IsSelected(side);
                 if (!corners.All(c => float.IsFinite(c.X + c.Y + c.Z))) continue;
-                Faces.Add(new Face([.. corners.Select(ToScreenAxes)], Linear(selected ? ColorScheme.Selected : ColorScheme.Side),
-                    side.Texture != null ? SceneTexture.Get(side.Texture) : null, selected));
+                bool selected = _owner.IsSelected(figure);
+                var color = Linear(selected ? ColorScheme.Selected : ColorScheme.Figure);
+                var texture = figure.Texture != null ? SceneTexture.Get(figure.Texture) : null;
+                foreach (var (triangle, ids) in FigureShape.Triangles(corners).Zip(FigureShape.Triangles(figure.Corners)))
+                {
+                    Array.Sort(ids);
+                    if (drawn.Add((ids[0], ids[1], ids[2]))) Faces.Add(new Face([.. triangle.Select(ToScreenAxes)], color, texture, selected));
+                }
             }
         }
 

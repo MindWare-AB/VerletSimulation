@@ -41,7 +41,7 @@ namespace VerletCore
 
         bool IsVisible(SceneConstraint constraint);
 
-        bool IsSelected(SceneSide side) => false;
+        bool IsSelected(SceneFigure figure) => false;
 
         /// <summary>Om Verleten ritas med ett klotrutnät.</summary>
         bool HasGrid(SceneVerlet verlet);

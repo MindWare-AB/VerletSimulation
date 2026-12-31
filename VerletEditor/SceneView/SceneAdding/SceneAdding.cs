@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Tillägg i SceneView: en ny Verlet som placeras med ett klick, constraints och sidor.</summary>
+    /// <summary>Tillägg i SceneView: en ny Verlet som placeras med ett klick, constraints, ytor och volymer.</summary>
     internal sealed class SceneAdding
     {
         private readonly SceneView _owner;
@@ -20,8 +20,8 @@ namespace VerletEditor
         internal ConstraintRules Rules => _rules ??= new(_owner);
         private ConstraintRules? _rules;
 
-        internal SideAdding Sides => _sides ??= new(_owner);
-        private SideAdding? _sides;
+        internal FigureAdding Figures => _figures ??= new(_owner);
+        private FigureAdding? _figures;
 
         // ---- Vidare till delarna ----
 

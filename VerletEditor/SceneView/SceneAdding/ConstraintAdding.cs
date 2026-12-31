@@ -38,9 +38,9 @@ namespace VerletEditor
                 return;
             }
 
-            if (type == SceneConstraintType.Plane)
+            if (type is SceneConstraintType.Plane or SceneConstraintType.Surface)
             {
-                _owner.Adding.Rules.AddPlanesBetweenSelected();
+                _owner.Adding.Rules.AddToSelectedSurface(type);
                 return;
             }
 

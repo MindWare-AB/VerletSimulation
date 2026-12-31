@@ -306,7 +306,7 @@ public class SimulationForm : Form
             script.Run(copy);
             bool changed = _changed || copy.ToJson() != _scene.ToJson(); // ett skript som inte ändrar något ger inget att spara
             copy.NumberConstraints();
-            copy.NumberSides();
+            copy.NumberFigures();
             copy.Validate();
             var before = (_changed, _active);
             (_changed, _active) = (changed, script);

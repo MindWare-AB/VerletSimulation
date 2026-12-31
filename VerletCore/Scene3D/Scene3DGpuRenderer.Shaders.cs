@@ -9,7 +9,7 @@ namespace VerletCore
             #version 330
             layout(location = 0) in vec4 iA;      // mitten eller den ena änden, och radien där
             layout(location = 1) in vec4 iB;      // den andra änden och radien där; för en skål rutornas storlek i x
-            layout(location = 2) in vec4 iColor;  // färgen, och 1 om formen är en cylinder eller 2 om den är en sida, som har sina hörn i iA, iB, iFront och iRight
+            layout(location = 2) in vec4 iColor;  // färgen, och 1 om formen är en cylinder eller 2 om den är en triangel, som har sina hörn i iA, iB och iFront
             layout(location = 3) in vec4 iFront;  // texturens läge: mitten på en cylinder, eller hur ett klot är vridet, och antalet upprepningar
             layout(location = 4) in vec4 iRight;  // texturens högra sida på en cylinder, och 1 om formen är markerad
             layout(location = 5) in vec4 iFlags;  // 1 med textur, 1 med rutnät, 1 om den kastar skugga, och formens nummer
@@ -23,21 +23,17 @@ namespace VerletCore
                 A = vec4(uAxes * iA.xyz, iA.w);
                 B = vec4(uAxes * iB.xyz, iB.w);
                 color = iColor; front = iFront; right = iRight; flags = iFlags;
-                bool side = iColor.w > 1.5;
-                if (side)
-                {
-                    front.xyz = uAxes * iFront.xyz;
-                    right.xyz = uAxes * iRight.xyz;
-                }
+                bool flatShape = iColor.w > 1.5;
+                if (flatShape) front.xyz = uAxes * iFront.xyz;
                 vec2 a = vec2(uView.x + A.x * uView.z, uView.y - A.y * uView.z);
                 vec2 b = iColor.w > 0.5 ? vec2(uView.x + B.x * uView.z, uView.y - B.y * uView.z) : a;
                 float ra = A.w * uView.z, rb = iColor.w > 0.5 ? B.w * uView.z : ra;
                 vec2 lowest = min(a - ra, b - rb), highest = max(a + ra, b + rb);
-                if (side)
+                if (flatShape)
                 {
-                    vec2 c = vec2(uView.x + front.x * uView.z, uView.y - front.y * uView.z), d = vec2(uView.x + right.x * uView.z, uView.y - right.y * uView.z);
-                    lowest = min(lowest, min(c, d));
-                    highest = max(highest, max(c, d));
+                    vec2 c = vec2(uView.x + front.x * uView.z, uView.y - front.y * uView.z);
+                    lowest = min(lowest, c);
+                    highest = max(highest, c);
                 }
                 vec2 low = clamp(lowest - 1.0, vec2(-1.0), uSize + 1.0);
                 vec2 high = clamp(highest + 1.0, vec2(-1.0), uSize + 1.0);
@@ -68,26 +64,16 @@ namespace VerletCore
                 return at.x >= -1e-5 && at.y >= -1e-5 && at.x + at.y <= 1.00001;
             }
 
-            // Djupet på en sida. place är läget i bilden, från 0 till 1, och change hur det ändras per meter i x och y.
-            float sideAt(vec2 pixel, out vec2 place, out vec4 change, out vec3 normal)
+            // Djupet på en triangel. place är läget i bilden, från 0 till 1: A är (0.5, 0), B (1, 1) och C (0, 1). change är hur det ändras per meter i x och y.
+            float triangleAt(vec2 pixel, out vec2 place, out vec4 change, out vec3 normal)
             {
-                vec2 p = vec2(pixel.x - uView.x, uView.y - pixel.y) / uView.z, at, at2;
-                vec4 s, s2;
-                vec3 n2;
-                float z, z2;
-                bool first = triangle(p, A.xyz, B.xyz, front.xyz, at, s, normal, z);
-                bool second = triangle(p, A.xyz, front.xyz, right.xyz, at2, s2, n2, z2);
-                if (!first && !second) discard;
-                if (first && !(second && z2 > z))
-                {
-                    place = vec2(at.x + at.y, at.y);
-                    change = vec4(s.x + s.y, s.y, s.z + s.w, s.w);
-                    return z;
-                }
-                normal = n2;
-                place = vec2(at2.x, at2.x + at2.y);
-                change = vec4(s2.x, s2.x + s2.y, s2.z, s2.z + s2.w);
-                return z2;
+                vec2 p = vec2(pixel.x - uView.x, uView.y - pixel.y) / uView.z, at;
+                vec4 s;
+                float z;
+                if (!triangle(p, A.xyz, B.xyz, front.xyz, at, s, normal, z)) discard;
+                place = vec2(0.5 + (at.x - at.y) * 0.5, at.x + at.y);
+                change = vec4((s.x - s.y) * 0.5, s.x + s.y, (s.z - s.w) * 0.5, s.z + s.w);
+                return z;
             }
 
             float hit(vec2 pixel)
@@ -97,7 +83,7 @@ namespace VerletCore
                     vec2 place;
                     vec4 change;
                     vec3 normal;
-                    return sideAt(pixel, place, change, normal);
+                    return triangleAt(pixel, place, change, normal);
                 }
                 vec2 d = vec2(pixel.x - (uView.x + A.x * uView.z), (uView.y - A.y * uView.z) - pixel.y);
                 if (color.w < 0.5)
@@ -225,7 +211,7 @@ namespace VerletCore
                 {
                     vec2 place;
                     vec4 change;
-                    sideAt(gl_FragCoord.xy, place, change, normal);
+                    triangleAt(gl_FragCoord.xy, place, change, normal);
                     if (flags.x > 0.5)
                     {
                         vec2 size = vec2(textureSize(uTexture, 0));
@@ -405,12 +391,12 @@ namespace VerletCore
             }
             """;
 
-        /// <summary>En fylld cirkel, en ring eller ett streck med runda ändar, i pixlar i vyn, se FlatShape.</summary>
+        /// <summary>En fylld cirkel, en ring, ett streck med runda ändar eller en fylld triangel, i pixlar i vyn, se FlatShape.</summary>
         private const string FlatVertex = """
             #version 330
             layout(location = 0) in vec4 iEnds;  // från och till; en cirkel har sin mitt i båda
-            layout(location = 1) in vec4 iColor; // färgen, och sorten: 0 cirkel, 1 ring, 2 streck
-            layout(location = 2) in vec4 iSize;  // radien, och halva linjens bredd
+            layout(location = 1) in vec4 iColor; // färgen, och sorten: 0 cirkel, 1 ring, 2 streck, 3 triangel
+            layout(location = 2) in vec4 iSize;  // radien, och halva linjens bredd; för en triangel hur tät färgen är, 0, och det tredje hörnet
             uniform vec2 uSize;
             flat out vec4 ends, color, size;
             out vec2 at;
@@ -418,7 +404,9 @@ namespace VerletCore
             {
                 ends = iEnds; color = iColor; size = iSize;
                 float reach = iSize.x + iSize.y + 1.0;
-                vec2 low = clamp(min(iEnds.xy, iEnds.zw) - reach, vec2(-1.0), uSize + 1.0), high = clamp(max(iEnds.xy, iEnds.zw) + reach, vec2(-1.0), uSize + 1.0);
+                vec2 lowest = min(iEnds.xy, iEnds.zw), highest = max(iEnds.xy, iEnds.zw);
+                if (iColor.w > 2.5) { lowest = min(lowest, iSize.zw); highest = max(highest, iSize.zw); }
+                vec2 low = clamp(lowest - reach, vec2(-1.0), uSize + 1.0), high = clamp(highest + reach, vec2(-1.0), uSize + 1.0);
                 at = mix(low, high, vec2(gl_VertexID & 1, gl_VertexID >> 1));
                 gl_Position = vec4(at.x / uSize.x * 2.0 - 1.0, 1.0 - at.y / uSize.y * 2.0, 0.0, 1.0);
             }
@@ -432,10 +420,26 @@ namespace VerletCore
             uniform vec2 uSize;
             uniform int uBackdrop; // 1 för streck på bakgrunden, som får samma toning som den
             out vec4 outColor;
+
+            // Hur långt pixeln är från linjen genom a och b, på den sida som turned pekar mot.
+            float beyond(vec2 a, vec2 b, float turned)
+            {
+                vec2 e = b - a, d = at - a;
+                return turned * (e.x * d.y - e.y * d.x) / max(length(e), 1e-6);
+            }
+
             void main()
             {
-                float outside; // hur långt utanför formen pixeln är
-                if (color.w > 1.5)
+                float outside, dense = 1.0; // hur långt utanför formen pixeln är, och hur tät färgen är
+                if (color.w > 2.5)
+                {
+                    vec2 a = ends.xy, b = ends.zw, c = size.zw;
+                    float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), turned = area > 0.0 ? -1.0 : 1.0;
+                    if (area == 0.0) discard; // sedd rakt från kanten
+                    outside = max(beyond(a, b, turned), max(beyond(b, c, turned), beyond(c, a, turned))) + 0.5;
+                    dense = size.x;
+                }
+                else if (color.w > 1.5)
                 {
                     vec2 along = ends.zw - ends.xy, from = at - ends.xy;
                     outside = length(from - along * clamp(dot(from, along) / max(dot(along, along), 1e-6), 0.0, 1.0)) - size.y;
@@ -448,7 +452,7 @@ namespace VerletCore
                 float covered = clamp(0.5 - outside, 0.0, 1.0);
                 if (uSoft == 0) covered = step(0.5, covered);
                 if (covered <= 0.0) discard;
-                outColor = uBackdrop == 1 ? vec4(color.rgb * sqrt(1.25 - 0.5 * floor(gl_FragCoord.y) / uSize.y), 1.0) : vec4(color.rgb, covered);
+                outColor = uBackdrop == 1 ? vec4(color.rgb * sqrt(1.25 - 0.5 * floor(gl_FragCoord.y) / uSize.y), 1.0) : vec4(color.rgb, covered * dense);
             }
             """;
     }

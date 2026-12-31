@@ -301,7 +301,7 @@ namespace VerletEditor
                 return;
             }
 
-            // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först.
+            // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först, och ytor.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
             _dragMoved = false;
@@ -313,6 +313,7 @@ namespace VerletEditor
             _rotate = null;
             _rotated = false;
             _clearOnClick = false;
+            _surfaceClick = null;
             _mouseDownAt = e.Location;
             if (shift && !ctrl) _turning = SceneTurn.At(new EditorScene3D(_owner), e.Location);
             if (candidates.Count == 0)
@@ -327,6 +328,14 @@ namespace VerletEditor
             // constraint-streck till Verleten bakom. Ctrl-klick följer samma regler.
             var hit = CycleClick(e.Location, candidates, ctrl, out var previous);
             if (hit is not SceneVerlet) _rotate = (e.Location, RotationPivot());
+
+            // En yta kan täcka en stor del av bilden, så den markeras först när knappen släpps utan att musen dragits. Ett drag vrider vyn och
+            // ändrar inte markeringen, som på en tom plats. Står det markerade på tur på samma punkt gäller _pendingCycle nedan, så att det kan dras.
+            if (hit is SceneFigure surface && (ctrl || !(previous is SceneVerlet before && _owner.Selection._selectedVerlets.Contains(before))))
+            {
+                _surfaceClick = (surface, ctrl && !ReferenceEquals(previous, hit) ? previous : null, ctrl);
+                return;
+            }
 
             if (ctrl)
             {
@@ -359,7 +368,7 @@ namespace VerletEditor
             else if (!(hit is SceneVerlet clicked && _owner.Selection._selectedVerlets.Contains(clicked)))
                 _owner.Selection.Selected = hit;
             else if (!ReferenceEquals(_owner.Selection._selected, clicked))
-                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked, _owner.Selection._selectedSides.ToList());
+                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked, _owner.Selection._selectedFigures.ToList());
 
             // Constraints kan inte dras, de följer med sina Verlets.
             if (hit is SceneVerlet)
@@ -373,6 +382,9 @@ namespace VerletEditor
         private (Point last, Vector3 pivot)? _rotate;
         private bool _rotated;
         private bool _clearOnClick;
+
+        /// <summary>Ytan som markeras när knappen släpps, det som förra Ctrl-klicket på punkten gällde och som då ångras, och om det är ett Ctrl-klick.</summary>
+        private (SceneFigure surface, object? undo, bool ctrl)? _surfaceClick;
 
         /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>
         private bool _altClick;
@@ -465,7 +477,7 @@ namespace VerletEditor
                 _owner.Cursor = _owner.HitTester.HitTest(e.Location) switch
                 {
                     SceneVerlet => Cursors.SizeAll,
-                    SceneConstraint => Cursors.Hand,
+                    SceneConstraint or SceneFigure => Cursors.Hand,
                     _ => Cursors.Default
                 };
 
@@ -500,6 +512,14 @@ namespace VerletEditor
                 if (_rotated) EndRotate();
                 else if (_altClick) AltClick(_mouseDownAt);
                 else if (_clearOnClick) _owner.Selection.Selected = null;
+                else if (_surfaceClick is { ctrl: false } plain) _owner.Selection.Selected = plain.surface;
+                else if (_surfaceClick is { } added)
+                {
+                    if (added.undo != null) _owner.Selection.ToggleSelected(added.undo);
+                    _owner.Selection.ToggleSelected(added.surface);
+                }
+                if (_rotated && _surfaceClick != null) _clickCycle = null; // draget var inget klick på ytan
+                _surfaceClick = null;
                 _rotated = _clearOnClick = _altClick = false;
                 return;
             }

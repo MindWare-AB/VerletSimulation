@@ -162,6 +162,7 @@ namespace VerletEditor
             SceneConstraintType.Inside => "inuti",
             SceneConstraintType.Angle => "vinkel",
             SceneConstraintType.Plane => "plan",
+            SceneConstraintType.Surface => "yta",
             SceneConstraintType.Motion => "rörelse",
             _ => "utanför"
         };
@@ -334,7 +335,7 @@ namespace VerletEditor
                 if (kept.Count < Selection._selectedConstraints.Count)
                     Selection.SetSelection(Selection._selectedVerlets.ToList(), kept,
                         Selection._selected is SceneConstraint c && removed.Contains(c) ? (object?)kept.LastOrDefault() ?? Selection._selectedVerlets.LastOrDefault() : Selection._selected,
-                        Selection._selectedSides.ToList());
+                        Selection._selectedFigures.ToList());
                 SetStatusMessage($"{StatusMessage} {removed.Count} dubbletter av constraints togs bort.".Trim());
             }
             SceneChanged?.Invoke(this, e);
@@ -482,9 +483,9 @@ namespace VerletEditor
         [Browsable(false)]
         public IReadOnlyList<SceneVerlet> SelectedVerlets => Selection.SelectedVerlets;
 
-        /// <inheritdoc cref="SceneSelection.SelectedSides"/>
+        /// <inheritdoc cref="SceneSelection.SelectedFigures"/>
         [Browsable(false)]
-        public IReadOnlyList<SceneSide> SelectedSides => Selection.SelectedSides;
+        public IReadOnlyList<SceneFigure> SelectedFigures => Selection.SelectedFigures;
 
         /// <inheritdoc cref="SceneSelection.SelectedConstraints"/>
         [Browsable(false)]
@@ -509,10 +510,10 @@ namespace VerletEditor
         public void DeselectAllConstraints() => Selection.DeselectAllConstraints();
 
         /// <summary>View > Undo: markerar det som var markerat förut.</summary>
-        internal void RestoreSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, List<SceneSide> sides, object? primary)
+        internal void RestoreSelection(List<SceneVerlet> verlets, List<SceneConstraint> constraints, List<SceneFigure> figures, object? primary)
         {
             Adding.CancelPending();
-            Selection.SetSelection(verlets, constraints, primary, sides);
+            Selection.SetSelection(verlets, constraints, primary, figures);
         }
 
         /// <inheritdoc cref="SceneSelection.SelectAllVerlets"/>
@@ -549,16 +550,17 @@ namespace VerletEditor
         public const float DefaultAngleRange = SceneAdding.DefaultAngleRange;
 
         /// <inheritdoc cref="SceneEditing.DeleteSelected"/>
-        public void DeleteSelected(bool verlets = true, bool constraints = true, bool sides = true) => Editing.DeleteSelected(verlets, constraints, sides);
+        public void DeleteSelected(bool verlets = true, bool constraints = true, bool surfaces = true, bool volumes = true) =>
+            Editing.DeleteSelected(verlets, constraints, surfaces, volumes);
 
-        /// <inheritdoc cref="SideAdding.AddSides"/>
-        public void AddSides() => Adding.Sides.AddSides();
+        /// <inheritdoc cref="FigureAdding.Add"/>
+        public void AddFigure(bool volume) => Adding.Figures.Add(volume);
 
-        /// <inheritdoc cref="SceneSelection.SelectAllSides"/>
-        public void SelectAllSides() => Selection.SelectAllSides();
+        /// <inheritdoc cref="SceneSelection.SelectAllFigures"/>
+        public void SelectAllFigures(bool volumes) => Selection.SelectAllFigures(volumes);
 
-        /// <inheritdoc cref="SceneSelection.DeselectAllSides"/>
-        public void DeselectAllSides() => Selection.DeselectAllSides();
+        /// <inheritdoc cref="SceneSelection.DeselectAllFigures"/>
+        public void DeselectAllFigures(bool volumes) => Selection.DeselectAllFigures(volumes);
 
         /// <inheritdoc cref="SceneEditing.MoveSelectedToOrigin"/>
         public void MoveSelectedToOrigin() => Editing.MoveSelectedToOrigin();

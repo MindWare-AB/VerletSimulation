@@ -99,6 +99,10 @@ namespace VerletCore
             var pinnedInScene = scene.Verlets.Where(v => v.Pinned).Select(v => byId[v.Id]).ToHashSet();
             var enclosing = scene.Verlets.Where(v => v.Enclosing).Select(v => byId[v.Id]).ToHashSet();
             var minRadius = scene.Verlets.Where(v => v.MinRadius != null).ToDictionary(v => byId[v.Id], v => v.MinRadius!.Value);
+            // En Verlet runt något tungt, som en yta med tunga hörn, sitter fast med det och är en fast behållare. Annars följde den det som rör
+            // sig inuti den, och när något knuffade tillbaka den drogs det rörliga med, tvärs igenom ytan. En kropp får hänga i en tung led.
+            foreach (var ring in childrenOf.Keys.Where(r => !enclosing.Contains(r)).ToList())
+                if (DescendantsOf(ring).Any(pinnedInScene.Contains)) pinnedInScene.Add(ring);
             var composites = childrenOf.Keys
                 .OrderByDescending(Depth)
                 .Select(ring => { var all = DescendantsOf(ring); return new Composite(ring, childrenOf[ring], all, all.Where(d => !pinnedInScene.Contains(d)).ToList(), pinnedInScene.Contains(ring), enclosing.Contains(ring), minRadius.GetValueOrDefault(ring)); })
@@ -161,6 +165,17 @@ namespace VerletCore
                     }
                     continue;
                 }
+                // Mot en yta stannar lederna i en kropp, och annars Verleten själv, också en sammansatt, som då flyttas hel. Lederna studsar inte,
+                // så att gubben kan gå på ytan.
+                if (c is SurfaceConstraint surface)
+                {
+                    foreach (var part in TouchingOf(c.A))
+                    {
+                        float bounce = ReferenceEquals(part, c.A) ? surface.Bounce : 0f;
+                        rebuilt.Add(RingsAmong([part, .. surface.Corners]) is { Count: > 0 } rings ? new CarriedSurface(part, surface.Corners, bounce, rings) : new SurfaceConstraint(part, surface.Corners, bounce));
+                    }
+                    continue;
+                }
                 compositeOf.TryGetValue(c.A, out var ca);
                 compositeOf.TryGetValue(c.B, out var cb);
                 // En ring som är tung i scenen följer inte sina inre, se FollowChildren: den är en fast behållare, som
@@ -206,7 +221,7 @@ namespace VerletCore
             var nested = new HashSet<(int, int)>();
             foreach (var c in simulation.Constraints)
             {
-                if (c is AngleConstraint or PlaneConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och sidans hörn, kan fortfarande stöta i varandra
+                if (c is AngleConstraint or PlaneConstraint or SurfaceConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och ytans hörn, kan fortfarande stöta i varandra
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }

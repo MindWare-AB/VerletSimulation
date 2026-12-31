@@ -3,91 +3,142 @@
   "camera": {
     "view": "side",
     "zoom": 1,
-    "halfExtent": 5,
-    "centerX": 0,
-    "centerY": 0,
-    "yaw": 0,
-    "pitch": 0
+    "halfExtent": 5.612396,
+    "centerX": -0.15177476,
+    "centerY": 0.121095985,
+    "yaw": -0.11999975,
+    "pitch": 0.06400135
   },
   "verlets": [
     {
-      "id": 5,
-      "x": -0.5477131,
-      "y": 0.8554491,
-      "z": 0,
+      "id": 6,
+      "x": -0.026144907,
+      "y": 0.116765656,
+      "z": -0.015934972,
       "radius": 4.0361886,
       "mass": 3,
       "color": "#BEC8E1",
       "pinned": false
     },
     {
-      "id": 4,
-      "x": -0.5477131,
-      "y": 0.8554491,
-      "z": 0,
+      "id": 1,
+      "x": -0.026144907,
+      "y": 0.116765656,
+      "z": -0.015934972,
       "radius": 4.0361886,
       "mass": 3,
       "color": "#4696E6",
-      "pinned": false,
-      "parent": 5
+      "pinned": true,
+      "parent": 6
+    },
+    {
+      "id": 5,
+      "x": 2.4074337,
+      "y": 0.27260962,
+      "z": 1.7024453,
+      "radius": 0.39406115,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": true,
+      "parent": 1
+    },
+    {
+      "id": 4,
+      "x": -0.27476448,
+      "y": 0.27260962,
+      "z": -2.6769445,
+      "radius": 0.39406115,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": true,
+      "parent": 1
     },
     {
       "id": 3,
-      "x": 1.5225587,
-      "y": 1.7165161,
-      "z": -0.13087925,
-      "radius": 0.9971197,
+      "x": -2.3175685,
+      "y": 0.2726096,
+      "z": 1.79871,
+      "radius": 0.39406115,
       "mass": 3,
       "color": "#4696E6",
-      "pinned": false,
-      "parent": 4
+      "pinned": true,
+      "parent": 1
     },
     {
       "id": 2,
-      "x": 0.19634175,
-      "y": -0.88107896,
-      "z": 0.692453,
-      "radius": 0.9971197,
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "radius": 0.4349349,
       "mass": 3,
       "color": "#4696E6",
       "pinned": false,
-      "parent": 4
-    },
-    {
-      "id": 1,
-      "x": -2.5245934,
-      "y": 1.051779,
-      "z": -0.24316402,
-      "radius": 0.9971197,
-      "mass": 3,
-      "color": "#4696E6",
-      "pinned": false,
-      "parent": 4
+      "parent": 1
     }
   ],
   "constraints": [
     {
       "id": 1,
       "type": "inside",
-      "a": 3,
-      "b": 4
+      "a": 5,
+      "b": 1
     },
     {
       "id": 2,
       "type": "inside",
-      "a": 2,
-      "b": 4
+      "a": 4,
+      "b": 1
     },
     {
       "id": 3,
       "type": "inside",
-      "a": 1,
-      "b": 4
+      "a": 3,
+      "b": 1
+    },
+    {
+      "id": 4,
+      "type": "distance",
+      "a": 5,
+      "b": 4,
+      "distance": 3.0305493
+    },
+    {
+      "id": 5,
+      "type": "distance",
+      "a": 5,
+      "b": 3,
+      "distance": 4.1029162
+    },
+    {
+      "id": 6,
+      "type": "distance",
+      "a": 4,
+      "b": 3,
+      "distance": 3.466238
+    },
+    {
+      "id": 7,
+      "type": "inside",
+      "a": 2,
+      "b": 1
+    },
+    {
+      "id": 8,
+      "type": "surface",
+      "a": 2,
+      "b": 5,
+      "corners": [5, 4, 3]
     },
     {
       "type": "inside",
-      "a": 4,
-      "b": 5
+      "a": 1,
+      "b": 6
+    }
+  ],
+  "surfaces": [
+    {
+      "id": 1,
+      "corners": [5, 4, 3]
     }
   ]
 }

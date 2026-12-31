@@ -18,8 +18,9 @@ namespace VerletEditor
         /// </summary>
         protected override bool IsShown(string propertyName) => propertyName switch
         {
-            nameof(B) => _constraint.Type != SceneConstraintType.Plane,
-            nameof(Corners) or nameof(AtLeast) => _constraint.Type == SceneConstraintType.Plane,
+            nameof(B) => !_constraint.HasSurface,
+            nameof(Corners) => _constraint.HasSurface,
+            nameof(AtLeast) => _constraint.Type == SceneConstraintType.Plane,
             nameof(Distance) => _constraint.Type is SceneConstraintType.Distance or SceneConstraintType.Plane,
             nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
             nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
@@ -38,14 +39,14 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("A (Verlet-id)"), ReadOnly(true)]
-        [Description("För Inside är det A som ska vara inuti B, och för Plane är det A som hålls på avstånd från sidan.")]
+        [Description("För Inside är det A som ska vara inuti B, för Plane är det A som hålls på avstånd från ytan, och för Surface är det A som stannar mot den.")]
         public int A => _constraint.A;
 
         [Category("Constraint"), DisplayName("B (Verlet-id)"), ReadOnly(true)]
         public int B => _constraint.B;
 
-        [Category("Constraint"), DisplayName("Sidans hörn (Verlet-id)"), ReadOnly(true)]
-        [Description("För Plane: de fyra Verlets som är hörn i sidan som A hålls på avstånd från.")]
+        [Category("Constraint"), DisplayName("Ytans hörn (Verlet-id)"), ReadOnly(true)]
+        [Description("För Plane och Surface: de tre Verlets som är hörn i den Surface som A hålls på avstånd från eller stannar mot.")]
         public string Corners => string.Join(", ", _constraint.Corners ?? []);
 
         [Category("Constraint"), DisplayName("Minsta avstånd"), DefaultValue(false)]
@@ -141,7 +142,7 @@ namespace VerletEditor
         }
 
         [Category("Constraint"), DisplayName("Avstånd (m)")]
-        [Description("För Fixed: avståndet mellan mittpunkterna. För Plane: avståndet från A:s mitt till planet genom hörnens mittpunkter, positivt på sidans utsida och negativt på dess insida.")]
+        [Description("För Fixed: avståndet mellan mittpunkterna. För Plane: avståndet från A:s mitt till planet genom hörnens mittpunkter, positivt på ytans utsida och negativt på dess insida.")]
         public float? Distance
         {
             get => _constraint.Distance;
@@ -182,7 +183,7 @@ namespace VerletEditor
 
         public override string ToString() => _constraint.Type == SceneConstraintType.Angle
             ? $"Constraint Angle {_constraint.A}–{_constraint.Joint}–{_constraint.B}"
-            : _constraint.Type == SceneConstraintType.Plane ? $"Constraint Plane {_constraint.A} – {Corners}"
+            : _constraint.HasSurface ? $"Constraint {_constraint.Type} {_constraint.A} – {Corners}"
             : $"Constraint {_constraint.Type} {_constraint.A}–{_constraint.B}";
     }
 }

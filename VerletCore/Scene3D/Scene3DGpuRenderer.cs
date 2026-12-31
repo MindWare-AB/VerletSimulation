@@ -250,7 +250,7 @@ namespace VerletCore
                 var at = _data.AsSpan(i * numbers);
                 new Vector4(s.From.X, s.From.Y, s.To.X, s.To.Y).CopyTo(at);
                 new Vector4(s.Color.R / 255f, s.Color.G / 255f, s.Color.B / 255f, (int)s.Kind).CopyTo(at[4..]);
-                new Vector4(s.Radius, s.Width / 2f, 0f, 0f).CopyTo(at[8..]);
+                new Vector4(s.Kind == FlatKind.Triangle ? s.Color.A / 255f : s.Radius, s.Width / 2f, s.Third.X, s.Third.Y).CopyTo(at[8..]);
             }
             glEnable(Blend);
             glBlendFunc(0x0302, 0x0303); // GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA
@@ -316,11 +316,11 @@ namespace VerletCore
                 shadowNear = MathF.Max(shadowNear, MathF.Max(a + s.RadiusA, b + s.RadiusB));
                 shadowFar = MathF.Min(shadowFar, MathF.Min(a - s.RadiusA, b - s.RadiusB));
             }
-            // En sida: de fyra hörnen där ett klot har mitten och hur texturen är vriden, och 2 för formen.
+            // En triangel: de tre hörnen där ett klot har mitten och hur texturen är vriden, och 2 för formen.
             foreach (var (f, index) in _shapes.Faces.Select((f, i) => (f, i)).OrderBy(e => e.f.Texture is { } t ? NameOf(t) : 0))
             {
                 var c = f.Corners;
-                Add(new Vector4(c[0], 0f), new Vector4(c[1], 0f), new Vector4(f.Color, 2f), new Vector4(c[2], 0f), new Vector4(c[3], f.Selected ? 1f : 0f),
+                Add(new Vector4(c[0], 0f), new Vector4(c[1], 0f), new Vector4(f.Color, 2f), new Vector4(c[2], 0f), new Vector4(0f, 0f, 0f, f.Selected ? 1f : 0f),
                     new Vector4(f.Texture != null ? 1f : 0f, 0f, 1f, _shapes.Solids.Count + index + 1), f.Texture, _solidBatches);
                 foreach (var corner in c)
                 {

@@ -59,8 +59,8 @@ namespace VerletCore
             if (root == null) return null;
             scene.Verlets.Remove(root);
             scene.Constraints.RemoveAll(c => c.Involves(root.Id));
-            scene.Sides.RemoveAll(s => s.Involves(root.Id));
-            scene.DropBrokenPlanes();
+            scene.Figures.RemoveAll(s => s.Involves(root.Id));
+            scene.DropBrokenSurfaces();
             foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
             return root;
         }

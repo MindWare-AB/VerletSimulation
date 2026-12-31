@@ -46,14 +46,23 @@ namespace VerletCore
         /// <summary>Vinkel (angle), ritad som en båge vid leden mellan de två grannarna: cyan.</summary>
         public static readonly Color Angle = Color.FromArgb(0, 255, 255);
 
-        /// <summary>Plan (plane), strecket från en Verlet till planet genom en sida: lila.</summary>
+        /// <summary>Plan (plane), strecket från en Verlet till planet genom en yta: lila.</summary>
         public static readonly Color Plane = Color.FromArgb(150, 0, 255);
+
+        /// <summary>Yta (surface), strecket från en Verlet till den närmaste punkten på ytan den stannar mot: orange.</summary>
+        public static readonly Color Surface = Color.FromArgb(255, 165, 0);
 
         /// <summary>Rörelsen (MotionConstraint): vit, så att den inte förväxlas med någon av de andra.</summary>
         public static readonly Color Motion = Color.FromArgb(255, 255, 255);
 
-        /// <summary>En sida (SceneSide) utan textur i 3D, och dess kanter i 2D: orange.</summary>
-        public static readonly Color Side = Color.FromArgb(255, 165, 0);
+        /// <summary>En yta eller volym (SceneFigure) utan textur i 3D, och dess kanter i 2D: ljusblå, ljusare än fyllningen i en Verlet. Gult är bara det som är markerat.</summary>
+        public static readonly Color Figure = Color.FromArgb(175, 225, 255);
+
+        /// <summary>
+        /// En ytas fyllning i 2D: kanternas färg, halvgenomskinlig så att det bakom syns, eller <see cref="Selected"/> när den är markerad, tätare så
+        /// att den är gul också ovanpå en blå Verlet.
+        /// </summary>
+        public static Color SurfaceFill(bool selected = false) => selected ? Color.FromArgb(200, Selected) : Color.FromArgb(110, Figure);
 
         /// <summary>Hastighetspilen från mitten av en Verlet med inre Verlets, och dess text med x, y och z: svart.</summary>
         public static readonly Color Velocity = Color.FromArgb(0, 0, 0);
@@ -78,6 +87,7 @@ namespace VerletCore
             SceneConstraintType.Inside => Inside,
             SceneConstraintType.Angle => Angle,
             SceneConstraintType.Plane => Plane,
+            SceneConstraintType.Surface => Surface,
             SceneConstraintType.Motion => Motion,
             _ => Distance
         };

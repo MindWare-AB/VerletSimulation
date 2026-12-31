@@ -2,7 +2,7 @@
 
 En Verlet-simulering i 3D med en editor för scener, skriven i C# med .NET 10 och Windows Forms.
 
-En scen består bara av Verlets, alltså klot med position, radie och massa, constraints mellan dem och sidor, ytor med fyra Verlets som hörn, som kan ha en bild. En skål är till exempel en stor, fast Verlet som andra Verlets hålls inuti.
+En scen består bara av Verlets, alltså klot med position, radie och massa, constraints mellan dem, och ytor (trianglar) och volymer (tetraedrar) med Verlets som hörn, som kan ha en bild. En skål är till exempel en stor, fast Verlet som andra Verlets hålls inuti.
 
 ## Projekt
 
@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.28
+## Nytt i version 4.29
 
-Root, scenens egen Verlet, ligger överst i editorns träd. Vyn vrids runt det som är valt, storleken ändras med Shift och musen, och en ny constraint syns direkt i bilden.
+Ytor (Surface) och volymer (Volume) ersätter sidorna. En Verlet kan studsa mot en yta, och en yta väljs med ett klick i bilden.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).
