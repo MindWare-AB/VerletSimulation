@@ -4,24 +4,19 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Klickföljden när en constraint läggs till i SceneView: vilken typ, och vilka Verlets som redan är valda.</summary>
-    internal sealed class ConstraintPicking
+    /// <summary>Constraint > Add i SceneView: väljer ut paren bland de markerade Verletarna och lägger till deras constraints.</summary>
+    internal sealed class ConstraintAdding
     {
         private readonly SceneView _owner;
 
-        internal ConstraintPicking(SceneView owner) => _owner = owner;
-
-        internal SceneConstraintType? _pendingConstraint;
-
-        internal SceneVerlet? _pendingFirst;   // för inuti och utanför: den yttre, t.ex. skålen
-
-        internal int _pendingAdded;            // hur många constraints som lagts till mot den yttre
+        internal ConstraintAdding(SceneView owner) => _owner = owner;
 
         /// <summary>
-        /// Lägger till constraints mellan de markerade Verlets. Fast avstånd kräver minst två markerade och vinkel exakt tre, annars visas ett
-        /// felmeddelande. För inuti och utanför med färre än två markerade klickar användaren sedan på Verletarna, och Esc avbryter.
+        /// Lägger till constraints mellan de markerade Verlets. Fast avstånd och utanför kräver minst två markerade och vinkel exakt tre, annars
+        /// visas ett felmeddelande. Inuti gäller de markerade och den som de ligger i, eller med bara den yttre markerad allt som ligger direkt
+        /// inuti den.
         /// </summary>
-        public void BeginAddConstraint(SceneConstraintType type)
+        public void AddConstraint(SceneConstraintType type)
         {
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
@@ -70,8 +65,9 @@ namespace VerletEditor
             }
 
             // Inuti med minst två markerade Verlets: den som helt omsluter de andra är den yttre, oavsett
-            // i vilken ordning de markerades. Annars, och för en enda, är det föräldern i hierarkin.
-            if (type == SceneConstraintType.Inside && _owner.Selection._selectedVerlets.Count >= 1)
+            // i vilken ordning de markerades. Annars, och för en enda, är det föräldern i hierarkin. Ligger den enda inte i någon
+            // är den själv den yttre, för allt som ligger direkt inuti den. De väljs aldrig med klick efteråt, som för fast avstånd.
+            if (type == SceneConstraintType.Inside)
             {
                 var outer = _owner.Selection._selectedVerlets.Count < 2 ? null
                     : _owner.Selection._selectedVerlets.FirstOrDefault(o => _owner.Selection._selectedVerlets.All(v => ReferenceEquals(v, o)
@@ -94,25 +90,29 @@ namespace VerletEditor
                     AddToPairs(selected.Where(v => !ReferenceEquals(v, outer)).Select(v => (outer, v)), type, $"mot Verlet {outer.Id}, som omsluter de andra");
                     return;
                 }
-            }
-
-            // Utanför med minst två markerade Verlets: mellan varje par av dem, direkt, som för fast avstånd.
-            if (type == SceneConstraintType.Outside && _owner.Selection._selectedVerlets.Count >= 2)
-            {
-                var selected = _owner.Selection._selectedVerlets;
-                AddToPairs(selected.SelectMany((a, i) => selected.Skip(i + 1).Select(b => (a, b))), type, $"mellan de {selected.Count} markerade Verlets");
+                if (_owner.Selection._selectedVerlets is [var only] && _owner.Scene.Verlets.Where(v => v.Parent == only.Id).ToList() is { Count: > 0 } contents)
+                {
+                    AddToPairs(contents.Select(v => (only, v)), type, $"mot Verlet {only.Id}, för allt som ligger direkt inuti den");
+                    return;
+                }
+                _owner.ReportError("Markera de Verlets som ska ligga inuti, eller den yttre Verleten med något i sig, och välj sedan Add > Inside igen. " +
+                    (_owner.Selection._selectedVerlets.Count == 1 ? $"Nu är bara Verlet {_owner.Selection._selectedVerlets[0].Id} markerad, och den är tom och ligger inte i någon annan." : "Nu är ingen Verlet markerad.") +
+                    " Ingen constraint skapades.");
                 return;
             }
 
-            _pendingConstraint = type;
-            _pendingAdded = 0;
-            _owner.SetStatusMessage(type switch
+            // Utanför: mellan varje par av markerade Verlets, som för fast avstånd.
+            if (type == SceneConstraintType.Outside)
             {
-                SceneConstraintType.Inside => "Add constraint inuti: klicka på en Verlet, och sedan på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc avbryter.",
-                _ => $"Add constraint {SceneView.NameOf(type)}: klicka först på den yttre Verleten, t.ex. skålen. Esc avbryter."
-            });
-            _owner.Focus();
-            _owner.Invalidate();
+                var selected = _owner.Selection._selectedVerlets;
+                if (selected.Count < 2)
+                {
+                    _owner.ReportError("Markera minst två Verlets som ska hållas utanför varandra, med Ctrl-klick i bilden eller trädet, och välj sedan Add > Outside igen. " +
+                        (selected.Count == 1 ? $"Nu är bara Verlet {selected[0].Id} markerad." : "Nu är ingen Verlet markerad.") + " Ingen constraint skapades.");
+                    return;
+                }
+                AddToPairs(selected.SelectMany((a, i) => selected.Skip(i + 1).Select(b => (a, b))), type, $"mellan de {selected.Count} markerade Verlets");
+            }
         }
 
         /// <summary>
@@ -153,71 +153,18 @@ namespace VerletEditor
                     skipped.Add(problem);
                     continue;
                 }
-                _owner.Adding.Rules.AddConstraint(outer, verlet, type, out _);
+                _owner.Adding.Rules.AddConstraint(outer, verlet, type);
                 added++;
             }
 
             _owner.SetStatusMessage($"{added} constraints {SceneView.NameOf(type)} lades till {where}."
                 + (skipped.Count == 0 ? "" : skipped.Count == 1 ? $" Hoppade över: {skipped[0]}" : $" {skipped.Count} par hoppades över.")
                 + (added > 0 && type == SceneConstraintType.Inside && pairs.Any(p => !ConstraintRules.EnclosesFully(p.outer, p.verlet)) ? " Alla ligger inte innanför än; Iterate flyttar in dem." : ""));
-            if (added > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
-            _owner.Invalidate();
-        }
-
-        internal void PickForConstraint(SceneVerlet verlet, SceneConstraintType type)
-        {
-            if (_owner.Scene == null) return;
-            if (_pendingFirst == null)
+            if (added > 0)
             {
-                _pendingFirst = verlet;
-                _owner.SetStatusMessage(type switch
-                {
-                    SceneConstraintType.Inside => $"Verlet {verlet.Id} vald: klicka på varje Verlet som den ska ligga inuti eller som ska ligga inuti den. Esc eller Enter avslutar.",
-                    _ => $"Verlet {verlet.Id} är den yttre: klicka på varje Verlet som ska vara {SceneView.NameOf(type)} den. Esc eller Enter avslutar."
-                });
-                _owner.Invalidate();
-                return;
+                _owner.RaiseSceneChanged(EventArgs.Empty);
+                _owner.RaiseConstraintAdded(type);
             }
-
-            var first = _pendingFirst;
-            if (ReferenceEquals(first, verlet))
-            {
-                _owner.SetStatusMessage($"Verlet {verlet.Id} är redan vald. Klicka på en annan Verlet, eller Esc.");
-                return;
-            }
-
-            // Inuti: den av de två som helt omsluter den andra är den yttre, oavsett vilken som klickades först.
-            var outer = first;
-            if (type == SceneConstraintType.Inside)
-            {
-                if (ConstraintRules.EnclosesFully(first, verlet)) outer = first;
-                else if (ConstraintRules.EnclosesFully(verlet, first)) (outer, verlet) = (verlet, first);
-                else
-                {
-                    _owner.ReportError(ConstraintRules.WhyNotEnclosing(first, verlet) + " Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
-                    return;
-                }
-            }
-
-            if (_owner.Adding.Rules.CrossingProblem(outer, verlet) is { } crossing)
-            {
-                _owner.ReportError(crossing + " Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
-                return;
-            }
-
-            if (_owner.Adding.Rules.ProblemWith(outer, verlet, type) is { } problem)
-            {
-                _owner.SetStatusMessage($"{problem} Klicka på nästa Verlet, eller Esc/Enter för att avsluta.");
-                return;
-            }
-
-            _owner.Adding.Rules.AddConstraint(outer, verlet, type, out bool replacedOutside);
-            string replaced = replacedOutside ? " Constrainten utanför mellan dem togs bort." : "";
-            _owner.RaiseSceneChanged(EventArgs.Empty);
-
-            // Fortsätt: nästa klick lägger till ännu en constraint mot samma yttre Verlet.
-            _pendingAdded++;
-            _owner.SetStatusMessage($"Verlet {verlet.Id} är nu {SceneView.NameOf(type)} Verlet {outer.Id} ({_pendingAdded} tillagda).{replaced} Klicka på nästa, eller Esc/Enter för att avsluta.");
             _owner.Invalidate();
         }
     }

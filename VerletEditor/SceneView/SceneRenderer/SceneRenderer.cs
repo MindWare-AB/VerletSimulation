@@ -87,16 +87,7 @@ namespace VerletEditor
                 g.DrawLine(pen, _owner.Viewport.ToScreen(va), _owner.Viewport.ToScreen(constraint.LineEnd(va.Position, vb.Position, id => byId.GetValueOrDefault(id)?.Position)));
             }
 
-            // Första Verleten för en constraint som håller på att läggas till.
-            if (_owner.Adding.Picking._pendingFirst != null && _owner.Adding.Picking._pendingConstraint is { } type)
-            {
-                var c = _owner.Viewport.ToScreen(_owner.Adding.Picking._pendingFirst);
-                float r = _owner.Viewport.ScreenRadius(_owner.Adding.Picking._pendingFirst) + 2f * width;
-                using var pen = new Pen(ColorOf(type), width * 1.5f);
-                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
-            }
-
-            // Hastighetspilarna sist, ovanpå allt annat: Verlets, constraints, markeringen och ringen ovan.
+            // Hastighetspilarna sist, ovanpå allt annat: Verlets, constraints och markeringen.
             DrawVelocities(g, composites, width);
 
             // Medan vyn vrids: ett svart streck från punkten som den vrids kring till muspekaren.
@@ -216,13 +207,10 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// En constraint ritas om dess typ ska visas, eller om den gäller den första Verleten medan constraints läggs
-        /// till mot den, så att man ser vilka Verlets som redan är klickade. Att en Verlet är markerad gör inte dess
-        /// constraints synliga.
+        /// En constraint ritas om dess typ ska visas. Att en Verlet är markerad gör inte dess constraints synliga.
         /// </summary>
         internal bool IsVisible(SceneConstraint constraint) =>
-            _owner.VisibleConstraintTypes.Contains(constraint.Type) ||
-            (_owner.Adding.Picking._pendingFirst != null && constraint.Type == _owner.Adding.Picking._pendingConstraint && constraint.Involves(_owner.Adding.Picking._pendingFirst.Id));
+            _owner.VisibleConstraintTypes.Contains(constraint.Type);
 
         /// <summary>
         /// Om Verleten ritas med klotrutnät: när View > Show Grid 3D är på och den har andra Verlets inuti sig, som

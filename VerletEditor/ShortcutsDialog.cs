@@ -33,8 +33,7 @@ namespace VerletEditor
             ("Tangenter i vyn",
             [
                 ("Delete", "Tar bort det markerade."),
-                ("Esc", "Avbryter ett pågående tillägg och avmarkerar allt."),
-                ("Enter", "Avslutar när en constraint läggs till."),
+                ("Esc", "Avbryter när en Verlet ska placeras, och avmarkerar allt."),
                 ("Ctrl + A", "Markerar alla Verlets direkt inuti den markerade, eller direkt under Root om ingen är markerad."),
                 ("Ctrl + Shift + A", "Markerar alla constraints inom den markerade Verleten."),
                 ("Ctrl + X, Ctrl + C, Ctrl + V", "Klipper ut eller kopierar de markerade Verletarna, och klistrar in dem."),

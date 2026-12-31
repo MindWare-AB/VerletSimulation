@@ -13,8 +13,7 @@ namespace VerletEditor
 
         /// <summary>
         /// Lägger till en constraint för fast avstånd mellan varje par av markerade Verlets, med det
-        /// avstånd de har nu. Par som redan har en sådan hoppas över. Markeringen behålls, så att de
-        /// nya röda strecken syns även om fast avstånd är dolt under Visa constraints.
+        /// avstånd de har nu. Par som redan har en sådan hoppas över. Markeringen behålls.
         /// </summary>
         internal void AddDistanceBetweenSelected()
         {
@@ -51,7 +50,11 @@ namespace VerletEditor
 
             _owner.SetStatusMessage($"{added} constraints fast avstånd lades till mellan de {verlets.Count} markerade Verlets."
                 + (skipped > 0 ? $" {skipped} par hade redan en och hoppades över." : ""));
-            if (added > 0) _owner.RaiseSceneChanged(EventArgs.Empty);
+            if (added > 0)
+            {
+                _owner.RaiseSceneChanged(EventArgs.Empty);
+                _owner.RaiseConstraintAdded(SceneConstraintType.Distance);
+            }
             _owner.Invalidate();
         }
 
@@ -97,14 +100,11 @@ namespace VerletEditor
         /// Lägger till en constraint inuti eller utanför mellan <paramref name="outer"/> och <paramref name="verlet"/>. För inuti
         /// är <paramref name="verlet"/> A, inuti den yttre B, och en constraint utanför mellan dem tas bort.
         /// </summary>
-        internal SceneConstraint AddConstraint(SceneVerlet outer, SceneVerlet verlet, SceneConstraintType type, out bool replacedOutside)
+        internal void AddConstraint(SceneVerlet outer, SceneVerlet verlet, SceneConstraintType type)
         {
-            replacedOutside = type == SceneConstraintType.Inside &&
-                _owner.Scene!.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Outside && c.Connects(outer.Id, verlet.Id)) > 0;
-            // Inuti: A ska vara inuti B, så den klickade är A och den yttre B.
-            var constraint = new SceneConstraint { Type = type, A = verlet.Id, B = outer.Id };
-            _owner.Scene!.Constraints.Add(constraint);
-            return constraint;
+            if (type == SceneConstraintType.Inside)
+                _owner.Scene!.Constraints.RemoveAll(c => c.Type == SceneConstraintType.Outside && c.Connects(outer.Id, verlet.Id));
+            _owner.Scene!.Constraints.Add(new SceneConstraint { Type = type, A = verlet.Id, B = outer.Id });
         }
 
         /// <summary>Om <paramref name="outer"/> helt omsluter <paramref name="inner"/> i 3D, med en liten marginal för avrundning.</summary>
@@ -182,6 +182,7 @@ namespace VerletEditor
             _owner.SetStatusMessage((added.Count == 1 ? $"Verlet {added[0].A} hålls nu {MathF.Abs(added[0].Distance!.Value):0.###} m från planet genom sida {side.Id}."
                 : $"{added.Count} Verlets hålls nu på sina avstånd från planet genom sida {side.Id}.") + " Avståndet, och om det är det minsta tillåtna, ändras i egenskapsfönstret.");
             _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.RaiseConstraintAdded(SceneConstraintType.Plane);
             _owner.Invalidate();
         }
 
@@ -234,6 +235,7 @@ namespace VerletEditor
             _owner.Scene.Constraints.Add(constraint);
             _owner.SetStatusMessage($"Vinkel tillagd vid Verlet {joint.Id} mellan Verlet {a.Id} och {b.Id}: nu {angle:0.#}°, tillåtet {constraint.MinAngle:0.#}–{constraint.MaxAngle:0.#}°. Ändra gränserna i egenskapsfönstret.");
             _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.RaiseConstraintAdded(SceneConstraintType.Angle);
             return constraint;
         }
     }

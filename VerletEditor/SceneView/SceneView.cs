@@ -195,6 +195,11 @@ namespace VerletEditor
 
         internal void RaiseBodyReleaseRequested(SceneConstraint motion) => BodyReleaseRequested?.Invoke(this, motion);
 
+        /// <summary>Användaren har lagt till minst en constraint av typen med Constraint > Add, så att typen ska visas.</summary>
+        public event EventHandler<SceneConstraintType>? ConstraintAdded;
+
+        internal void RaiseConstraintAdded(SceneConstraintType type) => ConstraintAdded?.Invoke(this, type);
+
         /// <summary>
         /// Om scenen simuleras just nu. Då räknas musen som dragen först när den har flyttats några pixlar, så att ett
         /// klick på något som rör sig inte blir ett drag, som stannar testet.
@@ -531,8 +536,8 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneAdding.BeginAddVerlet"/>
         public void BeginAddVerlet() => Adding.BeginAddVerlet();
 
-        /// <inheritdoc cref="SceneAdding.BeginAddConstraint"/>
-        public void BeginAddConstraint(SceneConstraintType type) => Adding.BeginAddConstraint(type);
+        /// <inheritdoc cref="SceneAdding.AddConstraint"/>
+        public void AddConstraint(SceneConstraintType type) => Adding.AddConstraint(type);
 
         /// <inheritdoc cref="SceneAdding.CancelPending"/>
         public void CancelPending() => Adding.CancelPending();

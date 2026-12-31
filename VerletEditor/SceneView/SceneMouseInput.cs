@@ -31,7 +31,7 @@ namespace VerletEditor
         {
             _turning = null;
             _heldResize = null;
-            if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet || _owner.Adding.Picking._pendingConstraint != null) return false;
+            if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet) return false;
             if (keys == Keys.Shift && _owner.Selection._selectedVerlets.Count > 0) return (_heldResize = BeginResize(at)) != null;
             if (keys is Keys.Shift or Keys.Alt) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
             bool always = keys == Keys.Shift || ((keys & Keys.Alt) != 0 && (keys & Keys.Control) == 0);
@@ -236,7 +236,7 @@ namespace VerletEditor
             // görs när knappen släpps, se AltClick.
             if (alt && !ctrl)
             {
-                _altClick = !_owner.Adding.Placement._placingVerlet && _owner.Adding.Picking._pendingConstraint == null;
+                _altClick = !_owner.Adding.Placement._placingVerlet;
                 _owner.SuppressMenuOnAltUp();
                 _drag = null;
                 _dragMoved = false;
@@ -261,12 +261,6 @@ namespace VerletEditor
                 return;
             }
 
-            // Medan en constraint läggs till väljer klicken Verlets och gör inget annat.
-            if (_owner.Adding.Picking._pendingConstraint is { } pending)
-            {
-                if (_owner.HitTester.VerletAt(e.Location) is { } picked) _owner.Adding.PickForConstraint(picked, pending);
-                return;
-            }
 
             // Shift + drag ändrar de markerade Verletarnas radie, som Shift och musen utan knapp: dras musen utåt från mitten blir
             // de större, inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkterna ligger still, och
@@ -466,7 +460,7 @@ namespace VerletEditor
             }
 
             if (_owner.Adding.Placement._placingVerlet) _owner.Cursor = Cursors.Cross;
-            else if (_owner.Adding.Picking._pendingConstraint != null) _owner.Cursor = _owner.HitTester.VerletAt(e.Location) != null ? Cursors.Hand : Cursors.No;
+
             else if (_drag == null)
                 _owner.Cursor = _owner.HitTester.HitTest(e.Location) switch
                 {
@@ -557,11 +551,7 @@ namespace VerletEditor
                 _owner.Selection.SetSelection([], [], null);
                 e.Handled = true;
             }
-            else if (e.KeyCode == Keys.Enter && _owner.Adding.Picking._pendingConstraint != null)
-            {
-                _owner.Adding.CancelPending();
-                e.Handled = true;
-            }
+
             // Ctrl+A och Ctrl+Skift+A hanteras här och inte som kortkommandon i menyn, så att
             // Ctrl+A fortsätter markera text i panelens fält och i egenskapsfönstret.
             else if (e.KeyCode == Keys.A && e.Control)

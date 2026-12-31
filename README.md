@@ -19,8 +19,8 @@ dotnet run --project VerletEditor
 dotnet run --project VerletSimulation
 ```
 
-## Nytt i version 4.27
+## Nytt i version 4.28
 
-Sidorna går genom hörnens mittpunkter, och Side > Add förklarar vad som är fel när det inte blir någon sida. Scenen BodyBowl är tillbaka, med en gubbe som .verlet och tio som .scen, och gubbarna har hudtextur.
+Root, scenens egen Verlet, ligger överst i editorns träd. Vyn vrids runt det som är valt, storleken ändras med Shift och musen, och en ny constraint syns direkt i bilden.
 
 Mer om design och detaljer finns i [Projektbeskrivning.md](Projektbeskrivning.md).

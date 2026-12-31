@@ -113,11 +113,12 @@ namespace VerletEditor
             iterateSettingsMenuItem.Click += (_, _) => ChangeIterateSettings();
             sceneView.IterationFailed += (_, message) =>
                 MessageBox.Show(this, message, "Iterate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            addDistanceMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Distance);
-            addInsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Inside);
-            addOutsideMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Outside);
-            addAngleMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Angle);
-            addPlaneMenuItem.Click += (_, _) => sceneView.BeginAddConstraint(SceneConstraintType.Plane);
+            sceneView.ConstraintAdded += (_, type) => ShowType(type);
+            addDistanceMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Distance);
+            addInsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Inside);
+            addOutsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Outside);
+            addAngleMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Angle);
+            addPlaneMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Plane);
             removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true, sides: false);
             addSideMenuItem.Click += (_, _) => sceneView.AddSides();
             removeSideMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: false, sides: true);
@@ -297,6 +298,21 @@ namespace VerletEditor
             _dirty = true;
             UpdatePanel();
             UpdateTitleAndStatus();
+        }
+
+        /// <summary>Bockar i View > Show för typen, så att en constraint som just har lagts till syns. Är den redan ikryssad händer inget.</summary>
+        private void ShowType(SceneConstraintType type)
+        {
+            var item = type switch
+            {
+                SceneConstraintType.Distance => showDistanceMenuItem,
+                SceneConstraintType.Inside => showInsideMenuItem,
+                SceneConstraintType.Outside => showOutsideMenuItem,
+                SceneConstraintType.Angle => showAngleMenuItem,
+                SceneConstraintType.Plane => showPlaneMenuItem,
+                _ => null
+            };
+            if (item != null) item.Checked = true;
         }
 
         private void UpdateVisibleTypes()
