@@ -99,7 +99,7 @@ namespace VerletCore
 
             float thread = 0.75f * _owner.DeviceDpi / 96f / pixelsPerMeter;
             // Ett fast avstånd längs kanten på en yta eller volym är också en tråd, om det inte har en egen bild; cylindern skulle täcka ytan.
-            var edges = scene.Figures.SelectMany(f => f.Corners.SelectMany(a => f.Corners.Where(b => a < b).Select(b => (a, b)))).ToHashSet();
+            var edges = scene.Figures.Where(_owner.IsVisible).SelectMany(f => f.Corners.SelectMany(a => f.Corners.Where(b => a < b).Select(b => (a, b)))).ToHashSet();
             foreach (var c in scene.Constraints)
             {
                 bool selected = _owner.IsSelected(c);
@@ -120,7 +120,7 @@ namespace VerletCore
 
             // Där flera har samma tre hörn, som en yta på en volym, ritas bara en: ytan framför volymen, och den markerade framför de andra.
             var drawn = new HashSet<(int, int, int)>();
-            foreach (var (figure, corners) in FigureShape.Of(scene, _owner.PositionOf, hidden).OrderBy(f => !_owner.IsSelected(f.Figure)).ThenBy(f => f.Figure.IsVolume))
+            foreach (var (figure, corners) in FigureShape.Of(scene, _owner.PositionOf, hidden).Where(f => _owner.IsVisible(f.Figure)).OrderBy(f => !_owner.IsSelected(f.Figure)).ThenBy(f => f.Figure.IsVolume))
             {
                 if (!corners.All(c => float.IsFinite(c.X + c.Y + c.Z))) continue;
                 bool selected = _owner.IsSelected(figure);

@@ -65,9 +65,9 @@ namespace VerletEditor
         /// <summary>
         /// Det som klick på punkten kan markera, i den ordning som nya klick på samma ställe går igenom det, se CycleClick:
         /// constraints vars streck eller vinkelbåge punkten ligger på eller nära, det närmaste först, och bara dem. Finns ingen
-        /// constraint där är det Verletarna som innehåller punkten: de tomma först, och sedan de med något inuti sig, som skålen, den
-        /// innersta och minsta först och sedan utåt. En yta eller volym kommer efter Verletarna, men före dem som den ligger i, som annars
-        /// skulle täcka den. Tomt om det inte finns något. Bara det som syns räknas.
+        /// constraint där är det först de tomma Verletarna som innehåller punkten, sedan ytorna, sedan volymerna och sist Verletarna med något
+        /// inuti sig, som skålen, som annars skulle täcka det andra. Verletarna kommer med den innersta och minsta först och sedan utåt.
+        /// Tomt om det inte finns något. Bara det som syns räknas.
         /// </summary>
         internal List<object> ObjectsAt(Point screen)
         {
@@ -102,25 +102,20 @@ namespace VerletEditor
             hollow.UnionWith(_owner.Composites.CompositeIds());
             hollow.UnionWith(_owner.Scene.Verlets.Where(v => v.Enclosing).Select(v => v.Id));
             hollow.ExceptWith(hidden.Values); // det som är i dem syns inte, så de är som tomma
-            List<object> objects = [.. VerletsContaining(screen).OrderBy(v => hollow.Contains(v.Id))];
-            foreach (var figure in FiguresAt(screen, tolerance, hidden))
-            {
-                int around = objects.FindIndex(o => o is SceneVerlet v && hollow.Contains(v.Id) && SceneComposites.ContentsOf(_owner.Scene, [v.Id]).IsSupersetOf(figure.Corners));
-                objects.Insert(around < 0 ? objects.Count : around, figure);
-            }
-            return objects;
+            var verlets = VerletsContaining(screen);
+            return [.. verlets.Where(v => !hollow.Contains(v.Id)), .. FiguresAt(screen, tolerance, hidden), .. verlets.Where(v => hollow.Contains(v.Id))];
         }
 
         /// <summary>
-        /// Ytorna (Surface) och volymerna (Volume) under en punkt, den närmast betraktaren först. En volym är där den närmaste av dess fyra
-        /// trianglar är. Kanten räknas också, så att en yta som ses rakt från sidan går att klicka på.
+        /// Ytorna (Surface) under en punkt och sedan volymerna (Volume), var för sig med den närmast betraktaren först. En volym är där den
+        /// närmaste av dess fyra trianglar är. Kanten räknas också, så att en yta som ses rakt från sidan går att klicka på.
         /// </summary>
         private List<SceneFigure> FiguresAt(Point screen, float tolerance, IReadOnlyDictionary<int, int> hidden)
         {
-            const float SameDepth = 1e-3f; // en yta som är en sida på en volym går före den, som i 3D
             var hits = new List<(SceneFigure figure, float depth)>();
             foreach (var (figure, corners) in FigureShape.Of(_owner.Scene!, (v, _) => v.Position, hidden))
             {
+                if (!_owner.IsVisible(figure)) continue;
                 float? nearest = null;
                 foreach (var t in FigureShape.Triangles(corners))
                 {
@@ -131,9 +126,9 @@ namespace VerletEditor
                     float depth = Vector3.Dot(shares, new Vector3(_owner.Viewport.NearDepth(t[0]), _owner.Viewport.NearDepth(t[1]), _owner.Viewport.NearDepth(t[2])));
                     nearest = MathF.Max(nearest ?? float.NegativeInfinity, depth);
                 }
-                if (nearest is { } at) hits.Add((figure, figure.IsVolume ? at - SameDepth : at));
+                if (nearest is { } at) hits.Add((figure, at));
             }
-            return [.. hits.OrderByDescending(h => h.depth).Select(h => h.figure)];
+            return [.. hits.OrderBy(h => h.figure.IsVolume).ThenByDescending(h => h.depth).Select(h => h.figure)];
         }
 
         /// <summary>

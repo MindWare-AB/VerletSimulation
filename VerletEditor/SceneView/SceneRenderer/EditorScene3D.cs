@@ -19,6 +19,7 @@ namespace VerletEditor
         public bool IsSelected(SceneConstraint constraint) => owner.Selection.IsSelectedConstraint(constraint);
         public bool IsSelected(SceneFigure figure) => owner.Selection.IsSelectedFigure(figure);
         public bool IsVisible(SceneConstraint constraint) => owner.Renderer.IsVisible(constraint);
+        public bool IsVisible(SceneFigure figure) => owner.IsVisible(figure);
         public bool HasGrid(SceneVerlet verlet) => owner.Renderer.HasGrid(verlet);
         public float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => owner.Facing.YawOf(verlet, byId);
         public Quaternion TurnOf(SceneVerlet verlet) => owner.Turn.Of(verlet.Id);

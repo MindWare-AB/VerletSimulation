@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace VerletEditor
 {
-    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Alt + drag som vrider vyn, Shift + drag som ändrar radien och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
+    /// <summary>Mus och tangentbord i SceneView: klick, Ctrl-klick, drag, Alt + drag som vrider vyn, Shift + drag som ändrar storleken och tangenterna Delete, Esc, Enter och Ctrl+A.</summary>
     internal sealed class SceneMouseInput
     {
         private readonly SceneView _owner;
@@ -22,18 +22,18 @@ namespace VerletEditor
         private (Point last, Vector3 pivot) _held;
 
         /// <summary>
-        /// Vad en musrörelse med tangenterna ska göra: Shift ändrar de markerade Verletarnas radie eller, när ingen är markerad,
-        /// vrider den yttersta Verleten med allt inuti, Alt vrider alltid den yttersta, Alt + Shift vrider vyn, och annars
+        /// Vad en musrörelse med tangenterna ska göra: Shift ändrar storleken på de markerade Verletarna, ytorna och volymerna eller, när
+        /// inget sådant är markerat, vrider den yttersta Verleten med allt inuti, Alt och Alt + Shift vrider alltid vyn, och annars
         /// vrids den om punkten är tom. På en Verlet eller en constraint händer inget, så att vyn inte vrids medan flera markeras med
-        /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift och Alt vyn. Alt med vänster knapp vrider vyn, se MouseDown.
+        /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift vyn. Alt med vänster knapp gör samma sak, se MouseDown.
         /// </summary>
         private bool BeginHold(Keys keys, Point at)
         {
             _turning = null;
             _heldResize = null;
             if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet) return false;
-            if (keys == Keys.Shift && _owner.Selection._selectedVerlets.Count > 0) return (_heldResize = BeginResize(at)) != null;
-            if (keys is Keys.Shift or Keys.Alt) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
+            if (keys == Keys.Shift && HasSize) return (_heldResize = BeginResize(at)) != null;
+            if (keys == Keys.Shift) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
             bool always = keys == Keys.Shift || ((keys & Keys.Alt) != 0 && (keys & Keys.Control) == 0);
             if (!always && _owner.HitTester.ObjectsAt(at).Count > 0) return false;
             _held = (at, RotationPivot());
@@ -120,10 +120,19 @@ namespace VerletEditor
         private bool _dragMoved;
 
         /// <summary>
-        /// En pågående ändring av radien med musen: Verletarna och deras radier när den började, de inre före dem de ligger i, och den
-        /// Verlet som musens avstånd räknas från, med avståndet från dess mitt, i vyns plan, när den började.
+        /// En pågående ändring av storleken med musen: Verletarna och deras radier när den började, de inre före dem de ligger i, ytornas och
+        /// volymernas hörn, och punkten som musens avstånd räknas från, med avståndet, i vyns plan, när den började.
         /// </summary>
-        private sealed record Resize(List<(SceneVerlet Verlet, float Radius)> Verlets, SceneVerlet Center, float Distance);
+        private sealed record Resize(List<(SceneVerlet Verlet, float Radius)> Verlets, CornerResize? Corners, Vector3 Center, float Distance);
+
+        /// <summary>
+        /// Hörnen i de markerade ytorna och volymerna, var de låg när ändringen började, de fasta avstånden mellan dem med längden då,
+        /// hörnens mitt och det största avståndet dit.
+        /// </summary>
+        private sealed record CornerResize(List<(SceneVerlet Verlet, Vector3 Position)> Verlets, List<(SceneConstraint Constraint, float Length)> Lengths, Vector3 Middle, float Size);
+
+        /// <summary>Om något markerat har en storlek som Shift och musen kan ändra. En constraint har ingen.</summary>
+        private bool HasSize => _owner.Selection._selectedVerlets.Count > 0 || _owner.Selection._selectedFigures.Count > 0;
 
         // Med vänster knapp, och utan knapp medan Shift hålls nere, se BeginHold.
         private Resize? _resize, _heldResize;
@@ -138,23 +147,43 @@ namespace VerletEditor
         private const float MinimumResizeRadius = 0.001f;
 
         /// <summary>
-        /// Börjar ändra radien på alla markerade Verlets som inte är låsta. Musens avstånd räknas från den som klickades senast.
-        /// Null om alla är låsta. Statusraden säger varför en låst inte ändras.
+        /// Börjar ändra radien på alla markerade Verlets som inte är låsta, och storleken på de markerade ytorna och volymerna. Musens avstånd
+        /// räknas från Verleten som klickades senast, eller från hörnens mitt. Null om allt är låst. Statusraden säger varför en låst inte ändras.
         /// </summary>
         private Resize? BeginResize(Point at)
         {
             var selected = _owner.Selection._selectedVerlets;
             var free = selected.Where(v => _owner.Locks.ResizeBlocked(v) == null).ToList();
             if (selected.FirstOrDefault(v => !free.Contains(v)) is { } locked) _owner.SetStatusMessage(_owner.Locks.ResizeBlocked(locked)!);
-            if (free.Count == 0) return null;
-            var center = _owner.Selection._selected is SceneVerlet last && free.Contains(last) ? last : free[^1];
+            var corners = BeginCornerResize();
+            if (free.Count == 0 && corners == null) return null;
+            var center = corners != null && (free.Count == 0 || _owner.Selection._selected is SceneFigure) ? corners.Middle
+                : (_owner.Selection._selected is SceneVerlet last && free.Contains(last) ? last : free[^1]).Position;
             // En inre före den som den ligger i, som inte kan bli mindre än att den inre ryms.
-            return new Resize([.. free.OrderBy(v => _owner.Composites.DescendantsOf([v]).Count).Select(v => (v, v.Radius))], center, PlaneDistance(center, at));
+            return new Resize([.. free.OrderBy(v => _owner.Composites.DescendantsOf([v]).Count).Select(v => (v, v.Radius))], corners, center, PlaneDistance(center, at));
         }
 
-        /// <summary>Musens avstånd, i meter i vyns plan, från en Verlets mitt.</summary>
-        private float PlaneDistance(SceneVerlet verlet, Point at) =>
-            Vector2.Distance(_owner.Viewport.ToPlane(at), _owner.Viewport.PlaneOf(verlet.Position));
+        /// <summary>Hörnen i de markerade ytorna och volymerna, eller null om inga är markerade eller något hörn är låst, så att formen behålls.</summary>
+        private CornerResize? BeginCornerResize()
+        {
+            var ids = _owner.Selection._selectedFigures.SelectMany(f => f.Corners).ToHashSet();
+            var corners = _owner.Scene!.Verlets.Where(v => ids.Contains(v.Id)).ToList();
+            if (corners.Count == 0) return null;
+            var locked = _owner.Locks.LockedIds();
+            if (locked.Count > 0 && corners.Select(v => _owner.Locks.MoveBlocked(v, locked)).FirstOrDefault(r => r != null) is { } reason)
+            {
+                _owner.SetStatusMessage(reason);
+                return null;
+            }
+            var middle = corners.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / corners.Count;
+            float size = corners.Max(v => Vector3.Distance(v.Position, middle));
+            var lengths = _owner.Scene.Constraints.Where(c => c.Type == SceneConstraintType.Distance && c.Distance != null && ids.Contains(c.A) && ids.Contains(c.B));
+            return size > 0 ? new CornerResize([.. corners.Select(v => (v, v.Position))], [.. lengths.Select(c => (c, c.Distance!.Value))], middle, size) : null;
+        }
+
+        /// <summary>Musens avstånd, i meter i vyns plan, från en punkt i scenen.</summary>
+        private float PlaneDistance(Vector3 position, Point at) =>
+            Vector2.Distance(_owner.Viewport.ToPlane(at), _owner.Viewport.PlaneOf(position));
 
         /// <summary>
         /// Förra klicket: var det var, allt som låg under punkten (se SceneHitTester.ObjectsAt), vilket av det som
@@ -168,8 +197,9 @@ namespace VerletEditor
         private Point _mouseDownAt;
 
         /// <summary>
-        /// De markerade Verlets som ett drag flyttar: alla utom de som ligger i en annan markerad Verlet, eftersom de
-        /// följer med den, t.ex. en led när även kroppens omslutande Verlet är markerad. Annars flyttades de två gånger.
+        /// De Verlets som ett drag flyttar: de markerade, hörnen i de markerade ytorna och volymerna och de som de markerade
+        /// constraints sitter mellan. De som ligger i en annan av dem följer med den, t.ex. en led när även kroppens
+        /// omslutande Verlet är markerad, och är inte med här. Annars flyttades de två gånger.
         /// </summary>
         /// <remarks>
         /// En låst Verlet som ligger i en annan låst flyttas inte, se <see cref="SceneLocks"/>; varför sparas i
@@ -177,7 +207,9 @@ namespace VerletEditor
         /// </remarks>
         private List<SceneVerlet> DragTargets()
         {
-            var selected = _owner.Selection._selectedVerlets;
+            var figures = _owner.Selection._selectedFigures.SelectMany(f => f.Corners).ToHashSet();
+            var selected = _owner.Scene!.Verlets.Where(v => _owner.Selection.IsSelectedVerlet(v.Id) || figures.Contains(v.Id)
+                || _owner.Selection._selectedConstraints.Any(c => c.Involves(v.Id))).ToList();
             var carried = _owner.Composites.DescendantsOf(selected).Select(v => v.Id).ToHashSet();
             var locked = _owner.Locks.LockedIds();
             _dragBlocked = null;
@@ -188,6 +220,13 @@ namespace VerletEditor
                 else targets.Add(v);
             }
             return targets;
+        }
+
+        /// <summary>Börjar flytta allt markerat från punkten, se <see cref="DragTargets"/>.</summary>
+        private void BeginDrag(Point at)
+        {
+            var plane = _owner.Viewport.ToPlane(at);
+            _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
         }
 
         /// <summary>Varför en markerad Verlet inte följer med i draget, eftersom den är låst, eller null.</summary>
@@ -256,19 +295,19 @@ namespace VerletEditor
                 _drag = null;
                 _resizeChanged = false;
                 _mouseDownAt = e.Location;
-                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? new Resize([(placed, 0f)], placed, 0f) : null;
+                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? new Resize([(placed, 0f)], null, placed.Position, 0f) : null;
                 _resizeAwaitsDrag = _resize != null;
                 return;
             }
 
 
-            // Shift + drag ändrar de markerade Verletarnas radie, som Shift och musen utan knapp: dras musen utåt från mitten blir
+            // Shift + drag ändrar storleken på de markerade Verletarna, ytorna och volymerna, som Shift och musen utan knapp: dras musen utåt från mitten blir
             // de större, inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkterna ligger still, och
             // markeringen ändras inte.
             _resize = null;
             _resizeChanged = false;
             _resizeAwaitsDrag = false;
-            if (shift && !ctrl && _owner.Selection._selectedVerlets.Count > 0)
+            if (shift && !ctrl && HasSize)
             {
                 _drag = null;
                 _resize = BeginResize(e.Location);
@@ -306,14 +345,13 @@ namespace VerletEditor
             _drag = null;
             _dragMoved = false;
 
-            // Där ingen Verlet finns, och på ett constraint-streck, vrider ett drag vyn, se SceneViewport.RotateBy, eller med
-            // Shift, när ingen Verlet är markerad, den yttersta Verleten. Ett
+            // På en tom plats vrider ett drag vyn, se SceneViewport.RotateBy, eller med
+            // Shift, när inget med en storlek är markerat, den yttersta Verleten. Ett
             // klick på en tom plats utan att musen dras avmarkerar, men först när knappen släpps, så att markeringen
             // behålls när vyn vrids.
             _rotate = null;
             _rotated = false;
             _clearOnClick = false;
-            _surfaceClick = null;
             _mouseDownAt = e.Location;
             if (shift && !ctrl) _turning = SceneTurn.At(new EditorScene3D(_owner), e.Location);
             if (candidates.Count == 0)
@@ -327,55 +365,39 @@ namespace VerletEditor
             // Det första under punkten markeras, och ett nytt klick på samma punkt går vidare till nästa, men inte från ett
             // constraint-streck till Verleten bakom. Ctrl-klick följer samma regler.
             var hit = CycleClick(e.Location, candidates, ctrl, out var previous);
-            if (hit is not SceneVerlet) _rotate = (e.Location, RotationPivot());
-
-            // En yta eller volym kan täcka en stor del av bilden, så den markeras först när knappen släpps utan att musen dragits. Ett drag vrider vyn och
-            // ändrar inte markeringen, som på en tom plats. Står det markerade på tur på samma punkt gäller _pendingCycle nedan, så att det kan dras.
-            if (hit is SceneFigure surface && (ctrl || !(previous is SceneVerlet before && _owner.Selection._selectedVerlets.Contains(before))))
-            {
-                _surfaceClick = (surface, ctrl && !ReferenceEquals(previous, hit) ? previous : null, ctrl);
-                return;
-            }
 
             if (ctrl)
             {
-                // Ctrl-klick lägger till en Verlet eller en constraint i markeringen, eller tar bort den om
+                // Ctrl-klick lägger till en Verlet, constraint, yta eller volym i markeringen, eller tar bort den om
                 // den redan är markerad, även en sammansatt Verlet. En tom plats ändrar inte markeringen.
                 // Går klicket vidare till nästa större Verlet ångras först förra Ctrl-klicket på punkten,
                 // så att det växlar mellan dem och resten av markeringen behålls.
                 if (previous != null && !ReferenceEquals(previous, hit)) _owner.Selection.ToggleSelected(previous);
-                if (hit is SceneVerlet or SceneConstraint) _owner.Selection.ToggleSelected(hit);
+                _owner.Selection.ToggleSelected(hit);
                 return;
             }
 
-            // Ett klick som växlar till en större Verlet markerar bara den, men först när musknappen släpps
+            // Ett klick som går vidare till nästa markerar bara den, men först när musknappen släpps
             // utan att musen flyttats: trycker man på samma punkt för att dra det markerade dras det i stället.
             _mouseDownAt = e.Location;
             _pendingCycle = null;
             if (previous != null && !ReferenceEquals(previous, hit))
             {
-                if (previous is SceneVerlet previousVerlet && _owner.Selection._selectedVerlets.Contains(previousVerlet))
+                if (_owner.Selection.IsSelected(previous))
                 {
                     _pendingCycle = hit;
-                    _rotate = null; // ett drag flyttar det markerade, inte vyn
-                    var startPlane = _owner.Viewport.ToPlane(e.Location);
-                    _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - startPlane)).ToList();
+                    BeginDrag(e.Location);
                     return;
                 }
                 _owner.Selection.Selected = hit;
             }
-            // Ett klick på en Verlet som redan är markerad behåller hela markeringen, så att alla kan dras.
-            else if (!(hit is SceneVerlet clicked && _owner.Selection._selectedVerlets.Contains(clicked)))
+            // Ett klick på något som redan är markerat behåller hela markeringen, så att allt kan dras.
+            else if (!_owner.Selection.IsSelected(hit))
                 _owner.Selection.Selected = hit;
-            else if (!ReferenceEquals(_owner.Selection._selected, clicked))
-                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), clicked, _owner.Selection._selectedFigures.ToList());
+            else if (!ReferenceEquals(_owner.Selection._selected, hit))
+                _owner.Selection.SetSelection(_owner.Selection._selectedVerlets.ToList(), _owner.Selection._selectedConstraints.ToList(), hit, _owner.Selection._selectedFigures.ToList());
 
-            // Constraints kan inte dras, de följer med sina Verlets.
-            if (hit is SceneVerlet)
-            {
-                var plane = _owner.Viewport.ToPlane(e.Location);
-                _drag = DragTargets().Select(v => (v, _owner.Viewport.PlaneOf(v.Position) - plane)).ToList();
-            }
+            BeginDrag(e.Location);
         }
 
         // Pågående drag som vrider vyn: var musen var senast och punkten som vyn vrids kring.
@@ -383,8 +405,6 @@ namespace VerletEditor
         private bool _rotated;
         private bool _clearOnClick;
 
-        /// <summary>Ytan eller volymen som markeras när knappen släpps, det som förra Ctrl-klicket på punkten gällde och som då ångras, och om det är ett Ctrl-klick.</summary>
-        private (SceneFigure surface, object? undo, bool ctrl)? _surfaceClick;
 
         /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>
         private bool _altClick;
@@ -414,7 +434,11 @@ namespace VerletEditor
             _owner.Selection._selectedVerlets is { Count: > 0 } selected ? SceneRoot.Enclosing(selected).center
             : _owner.Scene is { } scene ? SceneRoot.Of(scene).Position : Vector3.Zero;
 
-        /// <summary>Ändrar varje radie lika många meter som musens avstånd från mitten har ändrats sedan den började.</summary>
+        /// <summary>
+        /// Ändrar varje radie, och det största avståndet från mitten till ett hörn i de markerade ytorna och volymerna, lika många meter som
+        /// musens avstånd från mitten har ändrats sedan den började. Hörnen flyttas så att formen är densamma, och de fasta avstånden mellan
+        /// dem ändras i samma takt, så att storleken håller i ett test. Hörnens egna radier ändras inte.
+        /// </summary>
         private void ResizeTo(Resize resize, Point at)
         {
             float change = PlaneDistance(resize.Center, at) - resize.Distance;
@@ -429,6 +453,21 @@ namespace VerletEditor
                 // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
                 _owner.Composites.SetRadius(verlet, radius);
                 _resizeChanged = changed = true;
+            }
+            if (resize.Corners is { } corners)
+            {
+                float scale = MathF.Max(MinimumResizeRadius, corners.Size + change) / corners.Size;
+                _owner.Composites.RememberPositions();
+                foreach (var (verlet, start) in corners.Verlets)
+                {
+                    var position = corners.Middle + scale * (start - corners.Middle);
+                    if (position == verlet.Position) continue;
+                    if (!_resizeChanged) _owner.RaiseDragStarted();
+                    verlet.Position = position;
+                    _resizeChanged = changed = true;
+                }
+                foreach (var (constraint, length) in corners.Lengths) constraint.Distance = scale * length;
+                if (changed) _owner.Composites.SyncComposites(); // det som ligger i ett hörn följer med
             }
             if (!changed) return;
             _owner.Invalidate();
@@ -476,9 +515,8 @@ namespace VerletEditor
             else if (_drag == null)
                 _owner.Cursor = _owner.HitTester.HitTest(e.Location) switch
                 {
-                    SceneVerlet => Cursors.SizeAll,
-                    SceneConstraint or SceneFigure => Cursors.Hand,
-                    _ => Cursors.Default
+                    null => Cursors.Default,
+                    _ => Cursors.SizeAll
                 };
 
             if (_drag == null || (e.Button & MouseButtons.Left) == 0) return;
@@ -512,14 +550,7 @@ namespace VerletEditor
                 if (_rotated) EndRotate();
                 else if (_altClick) AltClick(_mouseDownAt);
                 else if (_clearOnClick) _owner.Selection.Selected = null;
-                else if (_surfaceClick is { ctrl: false } plain) _owner.Selection.Selected = plain.surface;
-                else if (_surfaceClick is { } added)
-                {
-                    if (added.undo != null) _owner.Selection.ToggleSelected(added.undo);
-                    _owner.Selection.ToggleSelected(added.surface);
-                }
-                if (_rotated && _surfaceClick != null) _clickCycle = null; // draget var inget klick på ytan
-                _surfaceClick = null;
+
                 _rotated = _clearOnClick = _altClick = false;
                 return;
             }

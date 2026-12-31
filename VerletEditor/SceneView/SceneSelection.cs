@@ -237,5 +237,14 @@ namespace VerletEditor
         internal bool IsSelectedConstraint(SceneConstraint constraint) => _selectedConstraintSet.Contains(constraint);
 
         internal bool IsSelectedFigure(SceneFigure figure) => _selectedFigures.Contains(figure);
+
+        /// <summary>Om en Verlet, constraint, yta eller volym är markerad.</summary>
+        internal bool IsSelected(object? item) => item switch
+        {
+            SceneVerlet v => IsSelectedVerlet(v.Id),
+            SceneConstraint c => IsSelectedConstraint(c),
+            SceneFigure f => IsSelectedFigure(f),
+            _ => false
+        };
     }
 }

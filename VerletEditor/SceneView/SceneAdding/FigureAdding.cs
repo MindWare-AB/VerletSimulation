@@ -51,6 +51,7 @@ namespace VerletEditor
             if (hiding.Count > 0) message += $" I 3D döljs den av Verlet {string.Join(", ", hiding)}; sätt dess egenskap Transparent till True för att se den.";
             _owner.SetStatusMessage(message);
             _owner.RaiseSceneChanged(EventArgs.Empty);
+            _owner.RaiseFigureAdded(added);
             _owner.Invalidate();
         }
 

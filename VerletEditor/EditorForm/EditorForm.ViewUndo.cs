@@ -38,7 +38,7 @@ namespace VerletEditor
         private ToolStripMenuItem[] ShownItems() =>
         [
             show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem,
-            showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeInsideMenuItem, showVolumeOutsideMenuItem, showDirectionMenuItem
+            showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeMenuItem, showDirectionMenuItem
         ];
 
         private bool _undoing;

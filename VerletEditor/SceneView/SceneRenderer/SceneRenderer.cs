@@ -64,7 +64,7 @@ namespace VerletEditor
             // Ytor och volymer är i 2D halvgenomskinliga med kanter, så att det som är bakom och inuti syns. Ytorna ritas ovanpå volymerna.
             if (!solid)
             {
-                var figures = FigureShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(f => _owner.Selection.IsSelectedFigure(f.Figure)).ThenBy(f => !f.Figure.IsVolume).ToList();
+                var figures = FigureShape.Of(_owner.Scene, (v, _) => v.Position).Where(f => _owner.IsVisible(f.Figure)).OrderBy(f => _owner.Selection.IsSelectedFigure(f.Figure)).ThenBy(f => !f.Figure.IsVolume).ToList();
                 Vector3 Seen(Vector3 p) => _owner.Viewport.ToScreen(p) is var at ? new(at.X, at.Y, _owner.Viewport.NearDepth(p)) : default;
                 foreach (var (figure, corners) in figures)
                 {

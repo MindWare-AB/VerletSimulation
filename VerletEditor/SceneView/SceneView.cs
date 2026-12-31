@@ -96,6 +96,28 @@ namespace VerletEditor
         private bool _showSphereGrids;
 
         /// <summary>
+        /// View > Show Volume: volymerna syns och går att klicka på. En markerad syns ändå, som en markerad constraint. Av när en scen öppnas,
+        /// på när en volym läggs till, och sparas inte.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowVolumes
+        {
+            get => _showVolumes;
+            set
+            {
+                if (value == _showVolumes) return;
+                _showVolumes = value;
+                Invalidate();
+            }
+        }
+
+        private bool _showVolumes;
+
+        /// <summary>Om en yta eller volym syns, se <see cref="ShowVolumes"/>.</summary>
+        internal bool IsVisible(SceneFigure figure) => !figure.IsVolume || ShowVolumes || Selection.IsSelectedFigure(figure);
+
+        /// <summary>
         /// View > Show Direction: den svarta pilen med hastighetens x, y och z ritas under Test > Iterate, se
         /// SceneRenderer.DrawVelocities. Av från start. Huvudets riktning, se <see cref="Facing"/>, påverkas inte.
         /// </summary>
@@ -204,6 +226,11 @@ namespace VerletEditor
         public event EventHandler<SceneConstraintType>? ConstraintAdded;
 
         internal void RaiseConstraintAdded(SceneConstraintType type) => ConstraintAdded?.Invoke(this, type);
+
+        /// <summary>En yta eller volym har lagts till med Surface > Add eller Volume > Add.</summary>
+        public event EventHandler<SceneFigure>? FigureAdded;
+
+        internal void RaiseFigureAdded(SceneFigure figure) => FigureAdded?.Invoke(this, figure);
 
         /// <summary>
         /// Om scenen simuleras just nu. Då räknas musen som dragen först när den har flyttats några pixlar, så att ett

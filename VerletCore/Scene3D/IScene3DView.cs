@@ -43,6 +43,8 @@ namespace VerletCore
 
         bool IsSelected(SceneFigure figure) => false;
 
+        bool IsVisible(SceneFigure figure) => true;
+
         /// <summary>Om Verleten ritas med ett klotrutnät.</summary>
         bool HasGrid(SceneVerlet verlet);
 

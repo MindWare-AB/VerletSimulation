@@ -80,8 +80,7 @@ namespace VerletEditor
             selectVolumeInsideMenuItem = new ToolStripMenuItem();
             selectVolumeOutsideMenuItem = new ToolStripMenuItem();
             showSurfaceMenuItem = new ToolStripMenuItem();
-            showVolumeInsideMenuItem = new ToolStripMenuItem();
-            showVolumeOutsideMenuItem = new ToolStripMenuItem();
+            showVolumeMenuItem = new ToolStripMenuItem();
             addSurfaceMenuItem = new ToolStripMenuItem();
             addVolumeMenuItem = new ToolStripMenuItem();
             removeSurfaceMenuItem = new ToolStripMenuItem();
@@ -412,17 +411,11 @@ namespace VerletEditor
             showSurfaceMenuItem.Name = "showSurfaceMenuItem";
             showSurfaceMenuItem.Text = "Show S&urface";
             //
-            // showVolumeInsideMenuItem
+            // showVolumeMenuItem
             //
-            showVolumeInsideMenuItem.CheckOnClick = true;
-            showVolumeInsideMenuItem.Name = "showVolumeInsideMenuItem";
-            showVolumeInsideMenuItem.Text = "Show &Volume Inside";
-            //
-            // showVolumeOutsideMenuItem
-            //
-            showVolumeOutsideMenuItem.CheckOnClick = true;
-            showVolumeOutsideMenuItem.Name = "showVolumeOutsideMenuItem";
-            showVolumeOutsideMenuItem.Text = "Show Vo&lume Outside";
+            showVolumeMenuItem.CheckOnClick = true;
+            showVolumeMenuItem.Name = "showVolumeMenuItem";
+            showVolumeMenuItem.Text = "Show &Volume";
             //
             // addOutsideMenuItem
             //
@@ -510,7 +503,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, resetViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeInsideMenuItem, showVolumeOutsideMenuItem, showDirectionMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, resetViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeMenuItem, showDirectionMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -824,8 +817,7 @@ namespace VerletEditor
         private ToolStripMenuItem selectVolumeInsideMenuItem;
         private ToolStripMenuItem selectVolumeOutsideMenuItem;
         private ToolStripMenuItem showSurfaceMenuItem;
-        private ToolStripMenuItem showVolumeInsideMenuItem;
-        private ToolStripMenuItem showVolumeOutsideMenuItem;
+        private ToolStripMenuItem showVolumeMenuItem;
         private ToolStripMenuItem addSurfaceMenuItem;
         private ToolStripMenuItem addVolumeMenuItem;
         private ToolStripMenuItem removeSurfaceMenuItem;
