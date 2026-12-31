@@ -184,18 +184,12 @@ namespace VerletCore
             }
         }
 
-        /// <summary>Antalet bildrutor i filen, alltså i varje varv.</summary>
-        public int FrameCount => _frameCount;
-
         /// <summary>Rot-Verletens position, där kroppen är.</summary>
         public Vector3 RootPosition => _root.Position;
 
         /// <summary>Kroppens leder med sina namn i rörelsen, roten först.</summary>
         public IEnumerable<(string Name, Verlet Verlet)> Body =>
             _names.Zip(_joints).Prepend((SceneMotion.RootName, _root));
-
-        /// <summary>Hur mycket varje varv vrids kring den lodräta axeln, i radianer.</summary>
-        public float TurnPerLoop => _turnPerLoop;
 
         /// <summary>Kroppens lägsta punkt i höjdled: den lägsta ledens undersida, i meter.</summary>
         public float LowestY => _joints.Append(_root).Min(v => v.Position.Y - v.Radius);
@@ -702,36 +696,6 @@ namespace VerletCore
             angle - 2f * MathF.PI * MathF.Floor((angle + MathF.PI) / (2f * MathF.PI));
 
         private static Vector3 Flat(Vector3 v) => new(v.X, 0f, v.Z);
-
-        /// <summary>
-        /// Hoppar till bildrutan <paramref name="played"/>, räknad från start, som kan vara negativ: simuleringens tid
-        /// ställs på dess början, kroppen flyttas i sidled lika långt som filens väg mellan tiderna, och varje led
-        /// ställs i filens ställning för den, räknat från roten, stillastående. Används av Previous när det inte
-        /// finns något sparat tillstånd att gå tillbaka till.
-        /// </summary>
-        public void JumpTo(long played)
-        {
-            if (_motion.FrameRate <= 0) return;
-            double time = played / _motion.FrameRate;
-            if (_root.InverseMass > 0f && _frameCount > 1) Move(PathAt(time) - PathAt(_simulation.Time));
-            _simulation.SetTime(time);
-            var pose = new Vector3[_joints.Length];
-            Pose(played, pose);
-            for (int i = 0; i < _joints.Length; i++)
-            {
-                if (_joints[i].InverseMass <= 0f) continue;
-                _joints[i].Position = _root.Position + pose[i];
-                _joints[i].PreviousPosition = _joints[i].Position;
-                _joints[i].Velocity = Vector3.Zero;
-            }
-            _root.PreviousPosition = _root.Position;
-            _root.Velocity = Vector3.Zero;
-            _poseFrame = long.MinValue;
-            _loop = LoopOf(played);
-            _walkedAt = double.NaN;
-            _dampedAt = double.NaN;
-            Array.Clear(_jumpLeft);
-        }
 
         /// <summary>
         /// Glömmer vilken bildruta, vilket varv och vilket delsteg dragningen senast räknade med, så att den fortsätter

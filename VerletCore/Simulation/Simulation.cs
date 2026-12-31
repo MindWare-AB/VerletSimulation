@@ -183,12 +183,6 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Ställer simuleringens tid, till exempel för att visa en viss bildruta i en rörelse. Den kan vara negativ,
-        /// före starten. Verlets ändras inte.
-        /// </summary>
-        public void SetTime(double time) => Time = time;
-
-        /// <summary>
         /// Längden på senaste delsteget, i sekunder. Nästa steg skalar förskjutningen med den, så att hastigheten
         /// behålls; den sparas därför med ett tillstånd som ska fortsätta exakt. Värden som inte är positiva ignoreras.
         /// </summary>
@@ -219,21 +213,6 @@ namespace VerletCore
                 v.Velocity = state.Velocities[i];
                 v.IsPinned = state.Pinned[i];
                 v.Spin = state.Spins[i];
-            }
-        }
-
-        /// <summary>
-        /// Ger en Verlet och alla dess inre Verlets hastigheten <paramref name="speed"/> (m/s) rakt uppåt.
-        /// Det görs genom att flytta förra positionen nedåt, så att skillnaden mot nuvarande
-        /// position motsvarar hastigheten uppåt.
-        /// </summary>
-        public void LaunchUp(Verlet verlet, float speed)
-        {
-            foreach (var v in verlet.SelfAndDescendants())
-            {
-                if (v.InverseMass == 0f) continue;
-                v.PreviousPosition = v.Position - new Vector3(0f, speed * _lastSubStep, 0f);
-                v.Velocity = new Vector3(0f, speed, 0f);
             }
         }
 

@@ -561,12 +561,6 @@ namespace VerletEditor
         /// <inheritdoc cref="SceneSelection.ConstraintsWithinSelected"/>
         internal IEnumerable<SceneConstraint> ConstraintsWithinSelected() => Selection.ConstraintsWithinSelected();
 
-        /// <inheritdoc cref="ColorScheme.Inside"/>
-        public static readonly Color InsideColor = ColorScheme.Inside;
-
-        /// <inheritdoc cref="ColorScheme.Outside"/>
-        public static readonly Color OutsideColor = ColorScheme.Outside;
-
         /// <inheritdoc cref="SceneRenderer.CompositeColor"/>
         public static readonly Color CompositeColor = SceneRenderer.CompositeColor;
 

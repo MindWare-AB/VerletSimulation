@@ -59,8 +59,6 @@ namespace VerletCore
         /// <summary>Minsta och största vridvinkel i grader; den största kan vara över 180 när intervallet går förbi 180.</summary>
         public float MinTwist { get; private set; }
         public float MaxTwist { get; private set; }
-        public bool HasTwist => _points != null;
-
         // A, led, B och kroppens tre Verlets. Samma Verlet kan stå flera gånger; _first är dess första plats.
         private Verlet[]? _points;
         private int[] _first = [];

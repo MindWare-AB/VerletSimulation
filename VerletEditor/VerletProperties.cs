@@ -2,6 +2,11 @@ using System.ComponentModel;
 
 namespace VerletEditor
 {
+    /// <summary>
+    /// Det som egenskapsfönstret (PropertyGrid) visar för en markerad Verlet. Egenskaperna skrivs
+    /// direkt till SceneVerlet; ogiltiga värden avvisas med ett undantag, som PropertyGrid visar
+    /// och sedan återställer värdet efter. Id kan inte ändras, eftersom constraints pekar på det.
+    /// </summary>
     public class VerletProperties : ConditionalProperties
     {
         private readonly SceneVerlet _verlet;

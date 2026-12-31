@@ -3,18 +3,18 @@ using System.ComponentModel;
 namespace VerletEditor
 {
     /// <summary>
-    /// Det som egenskapsfönstret visar för en markerad rörelse: en constraint av typen Motion på en kropps omslutande
-    /// Verlet, se MotionConstraints. Rörelsefilen visas men ändras inte. Skalan, styrkan och dämpningen kan ändras och
-    /// sparas med scenen. En ny skala skalar hela kroppen lika mycket, via <paramref name="scaleBody"/>, så att kroppen
-    /// och målen i dragningen har samma storlek. En ny styrka eller dämpning gäller direkt i ett pågående test, eftersom
-    /// simuleringens MotionConstraint läser dem från constrainten i varje delsteg.
-    /// </summary>
-    /// <summary>
     /// Energin i testet, i joule: hela simuleringens rörelseenergi, och kroppens rörelseenergi och lägesenergi, som är null
     /// om kroppen inte har någon rörelse i testet.
     /// </summary>
     public readonly record struct MotionEnergy(float SceneKinetic, float? BodyKinetic, float? BodyPotential);
 
+    /// <summary>
+    /// Det som egenskapsfönstret visar för en markerad rörelse: en constraint av typen Motion på en kropps omslutande
+    /// Verlet, se MotionConstraints. Rörelsefilen visas men ändras inte. Skalan, styrkan och dämpningen kan ändras och
+    /// sparas med scenen. En ny skala skalar hela kroppen lika mycket, så att kroppen
+    /// och målen i dragningen har samma storlek. En ny styrka eller dämpning gäller direkt i ett pågående test, eftersom
+    /// simuleringens MotionConstraint läser dem från constrainten i varje delsteg.
+    /// </summary>
     public class MotionConstraintProperties : ConditionalProperties
     {
         /// <summary>

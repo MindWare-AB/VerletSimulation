@@ -646,13 +646,6 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Verlet > Import: lägger till allt i <paramref name="imported"/> i den öppna scenen som en enda
-        /// sammansatt Verlet, utan att ta bort något som redan finns. Den sammansatta är en ring som omsluter
-        /// de importerade Verlets, med deras sammanlagda massa, och varje importerad Verlet på översta nivån
-        /// får en constraint för inuti mot ringen. De importerade Verlets och constraints får nya id efter
-        /// scenens största, så att de inte krockar, och positionerna behålls. Den sammansatta blir markerad.
-        /// </summary>
-        /// <summary>
         /// File > Import Motion: lägger till ett skelett som Verlets och constraints. Varje led blir en
         /// Verlet, och varje ben mellan två leder en constraint för fast avstånd med benets längd. Varje stag
         /// blir också en constraint för fast avstånd, med avståndet mellan lederna som det är nu. Hela kroppen
@@ -769,6 +762,13 @@ namespace VerletEditor
             return (middle, contents.Count == 0 || !Blocked(middle, contents));
         }
 
+        /// <summary>
+        /// Verlet > Import: lägger till allt i <paramref name="imported"/> i den öppna scenen som en enda
+        /// sammansatt Verlet, utan att ta bort något som redan finns. Den sammansatta är en ring som omsluter
+        /// de importerade Verlets, med deras sammanlagda massa, och varje importerad Verlet på översta nivån
+        /// får en constraint för inuti mot ringen. De importerade Verlets och constraints får nya id efter
+        /// scenens största, så att de inte krockar, och positionerna behålls. Den sammansatta blir markerad.
+        /// </summary>
         public void ImportScene(Scene imported, string sourceName)
         {
             if (_owner.Scene == null) return;

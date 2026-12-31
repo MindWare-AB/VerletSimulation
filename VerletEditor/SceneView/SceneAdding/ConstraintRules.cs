@@ -96,12 +96,6 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Hanterar ett klick på en Verlet medan en constraint läggs till. Fast avstånd gäller två
-        /// Verlets och är klar efter det andra klicket. För inuti och utanför är den första Verleten
-        /// den yttre, t.ex. skålen, och varje Verlet som klickas sedan får en egen constraint mot
-        /// den, tills användaren avslutar med Esc eller Enter.
-        /// </summary>
-        /// <summary>
         /// Varför det inte får finnas en constraint mellan <paramref name="a"/> och <paramref name="b"/> för att
         /// den skulle gå mellan en inre Verlet i en sammansatt Verlet och en Verlet utanför den, eller null.
         /// Tillåtet är mellan Verlets på samma nivå, alltså i samma sammansatta Verlet eller båda utanför alla,

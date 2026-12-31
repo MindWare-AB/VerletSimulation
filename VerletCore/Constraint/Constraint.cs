@@ -39,9 +39,9 @@ namespace VerletCore
 
         /// <summary>
         /// Hur en knuff löses när A, B eller ett hörn har andra Verlets inuti sig, som ska följa med, eller null när ingen har det. Lika för alla
-        /// sorters constraints; TestCollisions sätter den.
+        /// sorters constraints. TestCollisions sätter den i simuleringen, och Constraint > Iterate i editorn.
         /// </summary>
-        internal Action<Action>? Carrying { get; set; }
+        public Action<Action>? Carrying { get; set; }
 
         /// <summary>Flyttar Verlets så att villkoret uppfylls, tillsammans med det som ligger inuti dem, se <see cref="Carrying"/>.</summary>
         public void Solve()

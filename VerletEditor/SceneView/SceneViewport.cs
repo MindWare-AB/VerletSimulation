@@ -147,9 +147,6 @@ namespace VerletEditor
         /// <summary>Tillbaka från skärmens axlar till scenen.</summary>
         internal Vector3 FromScreenAxes(Vector3 p) => Vector3.Transform(p, _fromScreenAxes);
 
-        /// <summary>Om kameran är vriden, så att scenen visas från ett annat håll än rakt ovanifrån eller från sidan.</summary>
-        internal bool IsRotated => Yaw != 0f || Pitch != 0f;
-
         /// <summary>Var en punkt i scenen hamnar på skärmen, med kamerans vridning.</summary>
         internal PointF ToScreen(Vector3 world) => ToScreen(PlaneOf(world));
 
@@ -195,9 +192,6 @@ namespace VerletEditor
 
         /// <summary>Den dolda koordinaten sorterar Verlets så att de närmaste ritas sist.</summary>
         internal float NearDepth(Vector3 p) => ScreenAxes(p).Z;
-
-        /// <summary>Den dolda koordinaten, mot betraktaren: y ovanifrån, z från sidan, med vyns vridning.</summary>
-        private float HiddenOf(Vector3 p) => ScreenAxes(p).Z;
 
         /// <summary>
         /// Ställer in skalan så att hela scenen syns vid zoom 1, minst 5 m åt varje håll, och lägger vyns mitt

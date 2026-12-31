@@ -15,7 +15,7 @@ namespace VerletCore
         public float Bounce { get; init; } = VerletCore.Bounce.Default;
 
         /// <summary>Friktionstalet: den största friktionen, som del av kraften mot ytan.</summary>
-        public float Friction { get; init; } = 0.5f;
+        public float Friction { get; init; } = VerletCore.Friction.Textured;
 
         /// <summary>Rullmotståndet, som del av kraften mot ytan.</summary>
         public float RollingResistance { get; init; } = 0.03f;

@@ -43,27 +43,23 @@ namespace VerletEditor
 
             var built = SceneBuilder.Build(_owner.Scene);
             var solved = built.Constraints;
-            var contents = ContentsMovedBy(_owner.Scene, built);
-            int rounds = 0;
-            float worst = WorstError(solved, out _);
-            while (worst > IterateTolerance && rounds < MaxIterations)
-            {
-                foreach (var c in solved)
+            foreach (var (c, carriers) in ContentsMovedBy(_owner.Scene, built))
+                c.Carrying = solve =>
                 {
-                    if (!contents.TryGetValue(c, out var carriers))
-                    {
-                        c.Solve();
-                        continue;
-                    }
                     var from = carriers.ConvertAll(p => p.Outer.Position);
-                    c.Solve();
+                    solve();
                     for (int i = 0; i < carriers.Count; i++)
                     {
                         var moved = carriers[i].Outer.Position - from[i];
                         if (moved == Vector3.Zero) continue;
                         foreach (var inner in carriers[i].Inner) inner.Position += moved;
                     }
-                }
+                };
+            int rounds = 0;
+            float worst = WorstError(solved, out _);
+            while (worst > IterateTolerance && rounds < MaxIterations)
+            {
+                foreach (var c in solved) c.Solve();
                 rounds++;
                 worst = WorstError(solved, out _);
             }

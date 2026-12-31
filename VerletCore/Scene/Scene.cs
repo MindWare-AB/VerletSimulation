@@ -427,90 +427,6 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Standardscenen, byggd av två scener sparade med VerletEditor: skålen från <paramref name="bowlPath"/>
-        /// och bollen från <paramref name="ballPath"/>. Bollen kopieras <paramref name="count"/> gånger, med
-        /// sina egna Verlets och constraints, i ett kubiskt rutnät i skålens nedre del, som förut. Varje
-        /// kopias Verlets hålls inuti skålen och utanför de andra kopiornas Verlets.
-        /// </summary>
-        public static Scene CreateDefault(string bowlPath, string ballPath, int count = 100)
-        {
-            var bowlScene = WithoutSceneRoot(Load(bowlPath));
-            var ballScene = WithoutSceneRoot(Load(ballPath));
-
-            // Skålen är den största tunga Verleten i filen, eller annars den största som något ska vara inuti.
-            var targets = bowlScene.ContainerIds();
-            var bowlSource = bowlScene.Verlets.Where(v => v.Pinned).MaxBy(v => v.Radius)
-                ?? bowlScene.Verlets.Where(v => targets.Contains(v.Id)).MaxBy(v => v.Radius)
-                ?? throw new InvalidDataException($"{Path.GetFileName(bowlPath)} har ingen skål: ingen tung Verlet och ingen som något ska vara inuti.");
-            if (ballScene.Verlets.Count == 0)
-                throw new InvalidDataException($"{Path.GetFileName(ballPath)} innehåller inga Verlets.");
-
-            var scene = new Scene();
-            var bowl = bowlSource.CopyProperties();
-            bowl.Id = 1;
-            bowl.Position = bowlSource.Position;
-            scene.Verlets.Add(bowl);
-
-            // Bollens mitt och radie: den minsta axelparallella lådan runt dess Verlets, och avståndet ut till den yttersta.
-            var min = new Vector3(float.MaxValue);
-            var max = new Vector3(float.MinValue);
-            foreach (var v in ballScene.Verlets)
-            {
-                min = Vector3.Min(min, v.Position - new Vector3(v.Radius));
-                max = Vector3.Max(max, v.Position + new Vector3(v.Radius));
-            }
-            var ballCenter = (min + max) / 2f;
-            float ballRadius = ballScene.Verlets.Max(v => Vector3.Distance(v.Position, ballCenter) + v.Radius);
-
-            var positions = PlaceInside(bowl.Position, bowl.Radius, ballRadius, count);
-            if (positions.Count < count)
-                throw new InvalidDataException(
-                    $"Bara {positions.Count} av {count} bollar med radien {ballRadius:0.###} m får plats i skålen med radien {bowl.Radius:0.###} m.");
-
-            // Ringarna i en sammansatt boll följer med sina inre Verlets; det är de inre som stöter i skålen och i varandra.
-            var ballRings = ballScene.ContainerIds();
-            var contents = new List<SceneVerlet>();
-            foreach (var position in positions)
-            {
-                var idMap = new Dictionary<int, int>();
-                foreach (var v in ballScene.Verlets)
-                {
-                    var copy = v.CopyProperties();
-                    copy.Id = scene.Verlets.Count + 1;
-                    copy.Position = v.Position - ballCenter + position;
-                    scene.Verlets.Add(copy);
-                    idMap[v.Id] = copy.Id;
-                    if (!ballRings.Contains(v.Id)) contents.Add(copy);
-                }
-                foreach (var v in ballScene.Verlets.Where(v => v.Parent != null))
-                    scene.Find(idMap[v.Id])!.Parent = idMap[v.Parent!.Value];
-                foreach (var c in ballScene.Constraints)
-                    scene.Constraints.Add(c.CopyFor(id => idMap[id]));
-                scene.Figures.AddRange(ballScene.Figures.Select(s => s.CopyFor(id => idMap[id])));
-            }
-
-            AddContainment(scene, bowl, contents);
-            return scene;
-        }
-
-        /// <summary>
-        /// En scen utan den ring runt hela scenen som VerletEditor sparar: den enda Verleten på översta nivån,
-        /// när den har inre Verlets. Ringen och dess constraints tas bort, och dess inre hamnar på översta nivån.
-        /// En scen utan en sådan ring lämnas som den är.
-        /// </summary>
-        private static Scene WithoutSceneRoot(Scene scene)
-        {
-            var top = scene.Verlets.Where(v => v.Parent == null).ToList();
-            if (top.Count != 1 || !scene.Verlets.Any(v => v.Parent == top[0].Id)) return scene;
-            var root = top[0];
-            scene.Constraints.RemoveAll(c => c.Involves(root.Id));
-            scene.Figures.RemoveAll(s => s.Involves(root.Id));
-            scene.DropBrokenTouches();
-            foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
-            scene.Verlets.Remove(root);
-            return scene;
-        }
-        /// <summary>
         /// Lägger till constraints så att <paramref name="contents"/> hålls inuti <paramref name="container"/>
         /// och utanför varandra, utom för par som redan har en constraint.
         /// </summary>
@@ -527,29 +443,6 @@ namespace VerletCore
                     if (!existing.Contains((Math.Min(a, b), Math.Max(a, b))))
                         scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Outside, A = a, B = b });
                 }
-        }
-
-        /// <summary>
-        /// Platser för upp till <paramref name="count"/> klot med radien <paramref name="radius"/> inuti ett klot
-        /// med radien <paramref name="containerRadius"/>, i ett kubiskt rutnät, de lägsta först.
-        /// </summary>
-        private static List<Vector3> PlaceInside(Vector3 center, float containerRadius, float radius, int count)
-        {
-            const float gap = 0.02f; // meter
-            float spacing = 2f * radius + gap;
-            float maxDistance = containerRadius - radius - gap;
-            var candidates = new List<Vector3>();
-            if (maxDistance < 0f) return candidates;
-            int n = (int)(maxDistance / spacing);
-            for (int i = -n; i <= n; i++)
-                for (int j = -n; j <= n; j++)
-                    for (int k = -n; k <= n; k++)
-                    {
-                        var offset = new Vector3(i, j, k) * spacing;
-                        if (offset.Length() <= maxDistance)
-                            candidates.Add(center + offset);
-                    }
-            return candidates.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Z).Take(count).ToList();
         }
     }
 }

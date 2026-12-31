@@ -3,11 +3,6 @@ using System.ComponentModel;
 namespace VerletEditor
 {
     /// <summary>
-    /// Det som egenskapsfönstret (PropertyGrid) visar för en markerad Verlet. Egenskaperna skrivs
-    /// direkt till SceneVerlet; ogiltiga värden avvisas med ett undantag, som PropertyGrid visar
-    /// och sedan återställer värdet efter. Id kan inte ändras, eftersom constraints pekar på det.
-    /// </summary>
-    /// <summary>
     /// Det som egenskapsfönstret visar när inget är markerat: egenskaperna för nästa nya Verlet, som
     /// Verlet > Add New placerar. Positionen får den där man klickar, ett drag från punkten ger den en annan radie, och Id får den när den läggs till.
     /// </summary>

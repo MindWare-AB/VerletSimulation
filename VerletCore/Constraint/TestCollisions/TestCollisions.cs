@@ -45,18 +45,6 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Lägger till kollisionerna i simuleringen i ett fönster som just har byggt den ur
-        /// <paramref name="scene"/>. Simuleringens Verlets ligger i samma ordning som scenens.
-        /// Returnerar false om simuleringen inte gick att nå.
-        /// </summary>
-        public static bool Install(Form window, Scene scene)
-        {
-            var field = window.GetType().GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
-                .FirstOrDefault(f => f.FieldType == typeof(Simulation));
-            return field?.GetValue(window) is Simulation simulation && Install(simulation, scene);
-        }
-
-        /// <summary>
         /// Lägger till kollisionerna i en simulering som just har byggts ur <paramref name="scene"/> med SceneBuilder,
         /// så att dess Verlets ligger i samma ordning som scenens. Returnerar false om de inte stämmer med scenen.
         /// </summary>
