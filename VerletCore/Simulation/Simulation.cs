@@ -102,6 +102,7 @@ namespace VerletCore
             long integration = 0, collisions = 0, constraints = 0;
             float h = dt / SubSteps;
             var all = Verlets.SelectMany(v => v.SelfAndDescendants()).ToList();
+            foreach (var verlet in all) verlet.Rolled = Quaternion.Identity;
 
             // Kollisioner är rutnätet för constraints för utanför. Tiden mäts bara där planen växlar mellan
             // kollisioner och andra constraints, så att mätningen inte kostar något per constraint.
@@ -128,6 +129,7 @@ namespace VerletCore
                     var displacement = (verlet.Position - verlet.PreviousPosition) * scale;
                     verlet.PreviousPosition = verlet.Position;
                     verlet.Position += verlet.Arriving = displacement + Gravity * h * h;
+                    verlet.Walked = Vector3.Zero;
                 }
                 foreach (var ball in RollingBalls) ball.Moved(h);
                 Bounces.Clear();
@@ -161,6 +163,8 @@ namespace VerletCore
                 {
                     if (verlet.InverseMass == 0f) continue;
                     verlet.Velocity = (verlet.Position - verlet.PreviousPosition) / h;
+                    float spin = verlet.Spin.Length();
+                    if (spin > 0f) verlet.Rolled = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(verlet.Spin / spin, spin * h) * verlet.Rolled);
                 }
                 integration += Stopwatch.GetTimestamp() - t;
 

@@ -41,6 +41,9 @@ namespace VerletCore
         /// <summary>Hur långt farten flyttade Verleten i delsteget, innan constraints löstes: farten den kom med till en krock.</summary>
         internal Vector3 Arriving { get; set; }
 
+        /// <summary>Hur långt en rörelse har flyttat Verleten framåt i delsteget utan att det syns i farten, som när en gubbe går, se <see cref="MotionConstraint"/>.</summary>
+        internal Vector3 Walked { get; set; }
+
         /// <summary>Hur stor del av farten som är kvar när Verleten studsar, 0–1, eller 0 för en som inte studsar, som lederna i en gubbe, se <see cref="VerletCore.Bounce"/>.</summary>
         internal float Bounce { get; set; }
 
@@ -55,6 +58,9 @@ namespace VerletCore
 
         /// <summary>Hur den snurrar när den rullar: axeln, och farten i radianer per sekund som längd.</summary>
         internal Vector3 Spin { get; set; }
+
+        /// <summary>Hur mycket den har vridits av <see cref="Spin"/> under det senaste steget, så att bilden på den kan snurra med, se <see cref="SceneTurn.Roll"/>.</summary>
+        internal Quaternion Rolled { get; set; } = Quaternion.Identity;
 
         public Verlet(float x, float y, float z, float radius, float mass, Color color)
         {

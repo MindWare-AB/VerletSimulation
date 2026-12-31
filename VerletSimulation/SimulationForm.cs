@@ -432,6 +432,7 @@ public class SimulationForm : Form
         var before = _simulation.Verlets.Select(v => v.Position).ToArray();
         _simulation.Step(seconds);
         UpdateFacing(before, seconds);
+        _view.Turn.Roll(_scene.Verlets, _simulation.Verlets);
         _view.Invalidate();
     }
 

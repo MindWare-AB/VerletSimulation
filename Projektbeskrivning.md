@@ -2,6 +2,15 @@
 
 Det här är Verlet-simuleringen i 3D med en generell editor för scener. 2D-versionen är fryst som v1.0 och 3D-versionen utan editor som v2.0.
 
+## Nytt i version 4.32
+
+- **Gubbar och fotboll:** DressedBallBowl är ny i mappen Body. Tio påklädda gubbar går åt båda hållen runt den blå Verleten och sparkar på en fotboll, som rullar tillbaka mot mitten.
+- **En gubbe sparkar iväg det som är löst**, som en boll. Hela bollen får fart, och gubben går vidare.
+- **En rund boll ser ut att rulla:** bilden på en ensam Verlet med textur snurrar med i båda programmen.
+- **Klick på en gubbe** medan testet går stänger av hans rörelse också i editorn, så att han faller ihop.
+- **Fler scener med påklädda gubbar:** DressedBowl2 har en plattare skål, DressedBowl3 är till för klicket, DressedBowl4 har tjugo gubbar och DressedBowl5 tio, som går mot varandra och krockar.
+- **Distance med textur**, som armar och ben, visas från start hur många de än är.
+
 ## Nytt i version 4.31
 
 - **Påklädda gubbar:** DressedBowl och DressedBowl1 är nya i mappen Body. Det är BodyBowl med en gubbe som har en väst av Surfaces, hud på lederna och ett ansikte. DressedBowl1 är en lättare version med färre Verlets och avstånd.
@@ -287,7 +296,7 @@ Data/
     MotionData/              07.asf, 07_01.amc
     VerletEditor/            Colors.verlet, Kub.verlet, Kvadrat.verlet
         Ball/                Ball, BallBowl, FootBall, FootBallBowl, Surface och Volume (verlet)
-        Body/                BodyBowl, DressedBowl, DressedBowl1, DressedBowl2, DressedBowl3, DressedBowl4, DressedBowl5 och Human (verlet)
+        Body/                BodyBowl, DressedBowl, DressedBowl1, DressedBowl2, DressedBowl3, DressedBowl4, DressedBowl5, DressedBallBowl och Human (verlet)
     VerletSimulation/        BallBowl, BodyBowl och FootBallBowl (scen)
     TextureData/             skin_human_pale-1024.png, !skin_human_warm-1024.png,
                              !skin_joint-1024.png, brown_leather_albedo_1k.jpg,
@@ -406,6 +415,7 @@ En yta (Surface) och en volym (Volume), båda SceneFigure, är till för att lä
 - **Plattare mark** finns i DressedBowl2.verlet, som är DressedBowl1 med en skål som har radien 100 m i stället för 10 m. Skålens botten ligger kvar på samma höjd, och gubben är sänkt så att han står på den. På plan mark snurrar gubben runt sig själv, eftersom inget håller hans riktning, och redan i de mindre skålarna vinglar han därför omkring nära den blå Verleten i stället för att gå runt den. En vinkel mellan den blå Verleten, hans högra höft och hans vänstra höft, minst 156 grader, håller därför höger sida mot den blå, så att han går längs en cirkel. Han går då ett varv på ungefär 14 sekunder, cirka 3 m från dess mitt, och höll sig där i tio varv. En vinkel syns inte i 3D.
 - **Klick på gubben** provas med DressedBowl3.verlet, som är en kopia av DressedBowl2: medan testet går stänger ett klick av hans rörelse, så att han faller ihop. Vinkeln mot den blå Verleten släpper då också, annars höll den honom hängande i höfterna. Alla vinklar mellan hans egna leder är kvar. Reset View (F7) ställer tillbaka honom, och nästa Iterate går som den första.
 - **Tjugo gubbar som krockar** finns i DressedBowl4.verlet: gubben från DressedBowl3 i tjugo exemplar, tio i en cirkel 3,2 m från den blå Verletens mitt och tio i en cirkel 4,6 m från den. De yttre är vända åt andra hållet och har vänster sida mot den blå (vinkelns led och B, höfterna, har bytt plats), så att cirklarna går mot varandra. Går alla åt samma håll möts de nästan aldrig. Varje gubbe har sin egen rörelse i filen, som därför är 5 MB. Ett steg på 1/60 sekund tar ungefär 80 ms att räkna när de trängs, så scenen går långsammare än i verkligheten. DressedBowl5.verlet är samma scen med tio gubbar, fem åt varje håll, som tar ungefär hälften så lång tid att räkna. Armarna och benen syns med sin textur direkt: View > Show Distance är avbockad från start i en scen med fler än 200 Distance, men de som har en textur räknas inte längre dit (EditorForm.MaxShownPerType).
+- **Gubbar och fotboll** finns i DressedBallBowl.verlet: gubbarna från DressedBowl5 och en fotboll, som är ett enda klot med radien 0,39 m. Den börjar drygt två meter upp, 4 m från den blå Verletens mitt, faller ner bland gubbarna, sparkas iväg och rullar tillbaka mot den blå. Den gemensamma fotbollen i FootBall.verlet används inte här: den är tre klot som ligger platt, så den kan inte rulla, och friktionen håller den kvar i den svaga lutningen.
 - **Det som kostar** är varken texturerna eller avstånden, utan den omslutande Verleten runt gubben: TestCollisions.FollowChildren räknar ut den minsta sfären runt alla hans Verlets (SceneRoot.Enclosing) i varje varv, 80 gånger per bild. Det är ungefär hälften av räknetiden också för en gubbe utan kläder, och ökar med antalet Verlets i honom.
 - **Simuleringen påverkas inte** av dem i sig. Verlets krockar inte med en Surface eller en Volume om de inte har en constraint mot den, och en Volume håller inte sin form av sig själv; det gör fasta avstånd mellan hörnen.
 - **När en Verlet tas bort** försvinner de ytor och volymer den är hörn i. Vid Duplicate, Copy, Paste, Add..., Import och SceneTools.Copy följer de med om alla hörnen gör det.
@@ -533,7 +543,7 @@ I editorn byggs scener i 2D av Verlets och constraints:
 - **Friction** i egenskapsfönstret är friktionen i simuleringen för en Verlet med textur (SceneVerlet.Friction, klassen Friction). Den visas när Verleten har en textur, är 0,5 från början, som för fotbollen i skriptet Bodies, och sparas i scenfilen när den är något annat. Verletar utan textur har ingen friktion.
   - **Den gäller mot allt** som Verleten rör vid: skålen, ytor, volymer och andra Verletar. Har båda friktion gäller den största. Har skålen själv en textur gäller dess friktion allt som ligger i den.
   - **Det som ligger inuti** en Verlet med textur får dess friktion, eftersom det är det som stöter i omvärlden. Har något av det en egen textur gäller den.
-  - **En ensam boll rullar** och tappar bara den fart som går åt till snurren. Friktionen är högst friktionstalet gånger trycket, så med ett lågt tal glider den. Bilden på den snurrar inte med.
+  - **En ensam boll rullar** och tappar bara den fart som går åt till snurren. Friktionen är högst friktionstalet gånger trycket, så med ett lågt tal glider den. Bilden på den snurrar med i båda programmen (Verlet.Rolled och SceneTurn.Roll), och vrids därför inte åt det håll som det den ligger i rör sig. Vridningen sparas inte i filen, och Reset ställer tillbaka den.
   - **Flera Verlets som sitter ihop**, som fotbollen med tre inuti, kan inte snurra var för sig. De bromsas och tumlar i stället, och ligger still på en lutning som är mindre än ungefär 27 grader med talet 0,5.
   - **Lederna i en gubbe** har ingen friktion, så att han kan gå. En RollingBall räknar sin egen.
 - **Texture Scale** i egenskapsfönstret säger hur stort klotet med texturen ritas i 3D, som andel av radien (SceneVerlet.TextureScale och DrawnRadius). Den visas när Verleten har en textur och sparas i scenfilen när den är något annat än 1.
@@ -606,6 +616,7 @@ Reglerna är desamma i Test > Iterate i VerletEditor och i VerletSimulation (Tes
 - **En pinnad Verlet med något inuti** är en fast behållare, som skålen, och är sig själv i sina constraints.
 - **Det som når insidan av en fast behållare studsar**, med hälften av farten kvar (Bounce.Container, 0,5). En ensam boll kommer då upp till ungefär en fjärdedel av fallhöjden. En grupp kommer lägre, eftersom en del av farten blir till vridning. Till och med version 4.29 stannade allt tvärt mot skålen. Studsen är lägre än mot en yta eller volym, som är 0,65, och räknas på samma sätt.
 - **Verlets studsar mot varandra** med 65 procent av farten kvar, som mot en yta. De delar på stöten efter massan, så rörelsemängden är densamma, och en pinnad står still. Det gäller också två grupper, som två fotbollar, där de inre Verletar som möts studsar. Förut tog krocken bara bort farten som förde dem mot varandra, så de följdes åt efteråt.
+- **En gubbe sparkar iväg det som är löst**, som en boll: träffar en av hans leder den lämnar hela bollen leden med dubbla farten som de möttes med (LimbCollisions.Kick), men får högst 5 m/s av sparken (MaxKickSpeed). Gubbens gång räknas in i den farten (Verlet.Walked), eftersom rörelsen flyttar honom framåt utan att det blir en fart i simuleringen. Gubben påverkas inte, så att han kan gå vidare. Farten bollen redan har räknas av, så att flera träffar i rad inte läggs på varandra. Förut sköt leden bara undan den del av bollen som den träffade. En RollingBall, som bollen i skriptet Bodies, räknar sina egna stötar.
 - **Alla studsar räknas på ett enda ställe**, klassen Bounce: mot en annan Verlet, skålen, en yta och en volym. Den räknar efter varje delsteg från farten de kom med. Den som studsar minst av dem som möts bestämmer. Under 0,3 m/s studsar inget, så att allt kan ligga still. Lederna i en gubbe studsar inte mot något, så att han kan gå, och det som träffar honom studsar inte heller. En boll med RollingBall räknar sina egna studsar.
 - **Par med en egen constraint** mellan sig, som ett fast avstånd, krockar inte, och inte heller delarna i samma gubbe.
 - **Det som ligger i varandra från början**, till exempel i en scen som sparades mitt i en krock, skjuts isär som hela grupper utan att få fart (LimbCollisions).

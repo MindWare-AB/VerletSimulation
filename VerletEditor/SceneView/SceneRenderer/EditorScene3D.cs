@@ -21,7 +21,7 @@ namespace VerletEditor
         public bool IsVisible(SceneConstraint constraint) => owner.Renderer.IsVisible(constraint);
         public bool IsVisible(SceneFigure figure) => owner.IsVisible(figure);
         public bool HasGrid(SceneVerlet verlet) => owner.Renderer.HasGrid(verlet);
-        public float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => owner.Facing.YawOf(verlet, byId);
+        public float YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => owner.Turn.IsRolling(verlet.Id) ? 0f : owner.Facing.YawOf(verlet, byId);
         public Quaternion TurnOf(SceneVerlet verlet) => owner.Turn.Of(verlet.Id);
         public IReadOnlyList<BackdropLine> BackdropLines => owner.Renderer.PlaneGridLines();
         public void Invalidate() => owner.Invalidate();

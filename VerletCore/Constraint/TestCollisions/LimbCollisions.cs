@@ -31,6 +31,15 @@ namespace VerletCore
             /// <summary>Så fort, i m/s, skjuts två delar som överlappar högst isär.</summary>
             private const float ApartSpeed = 1f;
 
+            /// <summary>
+            /// Hur hårt en led i en gubbe sparkar iväg något löst, som en boll: hela bollen lämnar leden med så många gånger farten som de möttes med.
+            /// Gubben påverkas inte av det, så att han kan gå vidare.
+            /// </summary>
+            private const float Kick = 2f;
+
+            /// <summary>Så fort, i m/s, åker något högst iväg av en spark.</summary>
+            private const float MaxKickSpeed = 5f;
+
             private readonly List<(Limb A, Limb B, Friction? Friction)> _near = [];
             // Två tomma Verlets studsar mot varandra. Lederna i en gubbe gör det inte, mot något.
             private readonly Bounce? _bounce = partsA is [{ IsJoint: true } a] && partsB is [{ IsJoint: true } b] ? Bounce.Between(simulation, [a.A, b.A]) : null;
@@ -114,7 +123,34 @@ namespace VerletCore
                     Move(a, s, rub);
                     Move(b, t, -rub);
                 }
+                float met = -approach + Vector3.Dot(a.A.Walked - b.A.Walked, normal); // gubbens gång syns inte i farten
+                if (met > Bounce.MinSpeed * simulation.SubStepLength)
+                {
+                    if (Kicks(a, b)) KickAway(wholeB, normal, VelocityAt(a, s) + a.A.Walked, met);
+                    else if (Kicks(b, a)) KickAway(wholeA, -normal, VelocityAt(b, t) + b.A.Walked, met);
+                }
                 if (move < overlap) ShiftBodies(normal * (overlap - move));
+
+                // Bara lederna i en gubbe studsar inte alls. En RollingBall räknar sina egna stötar.
+                static bool Kicks(Limb limb, Limb ball) =>
+                    limb.IsJoint && ball.IsJoint && limb.A.Bounce == 0f && ball.A is { Bounce: > 0f, InverseMass: > 0f, IsRollingBall: false };
+
+                // Farten som bollen redan har bort från leden räknas av, så att flera träffar i rad inte läggs på varandra.
+                void KickAway(List<Verlet> ball, Vector3 away, Vector3 limb, float met)
+                {
+                    float mass = 0f, has = 0f;
+                    foreach (var v in ball)
+                    {
+                        if (v.InverseMass <= 0f) continue;
+                        mass += v.Mass;
+                        has += v.Mass * Vector3.Dot(v.Position - v.PreviousPosition, away);
+                    }
+                    if (mass <= 0f) return;
+                    float missing = MathF.Min(Vector3.Dot(limb, away) + Kick * met, MaxKickSpeed * simulation.SubStepLength) - has / mass;
+                    if (missing <= 0f) return;
+                    foreach (var v in ball)
+                        if (v.InverseMass > 0f) v.PreviousPosition -= away * missing;
+                }
 
                 static Friction.Side SideOf(Limb limb, float at, Vector3 toOther) =>
                     limb.IsJoint ? new(limb.A, toOther * limb.A.Radius) : new(null, VelocityAt(limb, at), Give(limb, at), Vector3.Zero);

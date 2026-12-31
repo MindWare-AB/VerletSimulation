@@ -464,6 +464,8 @@ namespace VerletCore
             if (_root.InverseMass <= 0f || _frameCount <= 1) return;
             Vector3 move = PathAt(now) - PathAt(now - _simulation.SubStepLength);
             Move(move);
+            foreach (var verlet in _joints.Append(_root))
+                if (verlet.InverseMass > 0f) verlet.Walked = move;
         }
 
         /// <summary>

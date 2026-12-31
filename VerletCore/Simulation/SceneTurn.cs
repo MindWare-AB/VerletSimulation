@@ -15,10 +15,10 @@ namespace VerletCore
         /// <summary>Det som ska vridas: den yttersta Verleten, id för allt inuti den, och id för allt vars rutnät och textur följer med.</summary>
         public sealed record Target(SceneVerlet Outer, HashSet<int> Contents, HashSet<int> Turned);
 
-        /// <summary>Hur varje Verlet, och planet i Show Grid 2D, har vridits.</summary>
-        public sealed record State(Dictionary<int, Quaternion> Verlets, Matrix4x4 Plane)
+        /// <summary>Hur varje Verlet, och planet i Show Grid 2D, har vridits, och vilka Verlets som rullar.</summary>
+        public sealed record State(Dictionary<int, Quaternion> Verlets, Matrix4x4 Plane, HashSet<int> Rolling)
         {
-            public static State None => new([], Matrix4x4.Identity);
+            public static State None => new([], Matrix4x4.Identity, []);
         }
 
         private State _state = State.None;
@@ -32,9 +32,9 @@ namespace VerletCore
 
         public Quaternion Of(int id) => _state.Verlets.TryGetValue(id, out var turn) ? turn : Quaternion.Identity;
 
-        public State Save() => new(new(_state.Verlets), _state.Plane);
+        public State Save() => new(new(_state.Verlets), _state.Plane, [.. _state.Rolling]);
 
-        public void Restore(State state) => _state = new(new(state.Verlets), state.Plane);
+        public void Restore(State state) => _state = new(new(state.Verlets), state.Plane, [.. state.Rolling]);
 
         public void Clear() => _state = State.None;
 
@@ -53,6 +53,24 @@ namespace VerletCore
         {
             foreach (int id in ids) _state.Verlets[id] = Quaternion.Normalize(turn * Of(id));
         }
+
+        /// <summary>
+        /// Efter ett steg i simuleringen: bilden på varje ensam boll snurrar med när bollen rullar, se <see cref="Friction"/>. En Verlet med
+        /// andra inuti sig kan inte snurra för sig själv. <paramref name="simulated"/> ligger i samma ordning som <paramref name="verlets"/>.
+        /// </summary>
+        public void Roll(IReadOnlyList<SceneVerlet> verlets, IReadOnlyList<Verlet> simulated)
+        {
+            var outer = verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value).ToHashSet();
+            for (int i = 0; i < Math.Min(verlets.Count, simulated.Count); i++)
+            {
+                if (!simulated[i].Rolls || simulated[i].IsRollingBall || outer.Contains(verlets[i].Id)) continue;
+                _state.Rolling.Add(verlets[i].Id);
+                if (!simulated[i].Rolled.IsIdentity) AddOnly([verlets[i].Id], simulated[i].Rolled);
+            }
+        }
+
+        /// <summary>Om bilden på Verleten snurrar med när den rullar. Då vrids den inte åt det håll som det den ligger i rör sig, se <see cref="SceneFacing"/>.</summary>
+        public bool IsRolling(int id) => _state.Rolling.Contains(id);
 
         /// <summary>Var en punkt hamnar när den vrids runt <paramref name="center"/>.</summary>
         public static Vector3 Around(Vector3 point, Vector3 center, Quaternion turn) => center + Vector3.Transform(point - center, turn);

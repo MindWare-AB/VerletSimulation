@@ -267,6 +267,7 @@ namespace VerletEditor
                 test.Targets[i].Position = test.Simulation.Verlets[i].Position;
                 test.Targets[i].Radius = test.Simulation.Verlets[i].Radius;
             }
+            sceneView.Turn.Roll(test.Targets, test.Simulation.Verlets);
             sceneView.PositionsChanged();
             // Egenskapsfönstret visar markerade Verlets position; det följer med ungefär tio gånger per sekund, utom medan
             // användaren skriver i det: en uppdatering då kastar det som skrivs, t.ex. en ny dämpning, innan det har satts.

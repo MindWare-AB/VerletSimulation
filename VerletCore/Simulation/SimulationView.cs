@@ -271,7 +271,7 @@ namespace VerletCore
                 : simulation.RollingBalls.Find(b => b.Ball == simulation.Verlets[index])?.Rotation * Turn.Of(verlet.Id); // vriden före starten
         }
 
-        float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Facing.YawOf(verlet, byId);
+        float IScene3DView.YawOf(SceneVerlet verlet, IReadOnlyDictionary<int, SceneVerlet> byId) => Turn.IsRolling(verlet.Id) ? 0f : Facing.YawOf(verlet, byId);
 
         /// <summary>Varje vinkel som en båge kring leden, i pixlar, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
         private IEnumerable<FlatShape> AngleLines()
