@@ -12,6 +12,25 @@ namespace VerletEditor
         internal SceneSelection(SceneView owner) => _owner = owner;
 
         /// <summary>
+        /// Root, scenens översta nivå (<see cref="SceneRoot.Of"/>), som <see cref="Selected"/> när den är markerad i trädet. Det är inte Verleten
+        /// själv, så att inget som gäller markerade Verlets kan ändra eller ta bort den. Då är inga Verlets, constraints eller sidor markerade.
+        /// </summary>
+        public static readonly object Root = new();
+
+        /// <summary>Om Root är vald: alltid när inget annat är markerat, så att Select All då gäller översta nivån.</summary>
+        internal bool RootSelected => _selectedVerlets.Count == 0 && _selectedConstraints.Count == 0 && _selectedSides.Count == 0;
+
+        /// <summary>Om Root har markerats i trädet, så att egenskapsfönstret visar den och inte egenskaperna för nästa nya Verlet.</summary>
+        internal bool RootShown => ReferenceEquals(_selected, Root);
+
+        /// <summary>Id för Verletarna på översta nivån, de som ligger direkt i Root.</summary>
+        private HashSet<int> TopLevel()
+        {
+            var ids = _owner.Scene!.Verlets.Select(v => v.Id).ToHashSet();
+            return [.. _owner.Scene.Verlets.Where(v => v.Parent is not int parent || !ids.Contains(parent)).Select(v => v.Id)];
+        }
+
+        /// <summary>
         /// Det markerade som panelen visar: en Verlet (SceneVerlet), en constraint (SceneConstraint), en sida (SceneSide) eller inget.
         /// När flera Verlets är markerade med Ctrl-klick är det den senast markerade. Att sätta
         /// Selected ersätter hela markeringen.
@@ -142,7 +161,7 @@ namespace VerletEditor
             if (_owner.Scene == null) return;
             _owner.Adding.CancelPending();
             if (NoVerletToSelectIn()) return;
-            var next = SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
+            var next = RootSelected ? TopLevel() : SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
             var verlets = _owner.Scene.Verlets.Where(v => next.Contains(v.Id)).ToList();
             string where = SelectedName();
             if (verlets.Count == 0)
@@ -181,8 +200,8 @@ namespace VerletEditor
         /// <summary>Constraints där alla Verlets som ingår är markerade eller ligger direkt inuti en markerad.</summary>
         internal IEnumerable<SceneConstraint> ConstraintsWithinSelected()
         {
-            if (_owner.Scene == null || _selectedVerlets.Count == 0) return [];
-            var scope = SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
+            if (_owner.Scene == null || (_selectedVerlets.Count == 0 && !RootSelected)) return [];
+            var scope = RootSelected ? TopLevel() : SceneComposites.DirectContentsOf(_owner.Scene, _selectedVerletIds);
             scope.UnionWith(_selectedVerletIds);
             return _owner.Scene.Constraints
                 .Where(c => scope.Contains(c.A) && scope.Contains(c.B) && (c.Joint is not int joint || scope.Contains(joint)) && (c.Corners == null || c.Corners.All(scope.Contains)));
@@ -190,12 +209,12 @@ namespace VerletEditor
 
         private bool NoVerletToSelectIn()
         {
-            if (_selectedVerlets.Count > 0) return false;
-            _owner.SetStatusMessage("Select: markera först den Verlet som det gäller.");
+            if (_selectedVerlets.Count > 0 || RootSelected) return false;
+            _owner.SetStatusMessage("Select: markera först den Verlet som det gäller, eller avmarkera allt med Esc för att välja Root.");
             return true;
         }
 
-        private string SelectedName() => _selectedVerlets.Count == 1 ? $"Verlet {_selectedVerlets[0].Id}" : $"de {_selectedVerlets.Count} markerade Verlets";
+        private string SelectedName() => RootSelected ? "Root" : _selectedVerlets.Count == 1 ? $"Verlet {_selectedVerlets[0].Id}" : $"de {_selectedVerlets.Count} markerade Verlets";
 
         // Samma markering som mängder, så att det går snabbt att fråga även när tusentals är markerade.
         internal readonly HashSet<int> _selectedVerletIds = new();

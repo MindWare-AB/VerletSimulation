@@ -7,16 +7,30 @@ namespace VerletCore
     /// radier medräknade. Ovanifrån och från sidan syns den som den minsta cirkeln runt dem, när de
     /// ligger i samma plan.
     ///
-    /// Medan scenen redigeras finns den inte bland scenens Verlets, så att alla Verlets kan markeras
-    /// som vanligt. Vyn ritar ringen och räknar om den varje gång, så att den alltid följer när Verlets
-    /// flyttas, läggs till, tas bort eller ändrar radie. När scenen sparas läggs den till i filen som
-    /// en vanlig Verlet, som Verlets på översta nivån pekar på med parent och har en constraint inuti
-    /// mot. När filen öppnas tas den bort igen, och när filen importeras blir den den sammansatta Verleten.
+    /// Varje scen har en, <see cref="Of"/>, som visas som Root i editorns träd. Den finns inte bland scenens
+    /// Verlets, så att den varken ritas, simuleras eller kan ändras, och räknas om varje gång den läses, så att
+    /// den alltid följer när Verlets flyttas, läggs till, tas bort eller ändrar radie. När scenen sparas skrivs
+    /// just den till filen som en vanlig Verlet, som Verlets på översta nivån pekar på med parent och har en constraint inuti
+    /// mot. När filen öppnas lyfts den ut igen, och när filen importeras blir den den sammansatta Verleten.
     /// </summary>
     public static partial class SceneRoot
     {
         /// <summary>Färgen på ringen runt en sammansatt Verlet, som scenens egen Verlet och den omslutande runt en kropp.</summary>
         public static readonly Color CompositeColor = Color.FromArgb(190, 200, 225);
+
+        /// <summary>
+        /// Scenens egen Verlet, omräknad efter innehållet: den minsta sfären runt Verletarna på översta nivån, med deras sammanlagda
+        /// massa och numret efter det högsta i scenen, så att ingen annan Verlet har det. I en tom scen har den varken radie eller massa.
+        /// </summary>
+        public static SceneVerlet Of(Scene scene)
+        {
+            var top = scene.Verlets.Where(v => v.Parent == null).ToList();
+            var root = scene.Root;
+            root.Id = scene.NextId();
+            (root.Position, root.Radius) = Enclosing(top);
+            root.Mass = top.Sum(v => v.Mass);
+            return root;
+        }
 
         /// <summary>
         /// Scenens egen Verlet i en sparad scen: den enda Verleten på översta nivån, med inre Verlets,
@@ -52,8 +66,8 @@ namespace VerletCore
         }
 
         /// <summary>
-        /// Sparar scenen med dess egen Verlet: en ring runt Verlets på översta nivån, med deras sammanlagda
-        /// massa, som de pekar på med parent och har en constraint inuti mot. Den öppna scenen ändras inte.
+        /// Sparar scenen med dess egen Verlet, <see cref="Of"/>, som Verlets på översta nivån
+        /// pekar på med parent och har en constraint inuti mot. Den öppna scenen ändras inte. En tom scen sparas utan den.
         /// </summary>
         public static void SaveWithRoot(Scene scene, string path)
         {
@@ -64,15 +78,7 @@ namespace VerletCore
                 return;
             }
 
-            var (center, radius) = Enclosing(top);
-            var root = new SceneVerlet
-            {
-                Id = scene.NextId(),
-                Position = center,
-                Radius = radius,
-                Mass = top.Sum(v => v.Mass),
-                Color = CompositeColor
-            };
+            var root = Of(scene);
             var inside = top.Select(v => new SceneConstraint { Type = SceneConstraintType.Inside, A = v.Id, B = root.Id }).ToList();
 
             foreach (var v in top) v.Parent = root.Id;

@@ -4,6 +4,9 @@ namespace VerletEditor
     // och alla constraints, med sitt typnamn, och sidor under den Verlet de hör till.
     public partial class EditorForm
     {
+        // Noden för Root, scenens översta nivå, som allt annat ligger under. Den finns alltid, även i en tom scen.
+        private TreeNode? _rootNode;
+
         // Trädets nod för varje Verlet, efter id.
         private readonly Dictionary<int, TreeNode> _treeNodes = [];
 
@@ -105,7 +108,7 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Medan en Verlet dras i trädet: den kan släppas på en annan Verlet som kan ta emot den, se
+        /// Medan en Verlet dras i trädet: den kan släppas på Root, eller på en annan Verlet som kan ta emot den, se
         /// <see cref="SceneView.MoveIntoProblem"/>, och den noden framhävs. På sig själv, på en av sina egna inre Verlets
         /// eller på något annat visas att den inte kan släppas, och statusraden säger varför. Trädet rullar när pekaren
         /// är nära över- eller underkanten.
@@ -124,18 +127,19 @@ namespace VerletEditor
             else if (point.Y > verletTree.ClientSize.Height - TreeDragScrollMargin && verletTree.TopNode?.NextVisibleNode is { } down)
                 verletTree.TopNode = down;
 
-            string? problem = target == null ? null : sceneView.MoveIntoProblem(dragged, target);
-            bool ok = target != null && problem == null;
+            bool onNode = target != null || (node != null && ReferenceEquals(node, _rootNode));
+            string? problem = onNode ? sceneView.MoveIntoProblem(dragged, target) : null;
+            bool ok = onNode && problem == null;
             e.Effect = ok ? DragDropEffects.Move : DragDropEffects.None;
             SetDropTarget(ok ? node : null);
             if (problem != null && sceneView.StatusMessage != problem) sceneView.SetStatusMessage(problem);
         }
 
-        /// <summary>Släpper en dragen Verlet på en annan Verlet i trädet: den läggs in i den, med allt den innehåller.</summary>
+        /// <summary>Släpper en dragen Verlet på en annan Verlet, eller på Root, i trädet: den läggs in i den, med allt den innehåller.</summary>
         private void TreeDragDrop(object? sender, DragEventArgs e)
         {
             ClearDropTarget();
-            if (DragInfo(e) is not (var dragged, _, { } target)) return;
+            if (DragInfo(e) is not (var dragged, var node, var target) || node == null || (target == null && !ReferenceEquals(node, _rootNode))) return;
             if (sceneView.MoveInto(dragged, target) is { } problem)
                 MessageBox.Show(this, problem, "Flytta Verlet", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
@@ -165,11 +169,17 @@ namespace VerletEditor
         /// </summary>
         private void ClickInTree(TreeNode? node, bool ctrl, bool shift)
         {
-            if (_updatingTree || node?.Tag is not (SceneVerlet or SceneConstraint or SceneSide)) return;
-            object item = node.Tag;
+            if (_updatingTree || node?.Tag is not { } item) return;
             _selectingFromTree = true;
             try
             {
+                // Root markeras alltid ensam.
+                if (ReferenceEquals(item, SceneSelection.Root))
+                {
+                    _treeAnchor = null;
+                    sceneView.Selected = item;
+                    return;
+                }
                 if (shift && NodeRange(_treeAnchor ?? sceneView.Selected, item) is { } range)
                 {
                     sceneView.RestoreSelection([.. range.OfType<SceneVerlet>()], [.. range.OfType<SceneConstraint>()], [.. range.OfType<SceneSide>()], item);
@@ -228,7 +238,7 @@ namespace VerletEditor
             var constraints = _scene.Constraints.Select(c => (c, OwnerOf(c, parents), c.Type == SceneConstraintType.Plane
                 ? $"Plane {c.Id}: {NameOf(c.A, names)} – Side {_scene.Sides.FirstOrDefault(s => s.Connects(c.Corners!))?.Id}" : ConstraintText(c, names))).ToList();
             var sides = _scene.Sides.Select(s => (s, NearestAround(s.Corners, parents), $"Side {s.Id}: {string.Join(" – ", s.Corners.Select(id => NameOf(id, names)))}")).ToList();
-            if (!shape.SequenceEqual(_treeShape) || !constraints.SequenceEqual(_treeConstraints) || !sides.SequenceEqual(_treeSides))
+            if (_rootNode == null || !shape.SequenceEqual(_treeShape) || !constraints.SequenceEqual(_treeConstraints) || !sides.SequenceEqual(_treeSides))
                 RebuildVerletTree(shape, constraints, sides);
             ShowSelectionInTree();
         }
@@ -324,12 +334,14 @@ namespace VerletEditor
             var expanded = _treeNodes.Values.Where(n => n.IsExpanded).Select(n => ((SceneVerlet)n.Tag!).Id).ToHashSet();
             var topTag = verletTree.TopNode?.Tag;
             bool first = !ReferenceEquals(_treeScene, _scene); // en ny eller öppnad scen visas med översta nivån utfälld
+            bool rootClosed = !first && _rootNode is { IsExpanded: false, Nodes.Count: > 0 };
 
             _updatingTree = true;
             verletTree.BeginUpdate();
             try
             {
                 verletTree.Nodes.Clear();
+                verletTree.Nodes.Add(_rootNode = new TreeNode("Root") { Tag = SceneSelection.Root });
                 _treeNodes.Clear();
                 _constraintNodes.Clear();
                 _sideNodes.Clear();
@@ -338,20 +350,20 @@ namespace VerletEditor
                     _treeNodes[verlet.Id] = new TreeNode(texts[verlet.Id]) { Tag = verlet };
 
                 TreeNodeCollection NodesOf(int? owner) =>
-                    owner is int id && _treeNodes.TryGetValue(id, out var ownerNode) ? ownerNode.Nodes : verletTree.Nodes;
+                    owner is int id && _treeNodes.TryGetValue(id, out var ownerNode) ? ownerNode.Nodes : _rootNode.Nodes;
 
                 // En rörelse först under kroppens omslutande Verlet, före lederna.
                 foreach (var (constraint, owner, text) in constraints.Where(c => c.Constraint.Type == SceneConstraintType.Motion))
                     NodesOf(owner).Add(_constraintNodes[constraint] = new TreeNode(text) { Tag = constraint, ForeColor = TreeMotionColor });
 
-                // En Verlet vars förälder inte finns, eller som skulle hamna i en ring av föräldrar, läggs överst.
+                // En Verlet vars förälder inte finns, eller som skulle hamna i en ring av föräldrar, läggs direkt i Root.
                 foreach (var verlet in _scene.Verlets.OrderBy(v => v.Id))
                 {
                     var node = _treeNodes[verlet.Id];
                     if (verlet.Parent is int parent && _treeNodes.TryGetValue(parent, out var parentNode) && !IsInside(parentNode, verlet.Id))
                         parentNode.Nodes.Add(node);
                     else
-                        verletTree.Nodes.Add(node);
+                        _rootNode.Nodes.Add(node);
                 }
 
                 // Sidorna efter Verletarna under samma Verlet.
@@ -363,13 +375,14 @@ namespace VerletEditor
                     NodesOf(owner).Add(_constraintNodes[constraint] = new TreeNode(text) { Tag = constraint, ForeColor = TreeConstraintColor });
 
                 foreach (var (id, node) in _treeNodes)
-                    if (expanded.Contains(id) || (first && node.Parent == null)) node.Expand();
+                    if (expanded.Contains(id) || (first && ReferenceEquals(node.Parent, _rootNode))) node.Expand();
+                if (!rootClosed) _rootNode.Expand();
                 var topNode = topTag switch
                 {
                     SceneVerlet v when _treeNodes.TryGetValue(v.Id, out var n) => n,
                     SceneConstraint c when _constraintNodes.TryGetValue(c, out var n) => n,
                     SceneSide s when _sideNodes.TryGetValue(s, out var n) => n,
-                    _ => null
+                    _ => first || ReferenceEquals(topTag, SceneSelection.Root) ? _rootNode : null
                 };
                 if (topNode != null) verletTree.TopNode = topNode;
             }
@@ -399,6 +412,7 @@ namespace VerletEditor
         private void ShowSelectionInTree()
         {
             var selection = sceneView.SelectedVerlets.Cast<object>().Concat(sceneView.SelectedConstraints).Concat(sceneView.SelectedSides).ToList();
+            if (sceneView.Selection.RootSelected) selection.Add(SceneSelection.Root);
             bool changed = !_treeSelection.SetEquals(selection);
             if (changed)
             {
@@ -428,7 +442,7 @@ namespace VerletEditor
                 SceneVerlet v => _treeNodes.GetValueOrDefault(v.Id),
                 SceneConstraint c => _constraintNodes.GetValueOrDefault(c),
                 SceneSide s => _sideNodes.GetValueOrDefault(s),
-                _ => null
+                _ => ReferenceEquals(item, SceneSelection.Root) ? _rootNode : null
             };
         }
     }

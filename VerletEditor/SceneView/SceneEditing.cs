@@ -30,7 +30,11 @@ namespace VerletEditor
             if (!RemovalConfirmed(removeVerlets)) return;
             int removedConstraints = constraints ? _owner.Scene.Constraints.RemoveAll(_owner.Selection.IsSelectedConstraint) : 0;
             int removedSides = sides ? _owner.Scene.Sides.RemoveAll(_owner.Selection.IsSelectedSide) : 0;
-            if (removeVerlets.Count == 0 && removedConstraints == 0 && removedSides == 0) return;
+            if (removeVerlets.Count == 0 && removedConstraints == 0 && removedSides == 0)
+            {
+                if (_owner.Selection.RootSelected) _owner.SetStatusMessage("Root är scenens översta nivå och går inte att ta bort.");
+                return;
+            }
 
             // En sammansatt Verlet tas bort tillsammans med allt den innehåller.
             var ids = _owner.Composites.WithDescendants(removeVerlets).Select(v => v.Id).ToHashSet();
@@ -496,11 +500,12 @@ namespace VerletEditor
         /// Varför <paramref name="verlet"/> inte kan läggas in i <paramref name="target"/>, eller null om den kan det.
         /// Den kan inte läggas i sig själv eller i någon av sina egna inre Verlets, på någon nivå, eftersom den då skulle
         /// innehålla sig själv. En Verlet inuti en låst Verlet kan inte flyttas, en låst Verlet tar inte emot något, och
-        /// inte heller en omslutande Verlet runt en kropp, som vid Paste.
+        /// inte heller en omslutande Verlet runt en kropp, som vid Paste. Utan <paramref name="target"/> gäller det Root, översta nivån.
         /// </summary>
-        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet target)
+        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet? target)
         {
             if (_owner.Scene == null) return "Det finns ingen scen.";
+            if (target == null) return verlet.Parent == null ? $"Verlet {verlet.Id} ligger redan i Root." : _owner.Locks.MoveBlocked(verlet);
             if (ReferenceEquals(verlet, target) || verlet.Id == target.Id)
                 return $"Verlet {verlet.Id} kan inte läggas i sig själv.";
             if (_owner.Composites.DescendantsOf([verlet]).Any(v => v.Id == target.Id))
@@ -522,9 +527,10 @@ namespace VerletEditor
         /// constrainten inuti mot den förra föräldern, som den inte längre ligger i. Andra constraints, t.ex. fast avstånd
         /// till Verlets utanför, finns kvar. Den och dess inre Verlets behåller sina koordinater, även om den
         /// då ligger utanför <paramref name="target"/>; statusraden säger det. Den flyttade markeras. Returnerar varför
-        /// det inte gick, se <see cref="MoveIntoProblem"/>, eller null.
+        /// det inte gick, se <see cref="MoveIntoProblem"/>, eller null. Utan <paramref name="target"/> läggs den i Root, alltså på
+        /// översta nivån, där den inte har någon förälder och ingen constraint inuti.
         /// </summary>
-        public string? MoveInto(SceneVerlet verlet, SceneVerlet target)
+        public string? MoveInto(SceneVerlet verlet, SceneVerlet? target)
         {
             if (MoveIntoProblem(verlet, target) is { } problem)
             {
@@ -537,19 +543,19 @@ namespace VerletEditor
             int? oldParent = verlet.Parent;
             bool Between(SceneConstraint c, int a, int b) => (c.A == a && c.B == b) || (c.A == b && c.B == a);
             int removed = scene.Constraints.RemoveAll(c =>
-                (c.Type is SceneConstraintType.Inside or SceneConstraintType.Outside && Between(c, verlet.Id, target.Id)) ||
+                (target != null && c.Type is SceneConstraintType.Inside or SceneConstraintType.Outside && Between(c, verlet.Id, target.Id)) ||
                 (c.Type == SceneConstraintType.Inside && oldParent is int p && c.A == verlet.Id && c.B == p));
 
             var moved = _owner.Composites.WithDescendants([verlet]);
-            bool inside = Vector3.Distance(verlet.Position, target.Position) + verlet.Radius <= target.Radius + 1e-4f;
-            verlet.Parent = target.Id;
-            scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = verlet.Id, B = target.Id });
+            bool inside = target == null || Vector3.Distance(verlet.Position, target.Position) + verlet.Radius <= target.Radius + 1e-4f;
+            verlet.Parent = target?.Id;
+            if (target != null) scene.Constraints.Add(new SceneConstraint { Type = SceneConstraintType.Inside, A = verlet.Id, B = target.Id });
 
-            string note = verlet.Radius > target.Radius
+            string note = target == null ? "" : verlet.Radius > target.Radius
                 ? $" Verlet {target.Id} är för liten ({target.Radius:0.###} m mot {verlet.Radius:0.###} m), så constraint inuti är inte uppfylld förrän den görs större."
                 : !inside ? $" Den ligger kvar där den var, helt eller delvis utanför Verlet {target.Id}, så constraint inuti är inte uppfylld än." : "";
             string from = oldParent is int old ? $" från Verlet {old}" : "";
-            _owner.SetStatusMessage($"Verlet {verlet.Id} flyttades{from} in i Verlet {target.Id}, med {moved.Count - 1} inre Verlets." +
+            _owner.SetStatusMessage($"Verlet {verlet.Id} flyttades{from} {(target == null ? "till Root" : $"in i Verlet {target.Id}")}, med {moved.Count - 1} inre Verlets." +
                                     (removed > 0 ? $" {removed} constraints inuti eller utanför togs bort." : "") + note);
 
             _owner.Composites.ResetCompositePositions();

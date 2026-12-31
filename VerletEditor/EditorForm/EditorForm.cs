@@ -639,13 +639,14 @@ namespace VerletEditor
             cutVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             copyVerletMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             pasteVerletMenuItem.Enabled = sceneView.CanPaste;
-            selectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0; // gäller det som är inuti de markerade
+            bool selectWithin = sceneView.SelectedVerlets.Count > 0 || sceneView.Selection.RootSelected;
+            selectAllVerletsMenuItem.Enabled = selectWithin; // gäller det som är inuti de markerade
             deselectAllVerletsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
             deselectAllConstraintsMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
             removeConstraintMenuItem.Enabled = sceneView.SelectedConstraints.Count > 0;
-            selectAllConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            selectAllConstraintsMenuItem.Enabled = selectWithin;
             // En typ går att välja när den finns inom den markerade Verleten.
-            selectConstraintsMenuItem.Enabled = sceneView.SelectedVerlets.Count > 0;
+            selectConstraintsMenuItem.Enabled = selectWithin;
             var typesWithin = sceneView.ConstraintsWithinSelected().Select(c => c.Type).ToHashSet();
             foreach (var (item, type) in SelectTypeItems()) item.Enabled = typesWithin.Contains(type);
             renumberVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
@@ -698,6 +699,12 @@ namespace VerletEditor
             var verlets = sceneView.SelectedVerlets;
             var constraints = sceneView.SelectedConstraints;
             var sides = sceneView.SelectedSides;
+            if (sceneView.Selection.RootShown)
+            {
+                propertyHeading.Text = $"Root (Verlet {SceneRoot.Of(_scene).Id})";
+                propertyHeading.Visible = true;
+                return;
+            }
             if (sides.Count > 0)
             {
                 propertyHeading.Text = sides.Count == 1 ? $"Side {sides[0].Id}" : $"Sides ({sides.Count} markerade)";
@@ -728,14 +735,16 @@ namespace VerletEditor
         /// Visar det markerade i egenskapsfönstret, tillsammans: alla markerade Verlets och alla markerade
         /// constraints, så att en ändring, t.ex. ett nytt avstånd, gäller alla. Är både Verlets och
         /// constraints markerade har de inga egenskaper gemensamt, och fönstret blir tomt.
-        /// Är det samma som förut uppdateras bara värdena, t.ex. när en Verlet dras.
+        /// Är det samma som förut uppdateras bara värdena, t.ex. när en Verlet dras. Root visas, men går inte att ändra.
         /// </summary>
         private void UpdatePropertyGrid()
         {
-            object[] selection = [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints, .. sceneView.SelectedSides];
+            object[] selection = sceneView.Selection.RootShown ? [SceneSelection.Root]
+                : [.. sceneView.SelectedVerlets, .. sceneView.SelectedConstraints, .. sceneView.SelectedSides];
             UpdatePropertyHeading();
 
-            if (_gridSelection != null && selection.SequenceEqual(_gridSelection))
+            if (_gridSelection != null && selection.SequenceEqual(_gridSelection)
+                && (propertyGrid.SelectedObject is not RootProperties shown || shown.IsFor(_scene)))
             {
                 propertyGrid.Refresh();
                 return;
@@ -750,6 +759,7 @@ namespace VerletEditor
                     SceneConstraint { Type: SceneConstraintType.Motion } c => new MotionConstraintProperties(c, ScaleBodyOf, () => CurrentFrameOf(c), () => EnergyOf(c)),
                     SceneConstraint c => new ConstraintProperties(c, several),
                     SceneSide s => new SideProperties(s),
+                    _ when ReferenceEquals(o, SceneSelection.Root) => new RootProperties(_scene),
                     _ => o
                 })
                 .ToArray();

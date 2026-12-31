@@ -22,15 +22,18 @@ namespace VerletEditor
         private (Point last, Vector3 pivot) _held;
 
         /// <summary>
-        /// Vad en musrörelse med tangenterna ska göra: Shift vrider den yttersta Verleten med allt inuti, Alt vrider vyn, och annars
+        /// Vad en musrörelse med tangenterna ska göra: Shift ändrar de markerade Verletarnas radie eller, när ingen är markerad,
+        /// vrider den yttersta Verleten med allt inuti, Alt vrider alltid den yttersta, Alt + Shift vrider vyn, och annars
         /// vrids den om punkten är tom. På en Verlet eller en constraint händer inget, så att vyn inte vrids medan flera markeras med
-        /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift vyn.
+        /// Ctrl-klick. Har scenen ingen Verlet med något inuti vrider också Shift och Alt vyn. Alt med vänster knapp vrider vyn, se MouseDown.
         /// </summary>
         private bool BeginHold(Keys keys, Point at)
         {
             _turning = null;
+            _heldResize = null;
             if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet || _owner.Adding.Picking._pendingConstraint != null) return false;
-            if (keys == Keys.Shift) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
+            if (keys == Keys.Shift && _owner.Selection._selectedVerlets.Count > 0) return (_heldResize = BeginResize(at)) != null;
+            if (keys is Keys.Shift or Keys.Alt) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
             bool always = keys == Keys.Shift || ((keys & Keys.Alt) != 0 && (keys & Keys.Control) == 0);
             if (!always && _owner.HitTester.ObjectsAt(at).Count > 0) return false;
             _held = (at, RotationPivot());
@@ -39,6 +42,12 @@ namespace VerletEditor
 
         private void MoveHeld(Point at)
         {
+            if (_heldResize is { } resize)
+            {
+                _owner.Cursor = Cursors.SizeNWSE;
+                ResizeTo(resize, at);
+                return;
+            }
             _owner.Cursor = Cursors.SizeAll;
             Rotate(_held.last, at, _held.pivot);
             _held.last = at;
@@ -54,6 +63,7 @@ namespace VerletEditor
             float dx = to.X - from.X, dy = to.Y - from.Y;
             if (_turning is not { } target)
             {
+                RotationLine = (pivot, to);
                 _owner.Viewport.RotateBy(dx, dy, pivot);
                 return;
             }
@@ -72,9 +82,20 @@ namespace VerletEditor
             _owner.Invalidate();
         }
 
+        /// <summary>Medan musen vrider vyn: punkten som den vrids kring och var musen är, som ett streck ritas mellan. Annars null.</summary>
+        internal (Vector3 Pivot, Point Mouse)? RotationLine { get; private set; }
+
+        private void HideRotationLine()
+        {
+            if (RotationLine == null) return;
+            RotationLine = null;
+            _owner.Invalidate();
+        }
+
         private void EndRotate()
         {
             _turning = null;
+            HideRotationLine();
             _owner.Viewport.GrowToFit(); // rullningslisterna når allt även i den nya vinkeln
             if (!_turnChanged) return;
             _turnChanged = false;
@@ -84,6 +105,12 @@ namespace VerletEditor
         private void EndHold()
         {
             _owner.Cursor = Cursors.Default;
+            if (_heldResize != null)
+            {
+                _heldResize = null;
+                EndResize();
+                return;
+            }
             EndRotate();
         }
 
@@ -93,10 +120,13 @@ namespace VerletEditor
         private bool _dragMoved;
 
         /// <summary>
-        /// Pågående Shift + drag som ändrar en markerad Verlets radie: Verleten, dess radie och musens avstånd från
-        /// dess mitt, i vyns plan, när draget började.
+        /// En pågående ändring av radien med musen: Verletarna och deras radier när den började, de inre före dem de ligger i, och den
+        /// Verlet som musens avstånd räknas från, med avståndet från dess mitt, i vyns plan, när den började.
         /// </summary>
-        private (SceneVerlet verlet, float startRadius, float startDistance)? _resize;
+        private sealed record Resize(List<(SceneVerlet Verlet, float Radius)> Verlets, SceneVerlet Center, float Distance);
+
+        // Med vänster knapp, och utan knapp medan Shift hålls nere, se BeginHold.
+        private Resize? _resize, _heldResize;
 
         private bool _resizeChanged;
 
@@ -104,16 +134,23 @@ namespace VerletEditor
         // vanligt klick ger den vanliga radien.
         private bool _resizeAwaitsDrag;
 
-        /// <summary>Den minsta radie, i meter, som Shift + drag kan ge en Verlet. Radien måste vara större än 0.</summary>
+        /// <summary>Den minsta radie, i meter, som musen kan ge en Verlet. Radien måste vara större än 0.</summary>
         private const float MinimumResizeRadius = 0.001f;
 
         /// <summary>
-        /// Den Verlet som Shift + drag ändrar radien på: den markerade Verlet som klickades senast, eller, om ingen
-        /// sådan finns, den enda markerade Verleten. Null om ingen Verlet är markerad.
+        /// Börjar ändra radien på alla markerade Verlets som inte är låsta. Musens avstånd räknas från den som klickades senast.
+        /// Null om alla är låsta. Statusraden säger varför en låst inte ändras.
         /// </summary>
-        private SceneVerlet? ResizeTarget() =>
-            _owner.Selection._selected as SceneVerlet ??
-            (_owner.Selection._selectedVerlets.Count == 1 ? _owner.Selection._selectedVerlets[0] : null);
+        private Resize? BeginResize(Point at)
+        {
+            var selected = _owner.Selection._selectedVerlets;
+            var free = selected.Where(v => _owner.Locks.ResizeBlocked(v) == null).ToList();
+            if (selected.FirstOrDefault(v => !free.Contains(v)) is { } locked) _owner.SetStatusMessage(_owner.Locks.ResizeBlocked(locked)!);
+            if (free.Count == 0) return null;
+            var center = _owner.Selection._selected is SceneVerlet last && free.Contains(last) ? last : free[^1];
+            // En inre före den som den ligger i, som inte kan bli mindre än att den inre ryms.
+            return new Resize([.. free.OrderBy(v => _owner.Composites.DescendantsOf([v]).Count).Select(v => (v, v.Radius))], center, PlaneDistance(center, at));
+        }
 
         /// <summary>Musens avstånd, i meter i vyns plan, från en Verlets mitt.</summary>
         private float PlaneDistance(SceneVerlet verlet, Point at) =>
@@ -219,7 +256,7 @@ namespace VerletEditor
                 _drag = null;
                 _resizeChanged = false;
                 _mouseDownAt = e.Location;
-                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? (placed, 0f, 0f) : null;
+                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? new Resize([(placed, 0f)], placed, 0f) : null;
                 _resizeAwaitsDrag = _resize != null;
                 return;
             }
@@ -231,22 +268,17 @@ namespace VerletEditor
                 return;
             }
 
-            // Shift + drag med en markerad Verlet ändrar dess radie: dras musen utåt från mitten blir den större,
-            // inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkten ligger still, och
+            // Shift + drag ändrar de markerade Verletarnas radie, som Shift och musen utan knapp: dras musen utåt från mitten blir
+            // de större, inåt mindre, lika mycket som musens avstånd från mitten ändras. Mittpunkterna ligger still, och
             // markeringen ändras inte.
             _resize = null;
             _resizeChanged = false;
             _resizeAwaitsDrag = false;
-            if (shift && !ctrl && ResizeTarget() is { } target)
+            if (shift && !ctrl && _owner.Selection._selectedVerlets.Count > 0)
             {
-                if (_owner.Locks.ResizeBlocked(target) is { } locked)
-                {
-                    _owner.SetStatusMessage(locked);
-                    return;
-                }
                 _drag = null;
-                _resize = (target, target.Radius, PlaneDistance(target, e.Location));
-                _owner.Cursor = Cursors.SizeNWSE;
+                _resize = BeginResize(e.Location);
+                if (_resize != null) _owner.Cursor = Cursors.SizeNWSE;
                 return;
             }
 
@@ -368,29 +400,31 @@ namespace VerletEditor
             _owner.Selection.Selected = candidates.Count == 0 ? null : CycleClick(at, candidates, false, out _);
         }
 
-        /// <summary>Mitten av alla Verlets i scenen, som vyn vrids kring, så att scenen stannar kvar i bilden.</summary>
-        private Vector3 RotationPivot()
-        {
-            if (_owner.Scene is not { Verlets.Count: > 0 } scene) return Vector3.Zero;
-            Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-            foreach (var v in scene.Verlets)
-            {
-                min = Vector3.Min(min, v.Position - new Vector3(v.Radius));
-                max = Vector3.Max(max, v.Position + new Vector3(v.Radius));
-            }
-            return (min + max) / 2f;
-        }
+        /// <summary>
+        /// Punkten som vyn vrids kring: den markerade Verletens mitt, mitten av den minsta sfären runt dem om flera är markerade, och
+        /// annars mitten av Root, alltså hela scenen.
+        /// </summary>
+        private Vector3 RotationPivot() =>
+            _owner.Selection._selectedVerlets is { Count: > 0 } selected ? SceneRoot.Enclosing(selected).center
+            : _owner.Scene is { } scene ? SceneRoot.Of(scene).Position : Vector3.Zero;
 
-        /// <summary>Ändrar radien lika mycket som musens avstånd från mitten har ändrats sedan draget började.</summary>
-        private void ResizeTo((SceneVerlet verlet, float startRadius, float startDistance) resize, Point at)
+        /// <summary>Ändrar varje radie lika många meter som musens avstånd från mitten har ändrats sedan den började.</summary>
+        private void ResizeTo(Resize resize, Point at)
         {
-            float radius = MathF.Max(MinimumResizeRadius, resize.startRadius + PlaneDistance(resize.verlet, at) - resize.startDistance);
-            radius = _owner.Composites.AllowedRadius(resize.verlet, radius);
-            if (radius == resize.verlet.Radius) return;
-            if (!_resizeChanged) _owner.RaiseDragStarted();
-            // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
-            _owner.Composites.SetRadius(resize.verlet, radius);
-            _resizeChanged = true;
+            float change = PlaneDistance(resize.Center, at) - resize.Distance;
+            bool changed = false;
+            foreach (var (verlet, start) in resize.Verlets)
+            {
+                float wanted = MathF.Max(MinimumResizeRadius, start + change);
+                float radius = _owner.Composites.AllowedRadius(verlet, wanted);
+                if (radius > wanted) _owner.SetStatusMessage($"Verlet {verlet.Id} kan inte bli mindre än {radius:0.###} m, så att dess inre Verlets ryms.");
+                if (radius == verlet.Radius) continue;
+                if (!_resizeChanged) _owner.RaiseDragStarted();
+                // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
+                _owner.Composites.SetRadius(verlet, radius);
+                _resizeChanged = changed = true;
+            }
+            if (!changed) return;
             _owner.Invalidate();
             _owner.RaiseSelectionChanged(EventArgs.Empty); // så att radien i panelen och egenskapsfönstret följer med
         }
@@ -410,8 +444,10 @@ namespace VerletEditor
 
             if (_rotate is { } rotate)
             {
-                if ((e.Button & MouseButtons.Left) == 0) { _rotate = null; return; }
+                if ((e.Button & MouseButtons.Left) == 0) { _rotate = null; HideRotationLine(); return; }
                 if (!_rotated && SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
+                // Klicket kan ha ändrat markeringen, som på ett constraint-streck, och därmed vad vyn vrids kring.
+                if (!_rotated) rotate.pivot = RotationPivot();
                 _rotated = true;
                 _owner.Cursor = Cursors.SizeAll;
                 Rotate(rotate.last, e.Location, rotate.pivot);

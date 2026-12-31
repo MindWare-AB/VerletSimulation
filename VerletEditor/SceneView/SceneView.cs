@@ -594,10 +594,10 @@ namespace VerletEditor
         internal SceneFacing Facing { get; } = new();
 
         /// <inheritdoc cref="SceneEditing.MoveIntoProblem"/>
-        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet target) => Editing.MoveIntoProblem(verlet, target);
+        public string? MoveIntoProblem(SceneVerlet verlet, SceneVerlet? target) => Editing.MoveIntoProblem(verlet, target);
 
         /// <inheritdoc cref="SceneEditing.MoveInto"/>
-        public string? MoveInto(SceneVerlet verlet, SceneVerlet target) => Editing.MoveInto(verlet, target);
+        public string? MoveInto(SceneVerlet verlet, SceneVerlet? target) => Editing.MoveInto(verlet, target);
 
         /// <inheritdoc cref="SceneEditing.CanPaste"/>
         [Browsable(false)]

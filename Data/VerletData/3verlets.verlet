@@ -1,0 +1,93 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1,
+    "halfExtent": 5,
+    "centerX": 0,
+    "centerY": 0,
+    "yaw": 0,
+    "pitch": 0
+  },
+  "verlets": [
+    {
+      "id": 5,
+      "x": -0.5477131,
+      "y": 0.8554491,
+      "z": 0,
+      "radius": 4.0361886,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 4,
+      "x": -0.5477131,
+      "y": 0.8554491,
+      "z": 0,
+      "radius": 4.0361886,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 5
+    },
+    {
+      "id": 3,
+      "x": 1.5225587,
+      "y": 1.7165161,
+      "z": -0.13087925,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 2,
+      "x": 0.19634175,
+      "y": -0.88107896,
+      "z": 0.692453,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    },
+    {
+      "id": 1,
+      "x": -2.5245934,
+      "y": 1.051779,
+      "z": -0.24316402,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 4
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "type": "inside",
+      "a": 3,
+      "b": 4
+    },
+    {
+      "id": 2,
+      "type": "inside",
+      "a": 2,
+      "b": 4
+    },
+    {
+      "id": 3,
+      "type": "inside",
+      "a": 1,
+      "b": 4
+    },
+    {
+      "type": "inside",
+      "a": 4,
+      "b": 5
+    }
+  ]
+}

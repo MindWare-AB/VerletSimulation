@@ -53,8 +53,7 @@ namespace VerletEditor
                     DrawRing(g, v, width * 1.5f, overContents: true);
             }
 
-            // Scenens egen ring, runt alla Verlets på översta nivån, ritas inte: den är ingen Verlet i den öppna
-            // scenen, utan läggs bara till i filen när scenen sparas (SceneRoot.SaveWithRoot). Ritad såg den ut som
+            // Scenens egen Verlet, Root (SceneRoot.Of), runt alla Verlets på översta nivån, ritas inte. Ritad såg den ut som
             // en Verlet som omslöt Verlets som inte hör ihop, t.ex. en fristående Verlet och en importerad kropp.
 
             // Constraints ritas ovanpå, alla som ett heldraget streck mellan mittpunkterna i typens färg, även inuti, som
@@ -99,6 +98,16 @@ namespace VerletEditor
 
             // Hastighetspilarna sist, ovanpå allt annat: Verlets, constraints, markeringen och ringen ovan.
             DrawVelocities(g, composites, width);
+
+            // Medan vyn vrids: ett svart streck från punkten som den vrids kring till muspekaren.
+            if (_owner.Input.RotationLine is { } line)
+            {
+                var pivot = _owner.Viewport.ToScreen(line.Pivot);
+                float dot = 2f * width;
+                using var pen = new Pen(Color.Black, width);
+                g.DrawLine(pen, pivot, line.Mouse);
+                g.FillEllipse(Brushes.Black, pivot.X - dot, pivot.Y - dot, 2 * dot, 2 * dot);
+            }
         }
 
         /// <summary>

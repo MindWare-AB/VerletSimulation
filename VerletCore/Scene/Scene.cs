@@ -30,6 +30,14 @@ namespace VerletCore
         public List<SceneVerlet> Verlets { get; set; } = new();
         public List<SceneConstraint> Constraints { get; set; } = new();
 
+        /// <summary>
+        /// Scenens översta nivå: en Verlet som omsluter alla andra, och som skrivs till filen när scenen sparas. Den är inte med i
+        /// <see cref="Verlets"/>, så den ritas inte, simuleras inte och går inte att ändra. Läs den med <see cref="SceneRoot.Of"/>, som
+        /// först räknar om den efter innehållet.
+        /// </summary>
+        [JsonIgnore]
+        internal SceneVerlet Root { get; } = new() { Color = SceneRoot.CompositeColor };
+
         /// <summary>Ytorna mellan Verlets. I filen finns de bara om det finns några, se <see cref="SavedSides"/>.</summary>
         [JsonIgnore]
         public List<SceneSide> Sides { get; set; } = new();
