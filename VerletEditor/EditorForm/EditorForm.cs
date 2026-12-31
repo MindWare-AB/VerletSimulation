@@ -6,7 +6,7 @@ namespace VerletEditor
     /// </summary>
     public partial class EditorForm : Form
     {
-        /// <summary>Fler constraints än så av en typ ritas inte från start, eftersom de bara blir ett nystan.</summary>
+        /// <summary>Fler constraints än så av en typ ritas inte från start, eftersom de bara blir ett nystan. De med en textur räknas inte, som en gubbes armar och ben.</summary>
         private const int MaxShownPerType = 200;
 
         private Scene _scene = new();
@@ -276,7 +276,7 @@ namespace VerletEditor
             _updatingControls = true;
             // Bara fasta avstånd visas från start; de andra, och volymerna själva, när man väljer det.
             foreach (var show in ShowTypeItems())
-                show.Checked = show == showDistanceMenuItem && scene.Constraints.Count(c => c.Type == SceneConstraintType.Distance) <= MaxShownPerType;
+                show.Checked = show == showDistanceMenuItem && scene.Constraints.Count(c => c is { Type: SceneConstraintType.Distance, Texture: null }) <= MaxShownPerType;
             _updatingControls = false;
             UpdateVisibleTypes();
 

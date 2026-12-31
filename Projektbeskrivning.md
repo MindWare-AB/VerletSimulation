@@ -287,7 +287,7 @@ Data/
     MotionData/              07.asf, 07_01.amc
     VerletEditor/            Colors.verlet, Kub.verlet, Kvadrat.verlet
         Ball/                Ball, BallBowl, FootBall, FootBallBowl, Surface och Volume (verlet)
-        Body/                BodyBowl, DressedBowl, DressedBowl1, DressedBowl2, DressedBowl3 och Human (verlet)
+        Body/                BodyBowl, DressedBowl, DressedBowl1, DressedBowl2, DressedBowl3, DressedBowl4, DressedBowl5 och Human (verlet)
     VerletSimulation/        BallBowl, BodyBowl och FootBallBowl (scen)
     TextureData/             skin_human_pale-1024.png, !skin_human_warm-1024.png,
                              !skin_joint-1024.png, brown_leather_albedo_1k.jpg,
@@ -405,6 +405,7 @@ En yta (Surface) och en volym (Volume), båda SceneFigure, är till för att lä
 - **En lättare påklädd gubbe** finns i DressedBowl1.verlet. Västen är 20 Surfaces mellan bara 8 egna Verlets, fyra vid axlarna och fyra vid höfterna, med gubbens egna axlar och höfter som hörn i sidorna. De hålls av 32 fasta avstånd i stället för 78, och var högst 4 cm ur läge under 30 sekunders gång. Bröstet är rakt i stället för välvt. En bild tar ungefär 25 % längre tid att räkna än i BodyBowl.
 - **Plattare mark** finns i DressedBowl2.verlet, som är DressedBowl1 med en skål som har radien 100 m i stället för 10 m. Skålens botten ligger kvar på samma höjd, och gubben är sänkt så att han står på den. På plan mark snurrar gubben runt sig själv, eftersom inget håller hans riktning, och redan i de mindre skålarna vinglar han därför omkring nära den blå Verleten i stället för att gå runt den. En vinkel mellan den blå Verleten, hans högra höft och hans vänstra höft, minst 156 grader, håller därför höger sida mot den blå, så att han går längs en cirkel. Han går då ett varv på ungefär 14 sekunder, cirka 3 m från dess mitt, och höll sig där i tio varv. En vinkel syns inte i 3D.
 - **Klick på gubben** provas med DressedBowl3.verlet, som är en kopia av DressedBowl2: medan testet går stänger ett klick av hans rörelse, så att han faller ihop. Vinkeln mot den blå Verleten släpper då också, annars höll den honom hängande i höfterna. Alla vinklar mellan hans egna leder är kvar. Reset View (F7) ställer tillbaka honom, och nästa Iterate går som den första.
+- **Tjugo gubbar som krockar** finns i DressedBowl4.verlet: gubben från DressedBowl3 i tjugo exemplar, tio i en cirkel 3,2 m från den blå Verletens mitt och tio i en cirkel 4,6 m från den. De yttre är vända åt andra hållet och har vänster sida mot den blå (vinkelns led och B, höfterna, har bytt plats), så att cirklarna går mot varandra. Går alla åt samma håll möts de nästan aldrig. Varje gubbe har sin egen rörelse i filen, som därför är 5 MB. Ett steg på 1/60 sekund tar ungefär 80 ms att räkna när de trängs, så scenen går långsammare än i verkligheten. DressedBowl5.verlet är samma scen med tio gubbar, fem åt varje håll, som tar ungefär hälften så lång tid att räkna. Armarna och benen syns med sin textur direkt: View > Show Distance är avbockad från start i en scen med fler än 200 Distance, men de som har en textur räknas inte längre dit (EditorForm.MaxShownPerType).
 - **Det som kostar** är varken texturerna eller avstånden, utan den omslutande Verleten runt gubben: TestCollisions.FollowChildren räknar ut den minsta sfären runt alla hans Verlets (SceneRoot.Enclosing) i varje varv, 80 gånger per bild. Det är ungefär hälften av räknetiden också för en gubbe utan kläder, och ökar med antalet Verlets i honom.
 - **Simuleringen påverkas inte** av dem i sig. Verlets krockar inte med en Surface eller en Volume om de inte har en constraint mot den, och en Volume håller inte sin form av sig själv; det gör fasta avstånd mellan hörnen.
 - **När en Verlet tas bort** försvinner de ytor och volymer den är hörn i. Vid Duplicate, Copy, Paste, Add..., Import och SceneTools.Copy följer de med om alla hörnen gör det.
@@ -617,7 +618,7 @@ Panelen till höger om vyn visar och ändrar egenskaperna för det som är marke
 - **En markerad constraint:** typen, som kan ändras, vilka Verlets den gäller och, för fast avstånd, avståndet. Editorn vägrar ändra typen om resultatet inte går ihop, till exempel inuti för en Verlet som är större än den andra.
 - **Inget markerat:** radie, massa, färg och fast för nästa nya Verlet. När en Verlet ändras får nästa nya samma egenskaper.
 
-Överst i panelen väljs vyn, och under **Visa constraints** vilka typer av constraints som ritas. Det markerades constraints ritas alltid. Inuti, utanför och vinklar är dolda från start. Fast avstånd döljs från start om scenen har fler än 200, eftersom linjerna annars bara blir ett nystan.
+Överst i panelen väljs vyn, och under **Visa constraints** vilka typer av constraints som ritas. Det markerades constraints ritas alltid. Inuti, utanför och vinklar är dolda från start. Fast avstånd döljs från start om scenen har fler än 200 utan textur, eftersom linjerna annars bara blir ett nystan.
 
 ### Egenskapsfönstret
 
