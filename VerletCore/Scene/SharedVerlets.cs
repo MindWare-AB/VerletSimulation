@@ -114,7 +114,7 @@ namespace VerletCore
         // Var de ligger jämförs inte: det bestäms av scenen, och de fasta avstånden håller ihop formen.
         private static bool Differs(SceneVerlet a, SceneVerlet b) =>
             MathF.Abs(a.Radius - b.Radius) > Tolerance || a.Mass != b.Mass || a.Color.ToArgb() != b.Color.ToArgb() || a.Pinned != b.Pinned
-            || a.Texture != b.Texture || a.TextureScale != b.TextureScale || a.Transparent != b.Transparent;
+            || a.Texture != b.Texture || a.TextureScale != b.TextureScale || a.Friction != b.Friction || a.Transparent != b.Transparent;
 
         private static void Replace(Part part, Part model)
         {
@@ -141,7 +141,7 @@ namespace VerletCore
             {
                 var (to, from) = (target[i], model.Verlets[i]);
                 (to.Radius, to.Mass, to.Color, to.Pinned) = (from.Radius, from.Mass, from.Color, from.Pinned);
-                (to.Texture, to.TextureScale, to.Transparent) = (from.Texture, from.TextureScale, from.Transparent);
+                (to.Texture, to.TextureScale, to.Friction, to.Transparent) = (from.Texture, from.TextureScale, from.Friction, from.Transparent);
                 if (i == 0) continue;
                 to.Parent = newIds[from.Parent!.Value];
                 to.Position = outer.Position + Vector3.Transform(from.Position - model.Outer.Position, turn);

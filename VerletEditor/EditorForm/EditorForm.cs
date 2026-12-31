@@ -73,12 +73,13 @@ namespace VerletEditor
             showGrid2DMenuItem.CheckedChanged += (_, _) => sceneView.ShowPlaneGrid = showGrid2DMenuItem.Checked;
             showGridMenuItem.CheckedChanged += (_, _) => sceneView.ShowSphereGrids = showGridMenuItem.Checked;
             showDirectionMenuItem.CheckedChanged += (_, _) => sceneView.ShowDirection = showDirectionMenuItem.Checked;
-            showDistanceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showAngleMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showSurfaceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showVolumeMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            // Raderna för varje sorts constraint i View, Constraint > Add och Constraint > Select, se MenuRows.
+            foreach (var show in ShowTypeItems()) show.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            foreach (var (type, _, add, select) in MenuRows())
+            {
+                if (add != null) add.Click += (_, _) => sceneView.AddConstraint(type);
+                select.Click += (_, _) => sceneView.SelectAllConstraints(type); // alla av sorten inom den markerade Verleten
+            }
             hScrollBar.ValueChanged += (_, _) => ApplyScroll();
             vScrollBar.ValueChanged += (_, _) => ApplyScroll();
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
@@ -112,21 +113,12 @@ namespace VerletEditor
             deselectAllConstraintsMenuItem.Click += (_, _) => sceneView.DeselectAllConstraints();
             selectAllVerletsMenuItem.Click += (_, _) => sceneView.SelectAllVerlets();
             selectAllConstraintsMenuItem.Click += (_, _) => sceneView.SelectAllConstraints();
-            // Constraint > Select: alla constraints av en typ inom den markerade Verleten.
-            foreach (var (item, type) in SelectTypeItems()) item.Click += (_, _) => sceneView.SelectAllConstraints(type);
             iterateConstraintsMenuItem.Click += (_, _) => sceneView.IterateConstraints();
             iterateSettingsMenuItem.Click += (_, _) => ChangeIterateSettings();
             sceneView.IterationFailed += (_, message) =>
                 MessageBox.Show(this, message, "Iterate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ConstraintAdded += (_, type) => ShowType(type);
             sceneView.FigureAdded += (_, figure) => { if (figure.IsVolume) showVolumeMenuItem.Checked = true; };
-            addDistanceMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Distance);
-            addInsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Inside);
-            addOutsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Outside);
-            addAngleMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Angle);
-            addSurfaceConstraintMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Surface);
-            addVolumeInsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.VolumeInside);
-            addVolumeOutsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.VolumeOutside);
             removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true, surfaces: false, volumes: false);
             addSurfaceMenuItem.Click += (_, _) => sceneView.AddFigure(volume: false);
             removeSurfaceMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: false, surfaces: true, volumes: false);
@@ -282,12 +274,9 @@ namespace VerletEditor
 
             // Väldigt många constraints av en typ (t.ex. utanför mellan alla par i en öppnad scen) döljs från start.
             _updatingControls = true;
-            showDistanceMenuItem.Checked = Count(SceneConstraintType.Distance) <= MaxShownPerType;
-            showInsideMenuItem.Checked = false; // inuti, utanför och vinklar visas bara när man väljer det
-            showOutsideMenuItem.Checked = false;
-            showAngleMenuItem.Checked = false;
-            showSurfaceMenuItem.Checked = false;
-            showVolumeMenuItem.Checked = false; // volymerna själva och strecken mot dem
+            // Bara fasta avstånd visas från start; de andra, och volymerna själva, när man väljer det.
+            foreach (var show in ShowTypeItems())
+                show.Checked = show == showDistanceMenuItem && scene.Constraints.Count(c => c.Type == SceneConstraintType.Distance) <= MaxShownPerType;
             _updatingControls = false;
             UpdateVisibleTypes();
 
@@ -301,8 +290,6 @@ namespace VerletEditor
             ClearViewUndo(); // den förra scenens vyer går inte att ångra till
             UpdatePanel();
             UpdateTitleAndStatus();
-
-            int Count(SceneConstraintType type) => scene.Constraints.Count(c => c.Type == type);
         }
 
         private void OnSceneChanged(object? sender, EventArgs e)
@@ -315,17 +302,7 @@ namespace VerletEditor
         /// <summary>Bockar i View > Show för typen, så att en constraint som just har lagts till syns. Är den redan ikryssad händer inget.</summary>
         private void ShowType(SceneConstraintType type)
         {
-            var item = type switch
-            {
-                SceneConstraintType.Distance => showDistanceMenuItem,
-                SceneConstraintType.Inside => showInsideMenuItem,
-                SceneConstraintType.Outside => showOutsideMenuItem,
-                SceneConstraintType.Angle => showAngleMenuItem,
-                SceneConstraintType.Surface => showSurfaceMenuItem,
-                SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside => showVolumeMenuItem,
-                _ => null
-            };
-            if (item != null) item.Checked = true;
+            if (MenuRows().First(r => r.type == type).show is { } item) item.Checked = true;
         }
 
         private void UpdateVisibleTypes()
@@ -333,12 +310,7 @@ namespace VerletEditor
             if (_updatingControls) return;
             var visible = sceneView.VisibleConstraintTypes;
             visible.Clear();
-            if (showDistanceMenuItem.Checked) visible.Add(SceneConstraintType.Distance);
-            if (showInsideMenuItem.Checked) visible.Add(SceneConstraintType.Inside);
-            if (showOutsideMenuItem.Checked) visible.Add(SceneConstraintType.Outside);
-            if (showAngleMenuItem.Checked) visible.Add(SceneConstraintType.Angle);
-            if (showSurfaceMenuItem.Checked) visible.Add(SceneConstraintType.Surface);
-            if (showVolumeMenuItem.Checked) visible.UnionWith([SceneConstraintType.VolumeInside, SceneConstraintType.VolumeOutside]);
+            visible.UnionWith(MenuRows().Where(r => r.show is { Checked: true }).Select(r => r.type));
             sceneView.ShowVolumes = showVolumeMenuItem.Checked;
             sceneView.Invalidate();
         }
@@ -677,15 +649,24 @@ namespace VerletEditor
             _statusBar.ShowText(_scene, sceneView.StatusMessage);
         }
 
-        /// <summary>Raderna för typerna i Constraint > Select, efter All.</summary>
-        private (ToolStripMenuItem item, SceneConstraintType type)[] SelectTypeItems() =>
+        /// <summary>
+        /// Menyraderna för varje sorts constraint: View > Show, Constraint > Add och Constraint > Select. De två för volymer delar Show Volume, som
+        /// också visar volymerna själva. En rörelse importeras i stället och har inget val i View. Namn och färger står i <see cref="ConstraintKind"/>.
+        /// </summary>
+        private (SceneConstraintType type, ToolStripMenuItem? show, ToolStripMenuItem? add, ToolStripMenuItem select)[] MenuRows() =>
         [
-            (selectDistanceMenuItem, SceneConstraintType.Distance), (selectInsideMenuItem, SceneConstraintType.Inside),
-            (selectOutsideMenuItem, SceneConstraintType.Outside), (selectAngleMenuItem, SceneConstraintType.Angle),
-            (selectSurfaceConstraintMenuItem, SceneConstraintType.Surface),
-            (selectVolumeInsideMenuItem, SceneConstraintType.VolumeInside), (selectVolumeOutsideMenuItem, SceneConstraintType.VolumeOutside),
-            (selectMotionMenuItem, SceneConstraintType.Motion)
+            (SceneConstraintType.Distance, showDistanceMenuItem, addDistanceMenuItem, selectDistanceMenuItem),
+            (SceneConstraintType.Inside, showInsideMenuItem, addInsideMenuItem, selectInsideMenuItem),
+            (SceneConstraintType.Outside, showOutsideMenuItem, addOutsideMenuItem, selectOutsideMenuItem),
+            (SceneConstraintType.Angle, showAngleMenuItem, addAngleMenuItem, selectAngleMenuItem),
+            (SceneConstraintType.Surface, showSurfaceMenuItem, addSurfaceConstraintMenuItem, selectSurfaceConstraintMenuItem),
+            (SceneConstraintType.VolumeInside, showVolumeMenuItem, addVolumeInsideMenuItem, selectVolumeInsideMenuItem),
+            (SceneConstraintType.VolumeOutside, showVolumeMenuItem, addVolumeOutsideMenuItem, selectVolumeOutsideMenuItem),
+            (SceneConstraintType.Motion, null, null, selectMotionMenuItem)
         ];
+
+        /// <summary>Raderna i View > Show för constraints, var och en en gång.</summary>
+        private IEnumerable<ToolStripMenuItem> ShowTypeItems() => MenuRows().Select(r => r.show).OfType<ToolStripMenuItem>().Distinct();
 
         /// <summary>Remove går bara att välja när en Verlet respektive en constraint är markerad.</summary>
         private void UpdateMenus()
@@ -710,7 +691,7 @@ namespace VerletEditor
             // En typ går att välja när den finns inom den markerade Verleten.
             selectConstraintsMenuItem.Enabled = selectWithin;
             var typesWithin = sceneView.ConstraintsWithinSelected().Select(c => c.Type).ToHashSet();
-            foreach (var (item, type) in SelectTypeItems()) item.Enabled = typesWithin.Contains(type);
+            foreach (var (type, _, _, select) in MenuRows()) select.Enabled = typesWithin.Contains(type);
             renumberVerletsMenuItem.Enabled = _scene.Verlets.Count > 0;
             renumberConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
             iterateConstraintsMenuItem.Enabled = _scene.Constraints.Count > 0;
@@ -741,17 +722,7 @@ namespace VerletEditor
         // ---- Egenskapsfönstret ----
 
         /// <summary>Rubriken för en constrainttyp överst i egenskapsfönstret, med samma namn som i menyerna.</summary>
-        private static string HeadingOf(SceneConstraintType type) => type switch
-        {
-            SceneConstraintType.Distance => "Fixed",
-            SceneConstraintType.Inside => "Inside",
-            SceneConstraintType.Outside => "Outside",
-            SceneConstraintType.Angle => "Angle",
-            SceneConstraintType.Surface => "Constraint Surface",
-            SceneConstraintType.VolumeInside => "Volume Inside",
-            SceneConstraintType.VolumeOutside => "Volume Outside",
-            _ => "Motion"
-        };
+        private static string HeadingOf(SceneConstraintType type) => ConstraintKind.Of(type).Heading;
 
         /// <summary>
         /// Rubriken överst i egenskapsfönstret. För Verlets "Verlet" och id, t.ex. "Verlet 12", eller hur många när de
@@ -858,6 +829,9 @@ namespace VerletEditor
                 return;
             }
             if (_gridSelection is { Length: > 0 }) MarkDirty();
+            // En volym som får en bild ska synas även när den inte längre är markerad, som en som läggs till.
+            if (e.ChangedItem?.PropertyDescriptor?.Name == nameof(FigureProperties.Texture) && sceneView.SelectedFigures.Any(f => f.IsVolume && f.Texture != null))
+                showVolumeMenuItem.Checked = true;
             sceneView.OnEdited();
             UpdatePanel();
         }

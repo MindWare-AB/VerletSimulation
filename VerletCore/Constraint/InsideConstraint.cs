@@ -46,7 +46,9 @@ namespace VerletCore
             if (missing > 0f) A.PreviousPosition += outward * missing;
         }
 
-        public override void Solve()
+        public override float Error => MathF.Max(0f, Vector3.Distance(A.Position, B.Position) + A.Radius - B.Radius);
+
+        protected override void Move()
         {
             float maxDistance = Outer.Radius - Inner.Radius;
             // Snabbt test utan kvadratrot: redan innanför, inget att göra.
@@ -55,6 +57,7 @@ namespace VerletCore
             _touched = true;
             var (normal, distance) = Separation();
             ApplyCorrection(normal, maxDistance - distance); // negativt: dra ihop
+            Rub(normal, distance - maxDistance, normal * -Inner.Radius, normal * -Outer.Radius); // de möts på andra sidan om Inner
         }
     }
 }

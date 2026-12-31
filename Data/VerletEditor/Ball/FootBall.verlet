@@ -3,29 +3,29 @@
   "camera": {
     "view": "side",
     "zoom": 1,
-    "halfExtent": 8.283857,
-    "centerX": -0.0073344684,
-    "centerY": 0.0035565454,
-    "yaw": 1.5119962,
-    "pitch": -1.0639964
+    "halfExtent": 5,
+    "centerX": 0,
+    "centerY": 0,
+    "yaw": 0,
+    "pitch": 0
   },
   "verlets": [
     {
       "id": 5,
-      "x": 0,
+      "x": 1.1920929E-07,
       "y": 0,
       "z": 0,
-      "radius": 0.8618802,
+      "radius": 0.8618803,
       "mass": 3,
       "color": "#BEC8E1",
       "pinned": false
     },
     {
       "id": 1,
-      "x": 0,
+      "x": 1.1920929E-07,
       "y": 0,
       "z": 0,
-      "radius": 0.8618802,
+      "radius": 0.8618803,
       "mass": 3,
       "color": "#4696E6",
       "pinned": false,

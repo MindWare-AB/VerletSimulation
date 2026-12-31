@@ -6,11 +6,11 @@ namespace VerletEditor
     {
         private readonly SceneVerlet _verlet;
 
-        // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs. Utan textur finns inget att skala.
+        // En fäst Verlet är oändligt tung i fysiken (Verlet.InverseMass är 0), så dess massa används inte och döljs. Utan textur finns inget att skala, och ingen friktion.
         protected override bool IsShown(string propertyName) => propertyName switch
         {
             nameof(Mass) => !_verlet.Pinned,
-            nameof(TextureScale) => _verlet.Texture != null,
+            nameof(TextureScale) or nameof(Friction) => _verlet.Texture != null,
             nameof(SharedFrom) => _verlet.SharedFrom != null,
             _ => true
         };
@@ -76,7 +76,7 @@ namespace VerletEditor
         }
 
         [Category("Texture"), DisplayName("Texture"), DefaultValue(null), RefreshProperties(RefreshProperties.All)] // Transparent kan ändras
-        [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. Påverkar inte simuleringen.")]
+        [Description("Bilden som klotet ritas med i 3D (View > Show 3D). Välj en i listan, eller en egen fil med Välj fil…. Ingen ger den vanliga färgen. Bilden läggs runt klotet med överkanten uppåt. En Verlet med textur har friktion i simuleringen, se Friction.")]
         [Editor(typeof(TextureFileEditor), typeof(System.Drawing.Design.UITypeEditor))]
         public string? Texture
         {
@@ -86,7 +86,7 @@ namespace VerletEditor
                 bool had = _verlet.Texture != null;
                 _verlet.Texture = TextureFileEditor.Check(value);
                 // En ny textur får den skala som passar. Byts bilden behålls skalan, och utan bild finns ingen.
-                if (_verlet.Texture == null) _verlet.TextureScale = null;
+                if (_verlet.Texture == null) (_verlet.TextureScale, _verlet.Friction) = (null, null);
                 else if (!had) TextureScale = FittingScale;
             }
         }
@@ -104,6 +104,18 @@ namespace VerletEditor
 
         private bool ShouldSerializeTextureScale() => TextureScale != FittingScale; // fet stil i egenskapsfönstret
         private void ResetTextureScale() => TextureScale = FittingScale;
+
+        [Category("Texture"), DisplayName("Friction")]
+        [Description("Friktionen i simuleringen mot allt som Verleten, eller det som ligger inuti den, rör vid: 0 är ingen, som för Verletar utan textur, 0,5 är som en fotboll och 1 är mycket. En ensam boll rullar av den, och flera som sitter ihop bromsas och tumlar. Rör två vid varandra gäller den största. Visas när Verleten har en textur.")]
+        public float Friction
+        {
+            get => _verlet.UsedFriction;
+            set => _verlet.Friction = !(value >= 0f && float.IsFinite(value)) ? throw new ArgumentOutOfRangeException(nameof(value), "Friction måste vara 0 eller större.")
+                : value == VerletCore.Friction.Textured ? null : value; // grundvärdet sparas inte
+        }
+
+        private bool ShouldSerializeFriction() => _verlet.Friction != null; // fet stil och Reset i egenskapsfönstret
+        private void ResetFriction() => _verlet.Friction = null;
 
         [Category("Texture"), DisplayName("Transparent")]
         [Description("Om det som ligger inuti Verleten syns i 3D (View > Show 3D). False döljer det, och då går det inte heller att klicka på där. Från början False när Verleten har en textur och True när den inte har det. I 2D syns alltid allt. Påverkar inte simuleringen.")]

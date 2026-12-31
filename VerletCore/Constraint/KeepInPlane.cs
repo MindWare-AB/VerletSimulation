@@ -26,7 +26,7 @@ namespace VerletCore
             Z = z;
         }
 
-        public override void Solve()
+        protected override void Move()
         {
             foreach (var v in Verlets)
             {

@@ -115,6 +115,13 @@ namespace VerletCore
         }
 
         /// <summary>
+        /// Vridningen i scenen som får ett objekt att se ut att vridas precis som när kameran i stället vrids så här mycket, i radianer, medan den
+        /// står still. Till skillnad från <see cref="Pitch"/> har den ingen gräns.
+        /// </summary>
+        public Quaternion TurnBy(float yaw, float pitch) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(
+            Matrix4x4.CreateRotationY(-(Yaw + yaw)) * Matrix4x4.CreateRotationX(Pitch + pitch) * Matrix4x4.Transpose(ScreenAxes)));
+
+        /// <summary>
         /// Strålen genom en punkt på skärmen: startpunkt och normerad riktning. Alla strålar är parallella med blickriktningen
         /// och börjar <see cref="RayStart"/> meter framför målet, så att allt som syns ligger framför startpunkten.
         /// </summary>

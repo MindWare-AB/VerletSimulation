@@ -37,7 +37,7 @@ public class SimulationForm : Form
     // Scenen som den var när simuleringen startade, som Reset ställer tillbaka, eller null om den inte har gått.
     private string? _beforeIterate;
 
-    // Hur scenen var vriden med Shift när den visades, som Reset också ställer tillbaka.
+    // Hur scenen var vriden med Shift eller Alt när den visades, som Reset också ställer tillbaka.
     private SceneTurn.State _shownTurn = SceneTurn.State.None;
 
     // Skriptet som senast kördes på den öppna scenen, och som får klicken i vyn, eller null.
@@ -115,6 +115,7 @@ public class SimulationForm : Form
         _vScroll.ValueChanged += (_, _) => ApplyScroll();
         _view.RayClicked += OnRayClicked;
         _view.Turning += OnTurning;
+        _view.TurnCancelled += OnTurnCancelled;
         _timer.Tick += (_, _) => Step();
         FormClosing += (_, e) =>
         {
@@ -362,13 +363,24 @@ public class SimulationForm : Form
         }
     }
 
-    /// <summary>Shift och musen vrider den yttersta Verleten. Reset (F7) går tillbaka, även om simuleringen inte har startat.</summary>
+    /// <summary>Shift eller Alt och musen vrider den yttersta Verleten. Reset (F7) går tillbaka, även om simuleringen inte har startat.</summary>
     private void OnTurning(SceneVerlet outer)
     {
+        _beforeTurning = (_beforeIterate, _changed);
         _beforeIterate ??= _scene.ToJson();
         _changed = true;
         UpdateWindow($"Verlet {outer.Id} vrids med allt inuti. Reset (F7) ställer tillbaka den." +
                      (_timer.Enabled ? "" : " Iterate (F5) låter allt falla mot den nya lägsta punkten."));
+    }
+
+    // Det som Reset gick tillbaka till, och om scenen var ändrad, innan musen började vrida.
+    private (string? BeforeIterate, bool Changed) _beforeTurning;
+
+    /// <summary>Esc avbröt vridningen. Står allt som innan finns inget nytt att spara eller att gå tillbaka från.</summary>
+    private void OnTurnCancelled(bool still)
+    {
+        if (still) (_beforeIterate, _changed) = _beforeTurning;
+        UpdateWindow("Vridningen avbröts med Esc, och allt är som innan musen flyttades.");
     }
 
     // ---- Simulation ----

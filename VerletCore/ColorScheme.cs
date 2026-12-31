@@ -5,7 +5,7 @@ namespace VerletCore
     /// <summary>
     /// Alla färger som Verlets och constraints ritas med, på ett enda ställe: exakta, rena färger, helt ogenomskinliga,
     /// utan blandning eller nyanser, utom ringen runt en Verlet, som får en nyans av blått efter djupet. VerletEditor ritar bara med dem, utan kantutjämning, och simuleringens vy tar
-    /// constraint-färgerna härifrån via <see cref="ConstraintStyle"/>. Ändra en färg här, inte där den används.
+    /// constraint-färgerna härifrån. Vilken sort som har vilken färg står i <see cref="ConstraintKind"/>. Ändra en färg här, inte där den används.
     /// </summary>
     public static class ColorScheme
     {
@@ -89,17 +89,6 @@ namespace VerletCore
         public static readonly Color Bowl3D = Color.FromArgb(205, 208, 215);
 
         /// <summary>Färgen för en typ av constraint.</summary>
-        public static Color ColorOf(SceneConstraintType type) => type switch
-        {
-            SceneConstraintType.Distance => Distance,
-            SceneConstraintType.Outside => Outside,
-            SceneConstraintType.Inside => Inside,
-            SceneConstraintType.Angle => Angle,
-            SceneConstraintType.Surface => Surface,
-            SceneConstraintType.VolumeInside => VolumeInside,
-            SceneConstraintType.VolumeOutside => VolumeOutside,
-            SceneConstraintType.Motion => Motion,
-            _ => Distance
-        };
+        public static Color ColorOf(SceneConstraintType type) => ConstraintKind.Of(type).Color;
     }
 }

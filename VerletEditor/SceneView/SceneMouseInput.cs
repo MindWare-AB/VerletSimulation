@@ -33,6 +33,7 @@ namespace VerletEditor
             _turning = null;
             _turningSelected = null;
             _heldResize = null;
+            RememberStart();
             if (_owner.Scene == null || _owner.Adding.Placement._placingVerlet) return false;
             if (keys == Keys.Shift && HasSize) return (_heldResize = BeginResize(at)) != null;
             if (keys == Keys.Shift) _turning = SceneTurn.At(new EditorScene3D(_owner), at);
@@ -119,8 +120,12 @@ namespace VerletEditor
         /// <summary>Vrider dessa Verlets runt <paramref name="center"/>, i testet om det går och annars i scenen.</summary>
         private void TurnContents(HashSet<int> contents, Vector3 center, Quaternion turn, bool keep)
         {
-            if (_owner.TurnInTest(contents, center, turn)) return;
-            if (!_turnChanged) _owner.RaiseDragStarted();
+            if (_owner.TurnInTest(contents, center, turn))
+            {
+                _turnedInTest = (contents, Quaternion.Normalize(turn * (_turnedInTest?.Turn ?? Quaternion.Identity)));
+                return;
+            }
+            if (!_turnChanged) BeginChange();
             _turnChanged = true;
             foreach (var v in _owner.Scene!.Verlets.Where(v => contents.Contains(v.Id))) v.Position = SceneTurn.Around(v.Position, center, turn);
             _owner.PositionsChanged(keep);
@@ -331,6 +336,7 @@ namespace VerletEditor
             Hold.Stop();
             _owner.Focus(); // så att Delete och Esc når kontrollen
             if (e.Button != MouseButtons.Left || _owner.Scene == null) return;
+            RememberStart();
 
             bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
             bool shift = (Control.ModifierKeys & Keys.Shift) != 0;
@@ -365,7 +371,11 @@ namespace VerletEditor
                 _drag = null;
                 _resizeChanged = false;
                 _mouseDownAt = e.Location;
-                _resize = _owner.Adding.PlaceVerlet(e.Location) is { } placed ? new Resize([(placed, 0f)], null, placed.Position, 0f) : null;
+                _undoInForm = _owner.StateBeforeDrag();
+                var selection = _owner.Selection;
+                _selectedBeforePlacing = ([.. selection._selectedVerlets], [.. selection._selectedConstraints], selection._selected, [.. selection._selectedFigures]);
+                _placed = _owner.Adding.PlaceVerlet(e.Location);
+                _resize = _placed is { } placed ? new Resize([(placed, 0f)], null, placed.Position, 0f) : null;
                 _resizeAwaitsDrag = _resize != null;
                 return;
             }
@@ -519,7 +529,7 @@ namespace VerletEditor
                 float radius = _owner.Composites.AllowedRadius(verlet, wanted);
                 if (radius > wanted) _owner.SetStatusMessage($"Verlet {verlet.Id} kan inte bli mindre än {radius:0.###} m, så att dess inre Verlets ryms.");
                 if (radius == verlet.Radius) continue;
-                if (!_resizeChanged) _owner.RaiseDragStarted();
+                if (!_resizeChanged) BeginChange();
                 // Bara den egna radien ändras, inte det som ligger inuti, se SceneComposites.SetRadius.
                 _owner.Composites.SetRadius(verlet, radius);
                 _resizeChanged = changed = true;
@@ -532,7 +542,7 @@ namespace VerletEditor
                 {
                     var position = corners.Middle + scale * (start - corners.Middle);
                     if (position == verlet.Position) continue;
-                    if (!_resizeChanged) _owner.RaiseDragStarted();
+                    if (!_resizeChanged) BeginChange();
                     verlet.Position = position;
                     _resizeChanged = changed = true;
                 }
@@ -598,7 +608,7 @@ namespace VerletEditor
             {
                 if (_dragBlocked != null) { _owner.SetStatusMessage(_dragBlocked); _dragBlocked = null; }
                 if (_drag.Count == 0) return; // allt markerat är låst
-                _owner.RaiseDragStarted();
+                BeginChange();
             }
             var plane = _owner.Viewport.ToPlane(e.Location);
             _owner.Composites.RememberPositions();
@@ -657,8 +667,104 @@ namespace VerletEditor
             _drag = null;
         }
 
+        // ---- Esc avbryter det som musen gör ----
+
+        // Hur det var när musknappen trycktes ner, eller när Shift, Ctrl eller Alt trycktes utan den: vyn, rutnätens vridning och scenens första Verlet.
+        private (SceneCamera View, SceneTurn.State Turn, SceneVerlet? First) _start;
+
+        // Verletarna och de fasta avstånden precis innan musen ändrade något, eller null om den inte har gjort det. Ett test kan ha flyttat dem sedan _start.
+        private (List<(SceneVerlet Verlet, Vector3 Position, float Radius, float? MinRadius)> Verlets, List<(SceneConstraint Constraint, float? Length)> Lengths)? _sceneBefore;
+
+        // Ställer tillbaka det som huvudfönstret håller reda på, se SceneView.StateBeforeDrag.
+        private Action? _undoInForm;
+
+        // Det som musen har vridit i ett test som går, och hur mycket.
+        private (HashSet<int> Contents, Quaternion Turn)? _turnedInTest;
+
+        // En ny Verlet som placerades när knappen trycktes ner, och det som var markerat innan.
+        private SceneVerlet? _placed;
+        private (List<SceneVerlet> Verlets, List<SceneConstraint> Constraints, object? Primary, List<SceneFigure> Figures) _selectedBeforePlacing;
+
+        private void RememberStart()
+        {
+            _sceneBefore = null;
+            _undoInForm = null;
+            _turnedInTest = null;
+            _placed = null;
+            if (_owner.Scene is { } scene) _start = (_owner.Viewport.Camera, _owner.Turn.Save(), scene.Verlets.FirstOrDefault());
+        }
+
+        /// <summary>Musen ska just börja ändra scenen: minns den, så att Esc kan ställa tillbaka den, och stannar ett pågående test.</summary>
+        private void BeginChange()
+        {
+            _undoInForm ??= _owner.StateBeforeDrag();
+            _sceneBefore ??= ([.. _owner.Scene!.Verlets.Select(v => (v, v.Position, v.Radius, v.MinRadius))], [.. _owner.Scene.Constraints.Select(c => (c, c.Distance))]);
+            _owner.RaiseDragStarted();
+        }
+
+        /// <summary>
+        /// Avbryter det som musen håller på med, med eller utan musknapp: scenen, vyn och ett pågående test blir som innan, och en ny Verlet som
+        /// placeras tas bort. Inget mer händer förrän knappen eller tangenterna har släppts. False om inget pågick.
+        /// </summary>
+        private bool Cancel()
+        {
+            if (!Hold.Cancel() && _rotate == null && _resize == null && _drag == null) return false;
+
+            // Har Reset View bytt ut scenens Verlets under tiden finns inget att ställa tillbaka.
+            if (_owner.Scene is { } scene && (_start.First == null || scene.Verlets.Contains(_start.First))) Restore(scene);
+
+            _rotate = null;
+            _resize = _heldResize = null;
+            _drag = null;
+            _turning = null;
+            _turningSelected = null;
+            _pendingCycle = null;
+            _clickCycle = null;
+            _dragBlocked = null;
+            _rotated = _clearOnClick = _altClick = _dragMoved = _turnChanged = _resizeChanged = _resizeAwaitsDrag = false;
+            RememberStart();
+            HideRotationLine();
+            _owner.Cursor = Cursors.Default;
+            _owner.SetStatusMessage("Avbrutet med Esc: allt är som innan musen flyttades.");
+            _owner.Invalidate();
+            return true;
+        }
+
+        private void Restore(Scene scene)
+        {
+            if (_turnedInTest is { } turned)
+            {
+                // Testet har gått vidare under tiden, så det vrids tillbaka därifrån det är nu.
+                var center = _turningSelected?.Center(_owner.Selection._selectedVerlets.Count > 0) ?? _turning!.Outer.Position;
+                _owner.TurnInTest(turned.Contents, center, Quaternion.Conjugate(turned.Turn));
+            }
+            _owner.Turn.Restore(_start.Turn);
+            if (_sceneBefore is { } before)
+            {
+                foreach (var (verlet, position, radius, minRadius) in before.Verlets)
+                    (verlet.Position, verlet.Radius, verlet.MinRadius) = (position, radius, minRadius);
+                foreach (var (constraint, length) in before.Lengths) constraint.Distance = length;
+            }
+            if (_placed is { } placed)
+            {
+                scene.Verlets.Remove(placed);
+                var (verlets, constraints, primary, figures) = _selectedBeforePlacing;
+                _owner.Selection.SetSelection(verlets, constraints, primary, figures);
+                _owner.RaiseSceneChanged(EventArgs.Empty);
+            }
+            if (_sceneBefore != null || _placed != null) _owner.PositionsChanged(keep: true);
+            if (_owner.Viewport.Camera != _start.View) _owner.Viewport.Camera = _start.View;
+            _undoInForm?.Invoke();
+            _owner.RaiseSelectionChanged(EventArgs.Empty); // så att panelen och egenskapsfönstret följer med
+        }
+
         internal void KeyDown(KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.Escape && Cancel())
+            {
+                e.Handled = true;
+                return; // markeringen är kvar
+            }
             if (e.KeyCode is not (Keys.ShiftKey or Keys.ControlKey or Keys.Menu)) Hold.Stop();
             if (e.KeyCode == Keys.Delete)
             {

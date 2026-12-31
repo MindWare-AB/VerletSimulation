@@ -29,6 +29,7 @@ namespace VerletCore
             {
                 v.Position = SceneTurn.Around(v.Position, center, turn);
                 v.PreviousPosition = SceneTurn.Around(v.PreviousPosition, center, turn);
+                v.Spin = Vector3.Transform(v.Spin, turn);
             }
             foreach (var ball in RollingBalls)
                 if (verlets.Contains(ball.Ball)) ball.Turn(turn);
@@ -93,6 +94,9 @@ namespace VerletCore
         /// </summary>
         public float SubStepLength { get; private set; } = 1f / 60f / 8f;
 
+        /// <summary>Hur många delsteg som har räknats. Ställs aldrig tillbaka, så att det som bara gäller ett delsteg vet när ett nytt börjar.</summary>
+        internal long SubStepNumber { get; private set; }
+
         public void Step(float dt)
         {
             if (dt <= 0f) return;
@@ -118,6 +122,7 @@ namespace VerletCore
                 float scale = h / _lastSubStep;
                 Time += h;
                 SubStepLength = h;
+                SubStepNumber++;
                 long t = Stopwatch.GetTimestamp();
 
                 foreach (var ball in RollingBalls) ball.Begin();
@@ -219,6 +224,7 @@ namespace VerletCore
                 v.PreviousPosition = state.PreviousPositions[i];
                 v.Velocity = state.Velocities[i];
                 v.IsPinned = state.Pinned[i];
+                v.Spin = state.Spins[i];
             }
         }
 

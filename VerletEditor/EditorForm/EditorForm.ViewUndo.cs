@@ -37,8 +37,7 @@ namespace VerletEditor
         // Kryssvalen i menyn View som bara ändrar hur scenen visas.
         private ToolStripMenuItem[] ShownItems() =>
         [
-            show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem,
-            showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeMenuItem, showDirectionMenuItem
+            show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, .. ShowTypeItems(), showDirectionMenuItem
         ];
 
         private bool _undoing;

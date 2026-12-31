@@ -38,14 +38,11 @@ namespace VerletCore
         /// <summary>Samma constraint för en annan Verlet, med en annan studs.</summary>
         internal abstract TouchConstraint For(Verlet a, float bounce);
 
-        /// <summary>Hur en knuff löses när A eller något hörn har andra Verlets inuti sig, som ska följa med, eller null, se TestCollisions.</summary>
-        internal Action<Action>? Carrying { get; set; }
-
         /// <summary>De Verlets som har farten för en Verlet med andra inuti sig, eller null för en utan, se TestCollisions.</summary>
         internal Func<Verlet, IReadOnlyList<Verlet>?>? ContentsOf { get; set; }
 
         /// <summary>Hur mycket A är på fel sida, i meter, eller noll.</summary>
-        public float Error
+        public override float Error
         {
             get
             {
@@ -56,6 +53,9 @@ namespace VerletCore
             }
         }
 
+        /// <summary>Friktionen mot varje yta, eller null när A inte har någon.</summary>
+        internal Friction[]? Frictions { get; set; }
+
         // A och hörnen: hur långt de flyttades av sin fart i delsteget, och stöten mot varje yta i det, om det blev någon.
         private readonly Vector3[] _moved = new Vector3[1 + corners.Count];
         private (Vector3 normal, Vector4 shares)[]? _hits;
@@ -65,13 +65,7 @@ namespace VerletCore
         protected static Vector3 Before(Verlet v) => v.InverseMass == 0f ? v.Position : v.PreviousPosition;
 
         /// <summary>Knuffar A och hörnen åt var sitt håll. Hörnen delar på knuffen efter hur nära A de är, så att de börjar rotera när de träffas långt från mitten.</summary>
-        public override void Solve()
-        {
-            if (Carrying != null) Carrying(SolveFaces);
-            else SolveFaces();
-        }
-
-        private void SolveFaces()
+        protected override void Move()
         {
             _hits ??= new (Vector3, Vector4)[Faces];
             for (int face = 0; face < _hits.Length; face++)
@@ -86,6 +80,13 @@ namespace VerletCore
                 var push = normal * (error / sum);
                 A.Position += push * A.InverseMass;
                 for (int i = 0; i < Corners.Count; i++) Corners[i].Position -= push * (shares[i] * Corners[i].InverseMass);
+                if (Frictions == null) continue;
+
+                var surface = Vector3.Zero;
+                for (int i = 0; i < Corners.Count; i++) surface += shares[i] * Motion(Corners[i]).moved;
+                var rub = Frictions[face].Rub(new Friction.Side(A, normal * -A.Radius), new Friction.Side(null, surface, sum - A.InverseMass, Vector3.Zero), normal, error / sum);
+                A.Position += rub * A.InverseMass;
+                for (int i = 0; i < Corners.Count; i++) Corners[i].Position -= rub * (shares[i] * Corners[i].InverseMass);
             }
         }
 

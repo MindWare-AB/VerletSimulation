@@ -1,13 +1,13 @@
 {
   "version": 3,
   "camera": {
-    "view": "side",
-    "zoom": 1,
-    "halfExtent": 5.612396,
-    "centerX": -0.15177476,
-    "centerY": 0.121095985,
-    "yaw": -0.11999975,
-    "pitch": 0.06400135
+    "view": "top",
+    "zoom": 1.6817929,
+    "halfExtent": 5,
+    "centerX": -0.0037225648,
+    "centerY": -1.3802642,
+    "yaw": -0.03199999,
+    "pitch": -1.4080003
   },
   "verlets": [
     {
@@ -138,7 +138,8 @@
   "surfaces": [
     {
       "id": 1,
-      "corners": [5, 4, 3]
+      "corners": [5, 4, 3],
+      "texture": "skin"
     }
   ]
 }

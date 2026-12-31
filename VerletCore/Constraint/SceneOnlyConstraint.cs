@@ -9,6 +9,6 @@ namespace VerletCore
     {
         public SceneOnlyConstraint(Verlet a, Verlet b) : base(a, b) { }
 
-        public override void Solve() { }
+        protected override void Move() { }
     }
 }

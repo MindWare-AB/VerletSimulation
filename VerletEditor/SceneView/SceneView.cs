@@ -178,17 +178,7 @@ namespace VerletEditor
         }
 
         /// <summary>Svenskt namn på en constrainttyp, för panel och statusrad.</summary>
-        public static string NameOf(SceneConstraintType type) => type switch
-        {
-            SceneConstraintType.Distance => "fast avstånd",
-            SceneConstraintType.Inside => "inuti",
-            SceneConstraintType.Angle => "vinkel",
-            SceneConstraintType.Surface => "yta",
-            SceneConstraintType.VolumeInside => "inuti en volym",
-            SceneConstraintType.VolumeOutside => "utanför en volym",
-            SceneConstraintType.Motion => "rörelse",
-            _ => "utanför"
-        };
+        public static string NameOf(SceneConstraintType type) => ConstraintKind.Of(type).Name;
 
         /// <summary>Vyn har panorerats eller zoomats, eller scenens utsträckning har ändrats.</summary>
         public event EventHandler? ViewChanged;
@@ -249,6 +239,13 @@ namespace VerletEditor
         internal Func<HashSet<int>, System.Numerics.Vector3, System.Numerics.Quaternion, bool> TurnInTest { get; set; } = (_, _, _) => false;
 
         /// <summary>
+        /// Hämtas innan musen ändrar scenen: det som huvudfönstret ska göra om Esc avbryter, för att ett pågående test ska gå vidare och
+        /// scenen inte räknas som ändrad.
+        /// </summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Func<Action> StateBeforeDrag { get; set; } = () => () => { };
+
+        /// <summary>
         /// Användaren börjar ändra scenen med musen: dra Verlets eller ändra en radie med Shift + drag. Skickas vid
         /// den första flytten, innan något har ändrats, så att ett test i huvudfönstret hinner stanna.
         /// </summary>
@@ -303,7 +300,7 @@ namespace VerletEditor
         }
 
         protected override bool IsInputKey(Keys keyData) =>
-            keyData == Keys.Escape || keyData == Keys.Enter || base.IsInputKey(keyData);
+            (keyData & ~Keys.Shift) == Keys.Escape || keyData == Keys.Enter || base.IsInputKey(keyData);
 
         // Sant efter ett Alt-klick, tills Alt släpps.
         private bool _suppressAltUp;

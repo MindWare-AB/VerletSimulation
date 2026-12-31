@@ -331,7 +331,7 @@ namespace VerletCore
                 if (verlet.InverseMass > 0f) verlet.PreviousPosition -= step;
         }
 
-        public override void Solve()
+        protected override void Move()
         {
             if (Released) return;
             Damp();
@@ -587,7 +587,7 @@ namespace VerletCore
 
         private sealed class Settle(MotionConstraint drive) : Constraint(drive.A, drive.B)
         {
-            public override void Solve() => drive.EndOfIteration();
+            protected override void Move() => drive.EndOfIteration();
         }
 
         // Hur många gånger EndOfIteration har anropats i delsteget, och i vilket delsteg.

@@ -12,13 +12,46 @@ namespace VerletCore
         public Verlet A { get; }
         public Verlet B { get; }
 
+        /// <summary>Friktionen mellan A och B när de rör vid varandra, eller null när ingen av dem har någon.</summary>
+        internal Friction? Friction { get; set; }
+
+        /// <summary>
+        /// A och B har just knuffats <paramref name="overlap"/> meter längs <paramref name="normal"/>, riktningen från A mot B: friktionen
+        /// mellan dem. Armarna går från deras mitt till där de möts.
+        /// </summary>
+        protected void Rub(Vector3 normal, float overlap, Vector3 armA, Vector3 armB)
+        {
+            float give = A.InverseMass + B.InverseMass;
+            if (Friction == null || give <= 0f) return;
+            var push = Friction.Rub(new Friction.Side(A, armA), new Friction.Side(B, armB), normal, overlap / give);
+            A.Position += push * A.InverseMass;
+            B.Position -= push * B.InverseMass;
+        }
+
         protected Constraint(Verlet a, Verlet b)
         {
             A = a;
             B = b;
         }
 
-        public abstract void Solve();
+        /// <summary>
+        /// Hur en knuff löses när A, B eller ett hörn har andra Verlets inuti sig, som ska följa med, eller null när ingen har det. Lika för alla
+        /// sorters constraints; TestCollisions sätter den.
+        /// </summary>
+        internal Action<Action>? Carrying { get; set; }
+
+        /// <summary>Flyttar Verlets så att villkoret uppfylls, tillsammans med det som ligger inuti dem, se <see cref="Carrying"/>.</summary>
+        public void Solve()
+        {
+            if (Carrying != null) Carrying(Move);
+            else Move();
+        }
+
+        /// <summary>Flyttar de Verlets som villkoret gäller så att det uppfylls.</summary>
+        protected abstract void Move();
+
+        /// <summary>Hur långt från uppfyllt villkoret är just nu, i meter, eller 0. Constraint > Iterate i editorn slutar när det är litet nog för alla.</summary>
+        public virtual float Error => 0f;
 
         /// <summary>
         /// Flyttar A och B längs normalen (riktning från A mot B) så att avståndet ändras med <paramref name="error"/>.

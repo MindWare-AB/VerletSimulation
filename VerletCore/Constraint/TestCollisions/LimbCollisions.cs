@@ -31,13 +31,14 @@ namespace VerletCore
             /// <summary>Så fort, i m/s, skjuts två delar som överlappar högst isär.</summary>
             private const float ApartSpeed = 1f;
 
-            private readonly List<(Limb A, Limb B)> _near = [];
+            private readonly List<(Limb A, Limb B, Friction? Friction)> _near = [];
+            private readonly Dictionary<(Limb, Limb), Friction> _frictions = []; // samma hela tiden, eftersom paren kan letas upp mitt i ett delsteg
             private int _rounds;
 
             public void Solve()
             {
                 if (_rounds++ % KeepRounds == 0) FindNear();
-                foreach (var (a, b) in _near) Push(a, b);
+                foreach (var (a, b, friction) in _near) Push(a, b, friction);
             }
 
             /// <summary>De två kropparna är för långt isär för att krocka, så paren måste letas upp på nytt nästa gång.</summary>
@@ -56,10 +57,19 @@ namespace VerletCore
                     {
                         var (centerB, reachB) = Sphere(b);
                         float reach = reachA + reachB + Margin;
-                        if (Vector3.DistanceSquared(centerA, centerB) <= reach * reach) _near.Add((a, b));
+                        if (Vector3.DistanceSquared(centerA, centerB) <= reach * reach) _near.Add((a, b, FrictionOf(a, b)));
                     }
                 }
             }
+
+            private Friction? FrictionOf(Limb a, Limb b)
+            {
+                if (!HasFriction(a) && !HasFriction(b)) return null;
+                if (!_frictions.TryGetValue((a, b), out var friction)) _frictions[(a, b)] = friction = new Friction(simulation);
+                return friction;
+            }
+
+            private static bool HasFriction(Limb limb) => limb.IsJoint && limb.A.Friction > 0f; // delarna mellan lederna i en gubbe har ingen egen
 
             /// <summary>Ett klot som rymmer hela delen.</summary>
             private static (Vector3 Center, float Radius) Sphere(Limb limb) =>
@@ -72,7 +82,7 @@ namespace VerletCore
             /// Räcker inte det flyttas hela kropparna resten av vägen utan att få någon fart: två kroppar som har hamnat i varandra, till
             /// exempel efter ett drag med Shift, skulle annars skjutas iväg.
             /// </summary>
-            private void Push(Limb a, Limb b)
+            private void Push(Limb a, Limb b, Friction? friction)
             {
                 var (s, t) = Closest(a.A.Position, a.B.Position, b.A.Position, b.B.Position);
                 Vector3 delta = Vector3.Lerp(b.A.Position, b.B.Position, t) - Vector3.Lerp(a.A.Position, a.B.Position, s);
@@ -95,7 +105,16 @@ namespace VerletCore
                 Vector3 push = normal * (move / sum);
                 Move(a, s, -push);
                 Move(b, t, push);
+                if (friction != null)
+                {
+                    var rub = friction.Rub(SideOf(a, s, normal), SideOf(b, t, -normal), normal, move / sum);
+                    Move(a, s, rub);
+                    Move(b, t, -rub);
+                }
                 if (move < overlap) ShiftBodies(normal * (overlap - move));
+
+                static Friction.Side SideOf(Limb limb, float at, Vector3 toOther) =>
+                    limb.IsJoint ? new(limb.A, toOther * limb.A.Radius) : new(null, VelocityAt(limb, at), Give(limb, at), Vector3.Zero);
 
                 // Hastigheterna är förskjutningar per delsteg.
                 static Vector3 VelocityAt(Limb limb, float at) =>

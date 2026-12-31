@@ -200,7 +200,8 @@
   "volumes": [
     {
       "id": 1,
-      "corners": [4, 2, 3, 5]
+      "corners": [4, 2, 3, 5],
+      "texture": "skin"
     }
   ]
 }

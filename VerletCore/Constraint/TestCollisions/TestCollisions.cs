@@ -135,6 +135,12 @@ namespace VerletCore
             List<Composite> RingsAmong(params Verlet[] some) => some.Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
             var separate = new HashSet<(int, int)>(); // par vars constraint för utanför redan håller isär allt som är inuti dem
             var rebuilt = new List<Constraint>();
+            // Det som ligger inuti ringarna följer med när constrainten flyttar dem.
+            void Add(Constraint c, List<Composite> carried)
+            {
+                if (carried.Count > 0) c.Carrying = solve => Carry(carried, solve);
+                rebuilt.Add(c);
+            }
             foreach (var c in simulation.Constraints)
             {
                 // En vinkel löses som den är, mellan de tre Verlets den gäller; ringarna är tunga och rör sig inte av den.
@@ -150,13 +156,11 @@ namespace VerletCore
                     foreach (var part in TouchingOf(c.A))
                     {
                         var own = touch.For(part, enclosing.Contains(c.A) ? 0f : touch.Bounce);
-                        if (RingsAmong([part, .. touch.Corners]) is { Count: > 0 } rings)
-                        {
-                            own.Carrying = solve => Carry(rings, solve);
-                            // Ringen är tung i simuleringen, och farten finns i det som är inuti den.
+                        var rings = RingsAmong([part, .. touch.Corners]);
+                        // Ringen är tung i simuleringen, och farten finns i det som är inuti den.
+                        if (rings.Count > 0)
                             own.ContentsOf = v => rings.Find(r => r.Ring == v) is { } composite ? composite.PinnedInScene ? [] : composite.Movable : null;
-                        }
-                        rebuilt.Add(own);
+                        Add(own, rings);
                     }
                     continue;
                 }
@@ -176,7 +180,7 @@ namespace VerletCore
                 else if (c is InsideConstraint && aOutside && cb == null)
                 {
                     foreach (var part in TouchingOf(c.A))
-                        rebuilt.Add(RingsAmong(part) is { Count: > 0 } rings ? new CarriedInside(part, c.B, rings) : new InsideConstraint(part, c.B));
+                        Add(new InsideConstraint(part, c.B), RingsAmong(part));
                 }
                 else if (c is OutsideConstraint)
                 {
@@ -184,24 +188,34 @@ namespace VerletCore
                         separate.Add(Key(c.A, c.B));
                     foreach (var a in TouchingOf(c.A))
                         foreach (var b in TouchingOf(c.B))
-                            rebuilt.Add(RingsAmong(a, b) is { Count: > 0 } rings ? new CarriedOutside(a, b, rings) : new OutsideConstraint(a, b));
+                            Add(new OutsideConstraint(a, b), RingsAmong(a, b));
                 }
                 else
                 {
                     var carried = new List<Composite>();
                     if (aOutside) carried.Add(ca!);
                     if (bOutside) carried.Add(cb!);
-                    rebuilt.Add(c switch
-                    {
-                        DistanceConstraint d => new CarriedDistance(d, carried),
-                        InsideConstraint => new CarriedInside(c.A, c.B, carried),
-                        _ => new CarriedOutside(c.A, c.B, carried)
-                    });
+                    Add(c, carried);
                 }
             }
             // Mot insidan av en fast behållare, som skålen, studsar allt utom lederna i en gubbe, så att han kan gå i den.
             foreach (var c in rebuilt.OfType<InsideConstraint>())
                 if (pinnedInScene.Contains(c.B) && !Outward(c.A).Any(enclosing.Contains)) c.Bounce = InsideConstraint.ContainerBounce;
+            // Friktion har bara det som har en textur, eller ligger i något med en textur, som en fotboll av flera Verlets. En fast behållare, som
+            // skålen, ger inte sin friktion till det som ligger i den, men till det som rör vid den. Lederna i en gubbe har ingen, så att han kan gå.
+            // Den innersta med en textur bestämmer friktionstalet, se SceneVerlet.Friction.
+            var textured = scene.Verlets.Where(v => v.Texture != null).ToDictionary(v => byId[v.Id], v => v.UsedFriction);
+            var joined = rebuilt.OfType<DistanceConstraint>().SelectMany(c => new[] { c.A, c.B }).ToHashSet();
+            foreach (var v in verlets)
+            {
+                var around = Outward(v);
+                if (around.Any(enclosing.Contains) || around.TakeWhile(x => x == v || !pinnedInScene.Contains(x)).FirstOrDefault(textured.ContainsKey) is not { } source) continue;
+                v.Friction = textured[source];
+                v.Rolls = !joined.Contains(v);
+            }
+            foreach (var c in rebuilt)
+                if (c is TouchConstraint { A.Friction: > 0f } touch) touch.Frictions = [.. Enumerable.Range(0, touch.Faces).Select(_ => new Friction(simulation))];
+                else if (c is InsideConstraint or OutsideConstraint && (c.A.Friction > 0f || c.B.Friction > 0f)) c.Friction = new Friction(simulation);
             simulation.Constraints.Clear();
             simulation.Constraints.AddRange(rebuilt);
 
@@ -242,7 +256,7 @@ namespace VerletCore
         }
 
         /// <summary>Ett kollisionsvarv: de som ligger i samma Verlet jämförs parvis, se <see cref="Collide"/>.</summary>
-        public override void Solve()
+        protected override void Move()
         {
             foreach (var (a, b) in _pairs) Collide(a, b, a, b);
             FollowChildren();

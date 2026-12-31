@@ -51,6 +51,7 @@ namespace VerletCore
         public RollingBall(Verlet ball, IEnumerable<Constraint> constraints)
         {
             Ball = ball;
+            ball.IsRollingBall = true;
             var touched = constraints.Where(c => (c is OutsideConstraint && (c.A == ball || c.B == ball)) || (c is InsideConstraint && c.A == ball)).ToList();
             _others = [.. touched.Select(c => c.A == ball ? c.B : c.A)];
             _isOuter = [.. touched.Select(c => c is InsideConstraint)];

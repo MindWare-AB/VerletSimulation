@@ -138,12 +138,7 @@ namespace VerletCore
 
         /// <summary>Hur många <see cref="Corners"/> typen har: 3 mot en yta, 4 mot en volym och 0 för de andra typerna.</summary>
         [JsonIgnore]
-        public int CornerCount => Type switch
-        {
-            SceneConstraintType.Surface => SceneFigure.SurfaceCorners,
-            SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside => SceneFigure.VolumeCorners,
-            _ => 0
-        };
+        public int CornerCount => ConstraintKind.Of(Type).Corners;
 
         public bool Connects(int a, int b) => (A == a && B == b) || (A == b && B == a);
     }

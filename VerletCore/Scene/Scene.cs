@@ -168,11 +168,11 @@ namespace VerletCore
         public HashSet<SceneConstraint> RemoveDuplicateConstraints()
         {
             var seen = new HashSet<(SceneConstraintType, int, int, int?, string?)>();
-            var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c.Type switch
+            var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c switch
             {
-                SceneConstraintType.Inside => (c.Type, c.A, c.B, null, null),
+                { Type: SceneConstraintType.Inside } => (c.Type, c.A, c.B, null, null),
                 // En constraint för yta eller volym har samma Verlet och samma hörn, vilket hörn som än är först.
-                SceneConstraintType.Surface or SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside => (c.Type, c.A, 0, null, string.Join(",", c.Corners?.Order() ?? Enumerable.Empty<int>())),
+                { CornerCount: > 0 } => (c.Type, c.A, 0, null, string.Join(",", c.Corners?.Order() ?? Enumerable.Empty<int>())),
                 _ => (c.Type, Math.Min(c.A, c.B), Math.Max(c.A, c.B), c.Joint, null)
             })).ToHashSet<SceneConstraint>(ReferenceEqualityComparer.Instance);
             if (duplicates.Count > 0) Constraints.RemoveAll(duplicates.Contains);

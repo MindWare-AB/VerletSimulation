@@ -10,8 +10,8 @@ namespace VerletCore
     /// Texturer och vad som är skål, omslutande och fast avstånd kommer från <see cref="Scene"/>, och
     /// positionerna från simuleringen.
     /// Musdrag med vänster knapp vrider kameran, scrollhjulet zoomar och ett klick
-    /// utan drag skickar strålen genom muspekaren med RayClicked. Med Shift nedtryckt vrids i stället den yttersta Verleten med
-    /// allt inuti, se <see cref="SceneTurn"/>, och kameran står still. Fysiken ligger i Simulation.
+    /// utan drag skickar strålen genom muspekaren med RayClicked. Med Shift eller Alt nedtryckt vrids i stället den yttersta Verleten med
+    /// allt inuti, som det markerade med Alt i VerletEditor, och kameran står still. Fysiken ligger i Simulation.
     /// </summary>
     public class SimulationView : UserControl, IScene3DView
     {
@@ -49,17 +49,33 @@ namespace VerletCore
         /// <summary>Klick utan drag: strålens startpunkt och normerade riktning i världen.</summary>
         public event Action<Vector3, Vector3>? RayClicked;
 
-        /// <summary>Hur den yttersta Verleten har vridits med Shift och musen.</summary>
+        /// <summary>Hur den yttersta Verleten har vridits med Shift eller Alt och musen.</summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public SceneTurn Turn { get; } = new();
 
-        /// <summary>Shift och musen börjar vrida den yttersta Verleten med allt inuti. Skickas innan något har flyttats.</summary>
+        /// <summary>Shift eller Alt och musen börjar vrida den yttersta Verleten med allt inuti. Skickas innan något har flyttats.</summary>
         public event Action<SceneVerlet>? Turning;
 
-        // Det som draget vrider med Shift, eller null när det vrider kameran, och om Turning har skickats för det.
+        /// <summary>
+        /// Esc har avbrutit vridningen, och allt är tillbaka. True om simuleringen inte har gått sedan <see cref="Turning"/>, så att scenen är
+        /// precis som då.
+        /// </summary>
+        public event Action<bool>? TurnCancelled;
+
+        // Kameran när draget började, och simuleringen och rutnätens vridning innan den yttersta Verleten vreds, som Esc ställer tillbaka.
+        private (float Yaw, float Pitch) _startCamera;
+        private (SimulationState Simulation, SceneTurn.State Turn) _beforeTurn;
+
+        // Det som draget vrider med Shift eller Alt, eller null när det vrider kameran, och om Turning har skickats för det.
         private SceneTurn.Target? _turning;
         private bool _turned;
+
+        // Hur långt musen har flyttats sedan draget började, i pixlar, och vridningen som det har gett.
+        private (float dx, float dy, Quaternion turn) _turnedBy;
+
+        // Medan musen vrider något: var den är. Ett svart streck ritas dit från mitten som det vrids kring, som i editorn.
+        private Point? _lineTo;
 
         // Hur långt musen får röra sig, i pixlar, innan ett klick räknas som drag. Följer skärmens skalning, som i VerletEditor:
         // med 300 % är 4 pixlar så lite att nästan varje klick blev ett drag.
@@ -75,7 +91,7 @@ namespace VerletCore
 
         public SimulationView()
         {
-            _hold = new ModifierMove(this, BeginHold, DragTo, () => _turning = null, () => _suppressAltUp = true);
+            _hold = new ModifierMove(this, BeginHold, DragTo, EndDrag, () => _suppressAltUp = true);
             // Dubbelbuffring och egen målning ger flimmerfri ritning.
             SetStyle(ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.UserPaint |
@@ -184,6 +200,7 @@ namespace VerletCore
                 ? [.. Scene.ContainerIds(), .. Scene.Verlets.Where(v => v.Parent != null).Select(v => v.Parent!.Value)] : [];
             var flat = _show3D ? [] : FlatScene.ShapesOf(this);
             if (ShowAngles) flat.AddRange(AngleLines());
+            if (_lineTo is { } to) flat.Add(FlatShape.Line(Camera.Project(CenterOfTurn(), ClientSize), to, 1.5f * DeviceDpi / 96f, Color.Black));
             if (_gpu != null)
             {
                 if (_gpu.Paint(flat, only2D: !_show3D)) return;
@@ -259,7 +276,7 @@ namespace VerletCore
         /// <summary>Varje vinkel som en båge kring leden, i pixlar, från riktningen mot A till riktningen mot B, i det plan de ligger i.</summary>
         private IEnumerable<FlatShape> AngleLines()
         {
-            var color = ConstraintStyle.ColorOf(SceneConstraintType.Angle);
+            var color = ColorScheme.ColorOf(SceneConstraintType.Angle);
             float width = 1.5f * DeviceDpi / 96f;
             const int segments = 10;
             var view = new SizeF(ClientSize.Width, ClientSize.Height);
@@ -302,24 +319,72 @@ namespace VerletCore
             return true;
         }
 
-        /// <summary>Shift vrider den yttersta Verleten. Med andra tangenter, eller om scenen inte har någon, vrids kameran.</summary>
+        /// <summary>Shift eller Alt vrider den yttersta Verleten. Med båda, med Ctrl, utan tangent eller om scenen inte har någon vrids kameran.</summary>
         private void BeginDrag(Keys keys, Point at)
         {
-            _turning = keys == Keys.Shift ? SceneTurn.At(this, at) : null;
+            _turning = keys is Keys.Shift or Keys.Alt ? SceneTurn.At(this, at) : null;
             _turned = false;
+            _turnedBy = (0f, 0f, Quaternion.Identity);
             _lastMouse = at;
+            _startCamera = (Camera.Yaw, Camera.Pitch);
         }
+
+        /// <summary>
+        /// Avbryter ett pågående drag, med eller utan musknapp, och ställer tillbaka kameran eller den yttersta Verleten. Inget mer händer förrän
+        /// knappen eller tangenterna har släppts. False om inget pågick.
+        /// </summary>
+        private bool Cancel()
+        {
+            if (!_hold.Cancel() && !_pressed) return false;
+            _pressed = _dragging = false;
+            (Camera.Yaw, Camera.Pitch) = _startCamera;
+            if (_turned && _turning is { } target && Scene is { } scene && Simulation is { } simulation
+                && scene.Verlets.IndexOf(target.Outer) is int outer and >= 0 && outer < simulation.Verlets.Count)
+            {
+                // Vrids tillbaka därifrån allt är nu, om simuleringen har gått under tiden, och annars till precis samma plats.
+                simulation.Turn(ContentsOf(target, scene, simulation), simulation.Verlets[outer].Position, Quaternion.Conjugate(_turnedBy.turn));
+                bool still = simulation.Time == _beforeTurn.Simulation.Time;
+                if (still) simulation.RestoreState(_beforeTurn.Simulation);
+                Turn.Restore(_beforeTurn.Turn);
+                TurnCancelled?.Invoke(still);
+            }
+            _turned = false;
+            EndDrag();
+            return true;
+        }
+
+        private static List<Verlet> ContentsOf(SceneTurn.Target target, Scene scene, Simulation simulation) =>
+            [.. simulation.Verlets.Where((_, i) => i < scene.Verlets.Count && target.Contents.Contains(scene.Verlets[i].Id))];
+
+        private void EndDrag()
+        {
+            _turning = null;
+            _lineTo = null;
+            Invalidate();
+        }
+
+        /// <summary>Punkten som draget vrider kring: den yttersta Verletens mitt, eller den som kameran riktas mot.</summary>
+        private Vector3 CenterOfTurn() =>
+            _turning is { } target && Scene?.Verlets.IndexOf(target.Outer) is int i and >= 0 && i < Simulation?.Verlets.Count ? Simulation.Verlets[i].Position : Camera.Target;
 
         private void TurnBy(SceneTurn.Target target, float dx, float dy)
         {
             if (Scene == null || Simulation == null) return;
             int outer = Scene.Verlets.IndexOf(target.Outer);
             if (outer < 0 || outer >= Simulation.Verlets.Count) return; // scenen har bytts ut
-            if (!_turned) Turning?.Invoke(target.Outer);
+            if (!_turned)
+            {
+                _beforeTurn = (Simulation.SaveState(), Turn.Save());
+                Turning?.Invoke(target.Outer);
+            }
             _turned = true;
             var center = Simulation.Verlets[outer].Position;
-            var turn = SceneTurn.ByMouse(this, dx, dy);
-            Simulation.Turn([.. Simulation.Verlets.Where((_, i) => i < Scene.Verlets.Count && target.Contents.Contains(Scene.Verlets[i].Id))], center, turn);
+            // Räknas från där draget började, så att det blir som när vyn vrids också när musen dras snett, och går tillbaka med musen.
+            var (startDx, startDy, before) = _turnedBy;
+            var whole = Camera.TurnBy(-(startDx + dx) * RotateSpeed, (startDy + dy) * RotateSpeed);
+            _turnedBy = (startDx + dx, startDy + dy, whole);
+            var turn = Quaternion.Normalize(whole * Quaternion.Conjugate(before));
+            Simulation.Turn(ContentsOf(target, Scene, Simulation), center, turn);
             // En boll som rullar minns själv hur den är vriden.
             var rolling = Simulation.RollingBalls.Select(b => Scene.Verlets[Simulation.Verlets.IndexOf(b.Ball)].Id).ToHashSet();
             Turn.Add(target.Turned.Except(rolling), center, turn);
@@ -335,12 +400,18 @@ namespace VerletCore
                 Camera.Pitch += (at.Y - _lastMouse.Y) * RotateSpeed;
             }
             _lastMouse = at;
+            _lineTo = at;
             Invalidate();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Escape && Cancel())
+            {
+                e.Handled = true;
+                return;
+            }
             if (e.KeyCode is not (Keys.ShiftKey or Keys.ControlKey or Keys.Menu)) _hold.Stop();
         }
 
@@ -406,7 +477,11 @@ namespace VerletCore
                 (Math.Abs(e.X - _mouseDownAt.X) > DragThreshold || Math.Abs(e.Y - _mouseDownAt.Y) > DragThreshold))
                 _dragging = true;
 
-            if (_dragging) DragTo(e.Location);
+            if (_dragging)
+            {
+                if ((ModifierKeys & Keys.Alt) != 0) _suppressAltUp = true;
+                DragTo(e.Location);
+            }
             else _lastMouse = e.Location;
         }
 
@@ -422,7 +497,7 @@ namespace VerletCore
                 RayClicked?.Invoke(origin, direction);
             }
             _dragging = false;
-            _turning = null;
+            EndDrag();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

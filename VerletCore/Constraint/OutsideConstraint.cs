@@ -7,7 +7,9 @@ namespace VerletCore
     {
         public OutsideConstraint(Verlet a, Verlet b) : base(a, b) { }
 
-        public override void Solve()
+        public override float Error => MathF.Max(0f, A.Radius + B.Radius - Vector3.Distance(A.Position, B.Position));
+
+        protected override void Move()
         {
             float minDistance = A.Radius + B.Radius;
             // Snabbt test utan kvadratrot: de flesta par ligger långt isär.
@@ -15,6 +17,7 @@ namespace VerletCore
 
             var (normal, distance) = Separation();
             ApplyCorrection(normal, minDistance - distance); // positivt: skjut isär
+            Rub(normal, minDistance - distance, normal * A.Radius, normal * -B.Radius);
         }
     }
 }

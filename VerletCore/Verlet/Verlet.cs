@@ -38,6 +38,18 @@ namespace VerletCore
         /// <summary>Position före senaste delsteget. Skillnaden mot Position är Verletens hastighet.</summary>
         public Vector3 PreviousPosition { get; set; }
 
+        /// <summary>Friktionstalet mot allt som Verleten rör vid, eller 0 för ingen friktion, se <see cref="VerletCore.Friction"/>.</summary>
+        internal float Friction { get; set; }
+
+        /// <summary>Om friktionen får Verleten att snurra för sig själv. En som sitter ihop med andra kan inte det.</summary>
+        internal bool Rolls { get; set; }
+
+        /// <summary>Om en <see cref="RollingBall"/> räknar Verletens fart, snurr och friktion.</summary>
+        internal bool IsRollingBall { get; set; }
+
+        /// <summary>Hur den snurrar när den rullar: axeln, och farten i radianer per sekund som längd.</summary>
+        internal Vector3 Spin { get; set; }
+
         public Verlet(float x, float y, float z, float radius, float mass, Color color)
         {
             X = x;

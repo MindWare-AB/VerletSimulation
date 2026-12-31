@@ -67,6 +67,18 @@ namespace VerletCore
             end();
         }
 
+        /// <summary>
+        /// Avbryter en pågående rörelse, som <see cref="Stop"/> men utan att den räknas som klar. True om en pågick; då ställer vyn tillbaka
+        /// det som den har ändrat.
+        /// </summary>
+        public bool Cancel()
+        {
+            bool moving = _moving;
+            _moving = false;
+            Stop();
+            return moving;
+        }
+
         /// <summary>En tangent har släppts i vyn.</summary>
         public void KeyUp()
         {

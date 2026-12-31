@@ -139,7 +139,7 @@ namespace VerletCore
 
         private static long Key(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
 
-        public override void Solve()
+        protected override void Move()
         {
             foreach (var c in _withinBodies) c.Solve();
             VerletTests += _withinBodies.Length;

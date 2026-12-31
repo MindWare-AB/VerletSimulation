@@ -101,6 +101,17 @@ namespace VerletCore
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? TextureScale { get; set; }
 
+        /// <summary>
+        /// Friktionstalet i simuleringen för en Verlet med textur, och för det som ligger inuti den, eller null för grundvärdet
+        /// <see cref="VerletCore.Friction.Textured"/>. 0 är ingen friktion. En Verlet utan textur har ingen friktion, vad det än står här.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? Friction { get; set; }
+
+        /// <summary>Friktionstalet som gäller, se <see cref="Friction"/>.</summary>
+        [JsonIgnore]
+        public float UsedFriction => Texture == null ? 0f : MathF.Max(0f, Friction ?? VerletCore.Friction.Textured);
+
         /// <summary>Radien som Verleten ritas med i 3D, se <see cref="TextureScale"/>.</summary>
         [JsonIgnore]
         public float DrawnRadius => Texture != null && TextureScale is > 0f and var scale ? Radius * scale : Radius;
@@ -126,6 +137,6 @@ namespace VerletCore
         }
 
         /// <summary>En ny Verlet med samma egenskaper men utan Id och position.</summary>
-        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, SharedFrom = SharedFrom, Texture = Texture, TextureScale = TextureScale, Transparent = Transparent };
+        public SceneVerlet CopyProperties() => new() { Radius = Radius, Mass = Mass, Color = Color, Pinned = Pinned, Enclosing = Enclosing, MinRadius = MinRadius, Locked = Locked, SharedFrom = SharedFrom, Texture = Texture, TextureScale = TextureScale, Friction = Friction, Transparent = Transparent };
     }
 }

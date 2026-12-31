@@ -103,7 +103,11 @@ namespace VerletCore
             }
         }
 
-        public override void Solve()
+        /// <summary>Felet i grader som båglängd i meter vid den närmaste ändpunkten.</summary>
+        public override float Error => MathF.Max(AngleError, MathF.Abs(TwistError) * MathF.Sin(Angle * MathF.PI / 180f)) * MathF.PI / 180f *
+            MathF.Min(Vector3.Distance(A.Position, Joint.Position), Vector3.Distance(B.Position, Joint.Position));
+
+        protected override void Move()
         {
             SolveBend();
             if (_points != null) SolveTwist(_points);

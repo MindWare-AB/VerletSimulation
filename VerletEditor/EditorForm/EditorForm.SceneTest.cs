@@ -71,7 +71,30 @@ namespace VerletEditor
             FormClosed += (_, _) => _sceneTestTimer.Stop();
             sceneView.TestRunning = () => SceneTestRunning;
             sceneView.TurnInTest = TurnInSceneTest;
+            sceneView.StateBeforeDrag = StateBeforeDrag;
             sceneView.BodyReleaseRequested += (_, motion) => ReleaseMotion(motion);
+        }
+
+        /// <summary>
+        /// Innan musen ändrar scenen: det som ställer tillbaka testet och om scenen är ändrad, när Esc avbryter. Scenen är då redan
+        /// tillbaka, så att simuleringen stämmer med den och kan gå vidare där den stannade.
+        /// </summary>
+        private Action StateBeforeDrag()
+        {
+            var test = _sceneTest;
+            var (dirty, running, velocities) = (_dirty, SceneTestRunning, sceneView.Velocities);
+            var (stale, runAfterStep) = (test?.Stale ?? false, test?.RunAfterStep ?? false);
+            return () =>
+            {
+                _dirty = dirty;
+                UpdateTitleAndStatus();
+                if (test == null || test != _sceneTest) return;
+                (test.Stale, test.RunAfterStep) = (stale, runAfterStep);
+                sceneView.Velocities = velocities;
+                if (!running) return;
+                _sceneTestClock.Restart();
+                _sceneTestTimer.Start();
+            };
         }
 
         /// <summary>

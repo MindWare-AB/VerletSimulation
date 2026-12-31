@@ -38,7 +38,7 @@ namespace VerletEditor
                 return;
             }
 
-            if (type is SceneConstraintType.Surface or SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside)
+            if (ConstraintKind.Of(type).Corners > 0)
             {
                 _owner.Adding.Rules.AddToSelectedFigure(type);
                 return;
