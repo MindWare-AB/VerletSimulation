@@ -171,16 +171,16 @@ namespace VerletCore
             var duplicates = Constraints.Where(c => c.Type != SceneConstraintType.Motion && !seen.Add(c.Type switch
             {
                 SceneConstraintType.Inside => (c.Type, c.A, c.B, null, null),
-                // Ett plan har samma Verlet och samma yta, vilket hörn som än är först.
-                SceneConstraintType.Plane or SceneConstraintType.Surface => (c.Type, c.A, 0, null, string.Join(",", c.Corners?.Order() ?? Enumerable.Empty<int>())),
+                // En constraint för yta eller volym har samma Verlet och samma hörn, vilket hörn som än är först.
+                SceneConstraintType.Surface or SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside => (c.Type, c.A, 0, null, string.Join(",", c.Corners?.Order() ?? Enumerable.Empty<int>())),
                 _ => (c.Type, Math.Min(c.A, c.B), Math.Max(c.A, c.B), c.Joint, null)
             })).ToHashSet<SceneConstraint>(ReferenceEqualityComparer.Instance);
             if (duplicates.Count > 0) Constraints.RemoveAll(duplicates.Contains);
             return duplicates;
         }
 
-        /// <summary>Tar bort varje constraint av typen plan eller yta vars yta inte finns, till exempel när ytan har tagits bort eller inte har kopierats. Returnerar hur många.</summary>
-        public int DropBrokenSurfaces() => Constraints.RemoveAll(c => c.HasSurface && !Figures.Any(s => c.Corners != null && s.Connects(c.Corners)));
+        /// <summary>Tar bort varje constraint mot en yta eller volym som inte finns, till exempel när den har tagits bort eller inte har kopierats. Returnerar hur många.</summary>
+        public int DropBrokenTouches() => Constraints.RemoveAll(c => c.CornerCount > 0 && !Figures.Any(s => c.Corners != null && s.Connects(c.Corners)));
 
         public SceneVerlet? Find(int id) => Verlets.FirstOrDefault(v => v.Id == id);
 
@@ -190,7 +190,7 @@ namespace VerletCore
             Verlets.Remove(verlet);
             Constraints.RemoveAll(c => c.Involves(verlet.Id));
             Figures.RemoveAll(s => s.Involves(verlet.Id));
-            DropBrokenSurfaces();
+            DropBrokenTouches();
             DropBrokenTwists();
         }
 
@@ -248,6 +248,19 @@ namespace VerletCore
 
         public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
+        /// <summary>
+        /// Tar bort constraints av typen plan, som fanns i version 4.25 till 4.29 av programmet och höll en Verlet på ett avstånd från planet genom
+        /// en yta, så att en fil med sådana fortfarande går att öppna. Ytan finns kvar.
+        /// </summary>
+        private static string WithoutPlanes(string json)
+        {
+            if (!json.Contains("\"plane\"")) return json;
+            var root = System.Text.Json.Nodes.JsonNode.Parse(json);
+            if (root?["constraints"] is not System.Text.Json.Nodes.JsonArray constraints) return json;
+            constraints.RemoveAll(c => c is System.Text.Json.Nodes.JsonObject o && (string?)o["type"] == "plane");
+            return root.ToJsonString();
+        }
+
         /// <summary>Läser en scen från JSON. Kastar InvalidDataException om innehållet inte är en giltig scen.</summary>
         public static Scene FromJson(string json)
         {
@@ -259,6 +272,7 @@ namespace VerletCore
                 if (version > CurrentVersion)
                     throw new InvalidDataException($"Scenen har version {version}, men det här programmet kan bara läsa upp till version {CurrentVersion}.");
 
+                json = WithoutPlanes(json);
                 scene = version < 3
                     ? (JsonSerializer.Deserialize<LegacyScene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.")).ToScene()
                     : JsonSerializer.Deserialize<Scene>(json, JsonOptions) ?? throw new InvalidDataException("Filen innehåller ingen scen.");
@@ -271,11 +285,8 @@ namespace VerletCore
             scene.Verlets ??= new();
             scene.Constraints ??= new();
             if (version >= 3) ReadOldFixed(json, scene);
-            // Ett plan i en äldre fil gäller en sida med fyra hörn, se OldSides; det går genom den första av de två ytorna.
-            foreach (var c in scene.Constraints)
-                if (c is { Type: SceneConstraintType.Plane, Corners.Count: 4 }) c.Corners = c.Corners[..SceneFigure.SurfaceCorners];
             scene.Version = CurrentVersion;
-            scene.DropBrokenSurfaces();
+            scene.DropBrokenTouches();
             scene.Validate();
             scene.RemoveDuplicateConstraints();
             return scene;
@@ -340,11 +351,9 @@ namespace VerletCore
                     throw new InvalidDataException($"En constraint måste gälla två olika Verlets (id {c.A}).");
                 if (c.Type == SceneConstraintType.Distance && !(c.Distance > 0f))
                     throw new InvalidDataException($"Constrainten för fast avstånd mellan Verlet {c.A} och {c.B} saknar ett avstånd större än 0.");
-                if (c.HasSurface && (c.Corners is not { Count: SceneFigure.SurfaceCorners } corners || corners[0] != c.B
+                if (c.CornerCount > 0 && (c.Corners is not { } corners || corners.Count != c.CornerCount || corners[0] != c.B
                     || corners.Contains(c.A) || corners.Distinct().Count() != corners.Count || !corners.All(ids.Contains)))
-                    throw new InvalidDataException($"En constraint för plan eller yta för Verlet {c.A} måste ha en yta med {SceneFigure.SurfaceCorners} andra Verlets som hörn.");
-                if (c.Type == SceneConstraintType.Plane && (c.Distance is not float away || !float.IsFinite(away)))
-                    throw new InvalidDataException($"Planet för Verlet {c.A} måste ha ett avstånd.");
+                    throw new InvalidDataException($"Constrainten mot en yta eller volym för Verlet {c.A} måste ha {c.CornerCount} andra Verlets som hörn.");
                 if (c.Type == SceneConstraintType.Motion && c.Motion == null)
                     throw new InvalidDataException($"Rörelsen för Verlet {c.A} saknar rörelsedata.");
                 if (c.Type == SceneConstraintType.Angle)
@@ -496,7 +505,7 @@ namespace VerletCore
             var root = top[0];
             scene.Constraints.RemoveAll(c => c.Involves(root.Id));
             scene.Figures.RemoveAll(s => s.Involves(root.Id));
-            scene.DropBrokenSurfaces();
+            scene.DropBrokenTouches();
             foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
             scene.Verlets.Remove(root);
             return scene;

@@ -73,12 +73,15 @@ namespace VerletEditor
             constraintMenu = new ToolStripMenuItem();
             surfaceMenu = new ToolStripMenuItem();
             volumeMenu = new ToolStripMenuItem();
-            addPlaneMenuItem = new ToolStripMenuItem();
             addSurfaceConstraintMenuItem = new ToolStripMenuItem();
-            selectPlaneMenuItem = new ToolStripMenuItem();
+            addVolumeInsideMenuItem = new ToolStripMenuItem();
+            addVolumeOutsideMenuItem = new ToolStripMenuItem();
             selectSurfaceConstraintMenuItem = new ToolStripMenuItem();
-            showPlaneMenuItem = new ToolStripMenuItem();
+            selectVolumeInsideMenuItem = new ToolStripMenuItem();
+            selectVolumeOutsideMenuItem = new ToolStripMenuItem();
             showSurfaceMenuItem = new ToolStripMenuItem();
+            showVolumeInsideMenuItem = new ToolStripMenuItem();
+            showVolumeOutsideMenuItem = new ToolStripMenuItem();
             addSurfaceMenuItem = new ToolStripMenuItem();
             addVolumeMenuItem = new ToolStripMenuItem();
             removeSurfaceMenuItem = new ToolStripMenuItem();
@@ -104,6 +107,7 @@ namespace VerletEditor
             undoViewMenuItem = new ToolStripMenuItem();
             originViewMenuItem = new ToolStripMenuItem();
             centerViewMenuItem = new ToolStripMenuItem();
+            resetViewMenuItem = new ToolStripMenuItem();
             centerSeparator = new ToolStripSeparator();
             topViewMenuItem = new ToolStripMenuItem();
             sideViewMenuItem = new ToolStripMenuItem();
@@ -358,7 +362,7 @@ namespace VerletEditor
             //
             // addConstraintMenuItem
             //
-            addConstraintMenuItem.DropDownItems.AddRange(new ToolStripItem[] { addDistanceMenuItem, addInsideMenuItem, addOutsideMenuItem, addAngleMenuItem, addPlaneMenuItem, addSurfaceConstraintMenuItem });
+            addConstraintMenuItem.DropDownItems.AddRange(new ToolStripItem[] { addDistanceMenuItem, addInsideMenuItem, addOutsideMenuItem, addAngleMenuItem, addSurfaceConstraintMenuItem, addVolumeInsideMenuItem, addVolumeOutsideMenuItem });
             addConstraintMenuItem.Name = "addConstraintMenuItem";
             addConstraintMenuItem.Text = "&Add";
             //
@@ -372,37 +376,53 @@ namespace VerletEditor
             addInsideMenuItem.Name = "addInsideMenuItem";
             addInsideMenuItem.Text = "&Inside";
             //
-            // addPlaneMenuItem
-            //
-            addPlaneMenuItem.Name = "addPlaneMenuItem";
-            addPlaneMenuItem.Text = "&Plane";
-            //
             // addSurfaceConstraintMenuItem
             //
             addSurfaceConstraintMenuItem.Name = "addSurfaceConstraintMenuItem";
             addSurfaceConstraintMenuItem.Text = "S&urface";
             //
-            // selectPlaneMenuItem
+            // addVolumeInsideMenuItem
             //
-            selectPlaneMenuItem.Name = "selectPlaneMenuItem";
-            selectPlaneMenuItem.Text = "&Plane";
+            addVolumeInsideMenuItem.Name = "addVolumeInsideMenuItem";
+            addVolumeInsideMenuItem.Text = "&Volume Inside";
+            //
+            // addVolumeOutsideMenuItem
+            //
+            addVolumeOutsideMenuItem.Name = "addVolumeOutsideMenuItem";
+            addVolumeOutsideMenuItem.Text = "Vo&lume Outside";
             //
             // selectSurfaceConstraintMenuItem
             //
             selectSurfaceConstraintMenuItem.Name = "selectSurfaceConstraintMenuItem";
             selectSurfaceConstraintMenuItem.Text = "S&urface";
             //
-            // showPlaneMenuItem
+            // selectVolumeInsideMenuItem
             //
-            showPlaneMenuItem.CheckOnClick = true;
-            showPlaneMenuItem.Name = "showPlaneMenuItem";
-            showPlaneMenuItem.Text = "Show &Plane";
+            selectVolumeInsideMenuItem.Name = "selectVolumeInsideMenuItem";
+            selectVolumeInsideMenuItem.Text = "&Volume Inside";
+            //
+            // selectVolumeOutsideMenuItem
+            //
+            selectVolumeOutsideMenuItem.Name = "selectVolumeOutsideMenuItem";
+            selectVolumeOutsideMenuItem.Text = "Vo&lume Outside";
             //
             // showSurfaceMenuItem
             //
             showSurfaceMenuItem.CheckOnClick = true;
             showSurfaceMenuItem.Name = "showSurfaceMenuItem";
             showSurfaceMenuItem.Text = "Show S&urface";
+            //
+            // showVolumeInsideMenuItem
+            //
+            showVolumeInsideMenuItem.CheckOnClick = true;
+            showVolumeInsideMenuItem.Name = "showVolumeInsideMenuItem";
+            showVolumeInsideMenuItem.Text = "Show &Volume Inside";
+            //
+            // showVolumeOutsideMenuItem
+            //
+            showVolumeOutsideMenuItem.CheckOnClick = true;
+            showVolumeOutsideMenuItem.Name = "showVolumeOutsideMenuItem";
+            showVolumeOutsideMenuItem.Text = "Show Vo&lume Outside";
             //
             // addOutsideMenuItem
             //
@@ -421,7 +441,7 @@ namespace VerletEditor
             //
             // selectConstraintsMenuItem
             //
-            selectConstraintsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { selectDistanceMenuItem, selectInsideMenuItem, selectOutsideMenuItem, selectAngleMenuItem, selectPlaneMenuItem, selectSurfaceConstraintMenuItem, selectMotionMenuItem, selectAllSeparator, selectAllConstraintsMenuItem });
+            selectConstraintsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { selectDistanceMenuItem, selectInsideMenuItem, selectOutsideMenuItem, selectAngleMenuItem, selectSurfaceConstraintMenuItem, selectVolumeInsideMenuItem, selectVolumeOutsideMenuItem, selectMotionMenuItem, selectAllSeparator, selectAllConstraintsMenuItem });
             selectConstraintsMenuItem.Name = "selectConstraintsMenuItem";
             selectConstraintsMenuItem.Text = "&Select";
             //
@@ -490,7 +510,7 @@ namespace VerletEditor
             //
             // viewMenu
             //
-            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showPlaneMenuItem, showSurfaceMenuItem, showDirectionMenuItem });
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { undoViewMenuItem, undoViewSeparator, originViewMenuItem, centerViewMenuItem, resetViewMenuItem, centerSeparator, topViewMenuItem, sideViewMenuItem, viewSeparator, show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem, showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeInsideMenuItem, showVolumeOutsideMenuItem, showDirectionMenuItem });
             viewMenu.Name = "viewMenu";
             viewMenu.Text = "Vie&w";
             //
@@ -549,6 +569,12 @@ namespace VerletEditor
             centerViewMenuItem.Name = "centerViewMenuItem";
             centerViewMenuItem.Text = "&Center";
             centerViewMenuItem.ToolTipText = "Ställer vyn som vid start: ingen rotation, zoom 1 och origo mitt i vyn";
+            //
+            // resetViewMenuItem
+            //
+            resetViewMenuItem.Name = "resetViewMenuItem";
+            resetViewMenuItem.Text = "&Reset";
+            resetViewMenuItem.ToolTipText = "Ställer vyn som från början: från sidan, ingen rotation, zoom 1, origo mitt på skärmen och rutnätet rakt. Verletarna ändras inte";
             //
             // centerSeparator
             //
@@ -791,12 +817,15 @@ namespace VerletEditor
         private ToolStripMenuItem constraintMenu;
         private ToolStripMenuItem surfaceMenu;
         private ToolStripMenuItem volumeMenu;
-        private ToolStripMenuItem addPlaneMenuItem;
         private ToolStripMenuItem addSurfaceConstraintMenuItem;
-        private ToolStripMenuItem selectPlaneMenuItem;
+        private ToolStripMenuItem addVolumeInsideMenuItem;
+        private ToolStripMenuItem addVolumeOutsideMenuItem;
         private ToolStripMenuItem selectSurfaceConstraintMenuItem;
-        private ToolStripMenuItem showPlaneMenuItem;
+        private ToolStripMenuItem selectVolumeInsideMenuItem;
+        private ToolStripMenuItem selectVolumeOutsideMenuItem;
         private ToolStripMenuItem showSurfaceMenuItem;
+        private ToolStripMenuItem showVolumeInsideMenuItem;
+        private ToolStripMenuItem showVolumeOutsideMenuItem;
         private ToolStripMenuItem addSurfaceMenuItem;
         private ToolStripMenuItem addVolumeMenuItem;
         private ToolStripMenuItem removeSurfaceMenuItem;
@@ -822,6 +851,7 @@ namespace VerletEditor
         private ToolStripMenuItem undoViewMenuItem;
         private ToolStripMenuItem originViewMenuItem;
         private ToolStripMenuItem centerViewMenuItem;
+        private ToolStripMenuItem resetViewMenuItem;
         private ToolStripSeparator centerSeparator;
         private ToolStripMenuItem topViewMenuItem;
         private ToolStripMenuItem sideViewMenuItem;

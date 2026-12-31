@@ -59,6 +59,8 @@ namespace VerletEditor
             originViewMenuItem.Click += (_, _) => sceneView.MoveSelectedToOrigin();
             // View > Center: vyn som vid start, utan rotation, med zoom 1 och origo mitt i vyn.
             centerViewMenuItem.Click += (_, _) => sceneView.ResetView();
+            // View > Reset: som Center, och dessutom från sidan och med rutnätet rakt.
+            resetViewMenuItem.Click += (_, _) => ResetViewAndGrid();
             topViewMenuItem.Click += (_, _) => SetView(EditorView.Top);
             sideViewMenuItem.Click += (_, _) => SetView(EditorView.Side);
             restPoseMenuItem.Click += (_, _) => RestPose();
@@ -75,8 +77,9 @@ namespace VerletEditor
             showInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showAngleMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
-            showPlaneMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             showSurfaceMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            showVolumeInsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
+            showVolumeOutsideMenuItem.CheckedChanged += (_, _) => UpdateVisibleTypes();
             hScrollBar.ValueChanged += (_, _) => ApplyScroll();
             vScrollBar.ValueChanged += (_, _) => ApplyScroll();
             propertyGrid.PropertyValueChanged += OnPropertyValueChanged;
@@ -121,8 +124,9 @@ namespace VerletEditor
             addInsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Inside);
             addOutsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Outside);
             addAngleMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Angle);
-            addPlaneMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Plane);
             addSurfaceConstraintMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.Surface);
+            addVolumeInsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.VolumeInside);
+            addVolumeOutsideMenuItem.Click += (_, _) => sceneView.AddConstraint(SceneConstraintType.VolumeOutside);
             removeConstraintMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: true, surfaces: false, volumes: false);
             addSurfaceMenuItem.Click += (_, _) => sceneView.AddFigure(volume: false);
             removeSurfaceMenuItem.Click += (_, _) => sceneView.DeleteSelected(verlets: false, constraints: false, surfaces: true, volumes: false);
@@ -282,8 +286,9 @@ namespace VerletEditor
             showInsideMenuItem.Checked = false; // inuti, utanför och vinklar visas bara när man väljer det
             showOutsideMenuItem.Checked = false;
             showAngleMenuItem.Checked = false;
-            showPlaneMenuItem.Checked = false;
             showSurfaceMenuItem.Checked = false;
+            showVolumeInsideMenuItem.Checked = false;
+            showVolumeOutsideMenuItem.Checked = false;
             _updatingControls = false;
             UpdateVisibleTypes();
 
@@ -317,8 +322,9 @@ namespace VerletEditor
                 SceneConstraintType.Inside => showInsideMenuItem,
                 SceneConstraintType.Outside => showOutsideMenuItem,
                 SceneConstraintType.Angle => showAngleMenuItem,
-                SceneConstraintType.Plane => showPlaneMenuItem,
                 SceneConstraintType.Surface => showSurfaceMenuItem,
+                SceneConstraintType.VolumeInside => showVolumeInsideMenuItem,
+                SceneConstraintType.VolumeOutside => showVolumeOutsideMenuItem,
                 _ => null
             };
             if (item != null) item.Checked = true;
@@ -333,8 +339,9 @@ namespace VerletEditor
             if (showInsideMenuItem.Checked) visible.Add(SceneConstraintType.Inside);
             if (showOutsideMenuItem.Checked) visible.Add(SceneConstraintType.Outside);
             if (showAngleMenuItem.Checked) visible.Add(SceneConstraintType.Angle);
-            if (showPlaneMenuItem.Checked) visible.Add(SceneConstraintType.Plane);
             if (showSurfaceMenuItem.Checked) visible.Add(SceneConstraintType.Surface);
+            if (showVolumeInsideMenuItem.Checked) visible.Add(SceneConstraintType.VolumeInside);
+            if (showVolumeOutsideMenuItem.Checked) visible.Add(SceneConstraintType.VolumeOutside);
             sceneView.Invalidate();
         }
 
@@ -648,7 +655,8 @@ namespace VerletEditor
         [
             (selectDistanceMenuItem, SceneConstraintType.Distance), (selectInsideMenuItem, SceneConstraintType.Inside),
             (selectOutsideMenuItem, SceneConstraintType.Outside), (selectAngleMenuItem, SceneConstraintType.Angle),
-            (selectPlaneMenuItem, SceneConstraintType.Plane), (selectSurfaceConstraintMenuItem, SceneConstraintType.Surface),
+            (selectSurfaceConstraintMenuItem, SceneConstraintType.Surface),
+            (selectVolumeInsideMenuItem, SceneConstraintType.VolumeInside), (selectVolumeOutsideMenuItem, SceneConstraintType.VolumeOutside),
             (selectMotionMenuItem, SceneConstraintType.Motion)
         ];
 
@@ -712,8 +720,9 @@ namespace VerletEditor
             SceneConstraintType.Inside => "Inside",
             SceneConstraintType.Outside => "Outside",
             SceneConstraintType.Angle => "Angle",
-            SceneConstraintType.Plane => "Plane",
             SceneConstraintType.Surface => "Constraint Surface",
+            SceneConstraintType.VolumeInside => "Volume Inside",
+            SceneConstraintType.VolumeOutside => "Volume Outside",
             _ => "Motion"
         };
 

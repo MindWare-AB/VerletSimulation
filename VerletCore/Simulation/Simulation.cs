@@ -52,7 +52,7 @@ namespace VerletCore
         private Constraint[] _plan = [];
         private Constraint[] _planSource = [];
         private CollisionGrid? _grid;
-        private SurfaceConstraint[] _bouncing = []; // ytorna som något studsar mot
+        private TouchConstraint[] _bouncing = []; // ytorna och volymerna som något studsar mot
 
         private void UpdatePlan()
         {
@@ -64,7 +64,7 @@ namespace VerletCore
             }
             _planSource = [.. Constraints];
             _grid = CollisionGrid.Create(Constraints);
-            _bouncing = [.. Constraints.OfType<SurfaceConstraint>().Where(c => c.Bounce > 0f)];
+            _bouncing = [.. Constraints.OfType<TouchConstraint>().Where(c => c.Bounce > 0f)];
             var plan = new List<Constraint>();
             bool gridAdded = false;
             foreach (var c in Constraints)
@@ -125,7 +125,7 @@ namespace VerletCore
                     verlet.Position += displacement + Gravity * h * h;
                 }
                 foreach (var ball in RollingBalls) ball.Moved(h);
-                foreach (var surface in bouncing) surface.Begin();
+                foreach (var touch in bouncing) touch.Begin();
 
                 long now = Stopwatch.GetTimestamp();
                 integration += now - t;
@@ -151,7 +151,7 @@ namespace VerletCore
                 }
 
                 foreach (var ball in RollingBalls) ball.End(h);
-                foreach (var surface in bouncing) surface.End(h);
+                foreach (var touch in bouncing) touch.End(h);
                 foreach (var verlet in all)
                 {
                     if (verlet.InverseMass == 0f) continue;

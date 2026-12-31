@@ -61,19 +61,21 @@ namespace VerletEditor
             // constraints: en constraint ritas gul bara när den själv är markerad, och de markerade ritas sist, överst.
             var byId = _owner.Scene.Verlets.ToDictionary(v => v.Id);
             var hidden = _owner.HiddenVerlets();
-            // En yta är i 2D en halvgenomskinlig triangel med kanter, och en volym bara sina kanter, så att det som är bakom syns.
+            // Ytor och volymer är i 2D halvgenomskinliga med kanter, så att det som är bakom och inuti syns. Ytorna ritas ovanpå volymerna.
             if (!solid)
             {
-                var figures = FigureShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(f => _owner.Selection.IsSelectedFigure(f.Figure)).ToList();
-                foreach (var (figure, corners) in figures.Where(f => !f.Figure.IsVolume))
+                var figures = FigureShape.Of(_owner.Scene, (v, _) => v.Position).OrderBy(f => _owner.Selection.IsSelectedFigure(f.Figure)).ThenBy(f => !f.Figure.IsVolume).ToList();
+                Vector3 Seen(Vector3 p) => _owner.Viewport.ToScreen(p) is var at ? new(at.X, at.Y, _owner.Viewport.NearDepth(p)) : default;
+                foreach (var (figure, corners) in figures)
                 {
-                    using var brush = new SolidBrush(ColorScheme.SurfaceFill(_owner.Selection.IsSelectedFigure(figure)));
-                    g.FillPolygon(brush, corners.Select(_owner.Viewport.ToScreen).ToArray());
+                    using var brush = new SolidBrush(ColorScheme.FillOf(figure, _owner.Selection.IsSelectedFigure(figure)));
+                    foreach (var triangle in FigureShape.FacingTriangles([.. corners.Select(Seen)]))
+                        g.FillPolygon(brush, triangle.Select(p => new PointF(p.X, p.Y)).ToArray());
                 }
                 foreach (var (figure, corners) in figures)
                 {
                     bool selected = _owner.Selection.IsSelectedFigure(figure);
-                    using var pen = new Pen(selected ? ColorScheme.Selected : ColorScheme.Figure, selected ? width * 1.6f : width);
+                    using var pen = new Pen(ColorScheme.ColorOf(figure, selected), selected ? width * 1.6f : width);
                     foreach (var (from, to) in FigureShape.Edges(corners)) g.DrawLine(pen, _owner.Viewport.ToScreen(from), _owner.Viewport.ToScreen(to));
                 }
             }

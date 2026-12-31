@@ -31,8 +31,9 @@ namespace VerletCore
                     SceneConstraintType.Distance => new DistanceConstraint(a, b, c.Distance ?? Vector3.Distance(a.Position, b.Position)),
                     SceneConstraintType.Inside => new InsideConstraint(a, b),
                     SceneConstraintType.Angle => new AngleConstraint(a, byId[c.Joint!.Value], b, c.MinAngle ?? 0f, c.MaxAngle ?? 180f),
-                    SceneConstraintType.Plane => new PlaneConstraint(a, [.. c.Corners!.Select(id => byId[id])], c.Distance ?? 0f, c.AtLeast),
                     SceneConstraintType.Surface => new SurfaceConstraint(a, [.. c.Corners!.Select(id => byId[id])]),
+                    SceneConstraintType.VolumeInside => new VolumeInsideConstraint(a, [.. c.Corners!.Select(id => byId[id])]),
+                    SceneConstraintType.VolumeOutside => new VolumeOutsideConstraint(a, [.. c.Corners!.Select(id => byId[id])]),
                     // En rörelse gör inget i SceneBuilders simulering; testerna lägger till den själva, se SceneOnlyConstraint.
                     SceneConstraintType.Motion => new SceneOnlyConstraint(a, b),
                     _ => new OutsideConstraint(a, b)

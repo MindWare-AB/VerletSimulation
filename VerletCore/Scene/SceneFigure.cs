@@ -6,7 +6,7 @@ namespace VerletCore
     /// En yta (Surface) eller en volym (Volume) mellan Verlets i scenen, utpekade med deras Id, med en textur eller en vanlig färg. Den fortsätter
     /// raden från Verleten, som är en punkt, och det fasta avståndet, som är ett streck: tre hörn ger en triangel och fyra en tetraeder. Så många
     /// hörn har alltid en entydig form, hur de än ligger. Den följer med när Verletarna rör sig, och har ingen egen plats eller massa. Den
-    /// påverkar inte simuleringen. Var den ligger räknas ut av <see cref="FigureShape"/>.
+    /// påverkar simuleringen bara genom constraints mot den, se <see cref="TouchConstraint"/>. Var den ligger räknas ut av <see cref="FigureShape"/>.
     /// </summary>
     public class SceneFigure : ITextured
     {

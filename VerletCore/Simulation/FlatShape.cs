@@ -57,12 +57,13 @@ namespace VerletCore
             Verlets(scene.Verlets.Where(v => v.Parent != null && !composites.Contains(v.Id)));
             foreach (var v in outer) Ring(v, width * 1.5f);
 
-            var figures = FigureShape.Of(scene, view.PositionOf);
-            foreach (var (figure, c) in figures)
-                if (!figure.IsVolume) shapes.Add(FlatShape.Triangle(ToScreen(Turned(c[0])), ToScreen(Turned(c[1])), ToScreen(Turned(c[2])), ColorScheme.SurfaceFill()));
-            foreach (var (_, corners) in figures)
+            var figures = FigureShape.Of(scene, view.PositionOf).OrderBy(f => !f.Figure.IsVolume).ToList(); // ytorna ovanpå volymerna
+            foreach (var (figure, corners) in figures)
+                foreach (var t in FigureShape.FacingTriangles([.. corners.Select(Turned)]))
+                    shapes.Add(FlatShape.Triangle(ToScreen(t[0]), ToScreen(t[1]), ToScreen(t[2]), ColorScheme.FillOf(figure)));
+            foreach (var (figure, corners) in figures)
                 foreach (var (from, to) in FigureShape.Edges(corners))
-                    shapes.Add(FlatShape.Line(ToScreen(Turned(from)), ToScreen(Turned(to)), width, ColorScheme.Figure));
+                    shapes.Add(FlatShape.Line(ToScreen(Turned(from)), ToScreen(Turned(to)), width, ColorScheme.ColorOf(figure)));
 
             foreach (var c in scene.Constraints)
                 if (c.Type != SceneConstraintType.Angle && view.IsVisible(c) && at.TryGetValue(c.A, out var a) && at.TryGetValue(c.B, out var b))

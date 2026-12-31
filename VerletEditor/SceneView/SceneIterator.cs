@@ -75,7 +75,7 @@ namespace VerletEditor
                 var c = index >= 0 ? _owner.Scene.Constraints[index] : null;
                 string which = c == null ? "" : c.Type == SceneConstraintType.Angle
                     ? $", i vinkeln vid Verlet {c.Joint} mellan Verlet {c.A} och {c.B}"
-                    : c.HasSurface ? $", i constraint {SceneView.NameOf(c.Type)} mellan Verlet {c.A} och ytan med hörnen {string.Join(", ", c.Corners!)}"
+                    : c.CornerCount > 0 ? $", i constrainten {SceneView.NameOf(c.Type)} mellan Verlet {c.A} och hörnen {string.Join(", ", c.Corners!)}"
                     : $", i constraint {SceneView.NameOf(c.Type)} mellan Verlet {c.A} och {c.B}";
                 _owner.SetStatusMessage($"Iterate avbröts: ingen lösning efter {MaxIterations} varv; största fel {FormatError(worst)}.");
                 _owner.RaiseIterationFailed($"Ingen lösning hittades där alla constraints är uppfyllda.\n\n" +
@@ -166,8 +166,7 @@ namespace VerletEditor
                     AngleConstraint ac => MathF.Max(ac.AngleError, MathF.Abs(ac.TwistError) * MathF.Sin(ac.Angle * MathF.PI / 180f)) * MathF.PI / 180f *
                         MathF.Min(Vector3.Distance(ac.A.Position, ac.Joint.Position), Vector3.Distance(ac.B.Position, ac.Joint.Position)),
                     InsideConstraint => MathF.Max(0f, d + c.A.Radius - c.B.Radius),
-                    PlaneConstraint pc => MathF.Abs(pc.Error),
-                    SurfaceConstraint sc => sc.Error,
+                    TouchConstraint tc => tc.Error,
                     SceneOnlyConstraint => 0f, // en rörelse gör inget när scenen itereras
                     _ => MathF.Max(0f, c.A.Radius + c.B.Radius - d)
                 };

@@ -60,7 +60,7 @@ namespace VerletCore
             scene.Verlets.Remove(root);
             scene.Constraints.RemoveAll(c => c.Involves(root.Id));
             scene.Figures.RemoveAll(s => s.Involves(root.Id));
-            scene.DropBrokenSurfaces();
+            scene.DropBrokenTouches();
             foreach (var v in scene.Verlets.Where(v => v.Parent == root.Id)) v.Parent = null;
             return root;
         }

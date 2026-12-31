@@ -301,7 +301,7 @@ namespace VerletEditor
                 return;
             }
 
-            // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först, och ytor.
+            // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först, och ytor och volymer.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
             _dragMoved = false;
@@ -329,7 +329,7 @@ namespace VerletEditor
             var hit = CycleClick(e.Location, candidates, ctrl, out var previous);
             if (hit is not SceneVerlet) _rotate = (e.Location, RotationPivot());
 
-            // En yta kan täcka en stor del av bilden, så den markeras först när knappen släpps utan att musen dragits. Ett drag vrider vyn och
+            // En yta eller volym kan täcka en stor del av bilden, så den markeras först när knappen släpps utan att musen dragits. Ett drag vrider vyn och
             // ändrar inte markeringen, som på en tom plats. Står det markerade på tur på samma punkt gäller _pendingCycle nedan, så att det kan dras.
             if (hit is SceneFigure surface && (ctrl || !(previous is SceneVerlet before && _owner.Selection._selectedVerlets.Contains(before))))
             {
@@ -383,7 +383,7 @@ namespace VerletEditor
         private bool _rotated;
         private bool _clearOnClick;
 
-        /// <summary>Ytan som markeras när knappen släpps, det som förra Ctrl-klicket på punkten gällde och som då ångras, och om det är ett Ctrl-klick.</summary>
+        /// <summary>Ytan eller volymen som markeras när knappen släpps, det som förra Ctrl-klicket på punkten gällde och som då ångras, och om det är ett Ctrl-klick.</summary>
         private (SceneFigure surface, object? undo, bool ctrl)? _surfaceClick;
 
         /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>

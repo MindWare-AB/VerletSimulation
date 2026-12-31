@@ -46,23 +46,32 @@ namespace VerletCore
         /// <summary>Vinkel (angle), ritad som en båge vid leden mellan de två grannarna: cyan.</summary>
         public static readonly Color Angle = Color.FromArgb(0, 255, 255);
 
-        /// <summary>Plan (plane), strecket från en Verlet till planet genom en yta: lila.</summary>
-        public static readonly Color Plane = Color.FromArgb(150, 0, 255);
-
         /// <summary>Yta (surface), strecket från en Verlet till den närmaste punkten på ytan den stannar mot: orange.</summary>
         public static readonly Color Surface = Color.FromArgb(255, 165, 0);
+
+        /// <summary>Inuti en volym (volume inside), strecket från en Verlet till den närmaste punkten på volymen: mörkgrön, som en mörkare Inside.</summary>
+        public static readonly Color VolumeInside = Color.FromArgb(0, 130, 60);
+
+        /// <summary>Utanför en volym (volume outside), strecket från en Verlet till den närmaste punkten på volymen: lila, som en mörkare Outside.</summary>
+        public static readonly Color VolumeOutside = Color.FromArgb(150, 0, 200);
 
         /// <summary>Rörelsen (MotionConstraint): vit, så att den inte förväxlas med någon av de andra.</summary>
         public static readonly Color Motion = Color.FromArgb(255, 255, 255);
 
-        /// <summary>En yta eller volym (SceneFigure) utan textur i 3D, och dess kanter i 2D: ljusblå, ljusare än fyllningen i en Verlet. Gult är bara det som är markerat.</summary>
-        public static readonly Color Figure = Color.FromArgb(175, 225, 255);
+        /// <summary>En yta utan textur i 3D, och dess kanter i 2D: ljusblå, ljusare än fyllningen i en Verlet. Gult är bara det som är markerat.</summary>
+        public static readonly Color SurfaceFigure = Color.FromArgb(175, 225, 255);
+
+        /// <summary>En volym utan textur i 3D, och dess kanter i 2D: ljusgrön, blekare än strecket för <see cref="Inside"/>.</summary>
+        public static readonly Color VolumeFigure = Color.FromArgb(160, 255, 160);
+
+        /// <summary>Färgen på en yta eller volym, eller <see cref="Selected"/> när den är markerad.</summary>
+        public static Color ColorOf(SceneFigure figure, bool selected = false) => selected ? Selected : figure.IsVolume ? VolumeFigure : SurfaceFigure;
 
         /// <summary>
-        /// En ytas fyllning i 2D: kanternas färg, halvgenomskinlig så att det bakom syns, eller <see cref="Selected"/> när den är markerad, tätare så
-        /// att den är gul också ovanpå en blå Verlet.
+        /// Fyllningen i en yta eller volym i 2D: kanternas färg, halvgenomskinlig så att det bakom syns, eller <see cref="Selected"/> när den är
+        /// markerad, tätare så att den är gul också ovanpå en blå Verlet.
         /// </summary>
-        public static Color SurfaceFill(bool selected = false) => selected ? Color.FromArgb(200, Selected) : Color.FromArgb(110, Figure);
+        public static Color FillOf(SceneFigure figure, bool selected = false) => Color.FromArgb(selected ? 200 : 110, ColorOf(figure, selected));
 
         /// <summary>Hastighetspilen från mitten av en Verlet med inre Verlets, och dess text med x, y och z: svart.</summary>
         public static readonly Color Velocity = Color.FromArgb(0, 0, 0);
@@ -86,8 +95,9 @@ namespace VerletCore
             SceneConstraintType.Outside => Outside,
             SceneConstraintType.Inside => Inside,
             SceneConstraintType.Angle => Angle,
-            SceneConstraintType.Plane => Plane,
             SceneConstraintType.Surface => Surface,
+            SceneConstraintType.VolumeInside => VolumeInside,
+            SceneConstraintType.VolumeOutside => VolumeOutside,
             SceneConstraintType.Motion => Motion,
             _ => Distance
         };

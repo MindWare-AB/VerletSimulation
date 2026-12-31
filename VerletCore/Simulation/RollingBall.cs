@@ -43,11 +43,11 @@ namespace VerletCore
         private readonly Verlet[] _others;   // det bollen kan stöta i
         private readonly bool[] _isOuter;    // om bollen ligger inuti den, som i skålen
         private readonly Vector3[] _before;  // var de var före delsteget
-        private readonly SurfaceConstraint[] _surfaces; // ytorna den kan stöta i
-        private readonly Vector3[] _cornersBefore;      // var deras hörn var före delsteget, tre för varje yta
+        private readonly TouchConstraint[] _touches; // ytorna och volymerna den kan stöta i
+        private readonly Vector3[][] _cornersBefore; // var deras hörn var före delsteget
         private Vector3 _velocity;           // bollens fart i delsteget, innan constraints löses
 
-        /// <summary>Bollen stöter i det som den har en constraint för inuti, utanför eller yta mot bland <paramref name="constraints"/>.</summary>
+        /// <summary>Bollen stöter i det som den har en constraint för inuti, utanför, yta eller volym mot bland <paramref name="constraints"/>.</summary>
         public RollingBall(Verlet ball, IEnumerable<Constraint> constraints)
         {
             Ball = ball;
@@ -55,8 +55,8 @@ namespace VerletCore
             _others = [.. touched.Select(c => c.A == ball ? c.B : c.A)];
             _isOuter = [.. touched.Select(c => c is InsideConstraint)];
             _before = new Vector3[_others.Length];
-            _surfaces = [.. constraints.OfType<SurfaceConstraint>().Where(c => c.A == ball)];
-            _cornersBefore = new Vector3[_surfaces.Length * SceneFigure.SurfaceCorners];
+            _touches = [.. constraints.OfType<TouchConstraint>().Where(c => c.A == ball)];
+            _cornersBefore = [.. _touches.Select(c => new Vector3[c.Corners.Count])];
         }
 
         /// <summary>Vrider bollen, och det den snurrar runt, när det den ligger i vrids.</summary>
@@ -70,7 +70,8 @@ namespace VerletCore
         internal void Begin()
         {
             for (int i = 0; i < _others.Length; i++) _before[i] = _others[i].Position;
-            for (int i = 0; i < _cornersBefore.Length; i++) _cornersBefore[i] = _surfaces[i / SceneFigure.SurfaceCorners].Corners[i % SceneFigure.SurfaceCorners].Position;
+            for (int i = 0; i < _touches.Length; i++)
+                for (int k = 0; k < _cornersBefore[i].Length; k++) _cornersBefore[i][k] = _touches[i].Corners[k].Position;
         }
 
         /// <summary>När Verlets har flyttats efter sin fart, och innan constraints löses.</summary>
@@ -92,14 +93,15 @@ namespace VerletCore
                 if (distance < 1e-6f || (_isOuter[i] ? distance < reach - Touching : distance > reach + Touching)) continue;
                 Hit(away / (_isOuter[i] ? -distance : distance), (other.Position - _before[i]) / h);
             }
-            for (int i = 0; i < _surfaces.Length; i++)
-            {
-                var (normal, distance, shares) = _surfaces[i].Contact();
-                if (distance > radius + Touching || normal == Vector3.Zero) continue;
-                var moved = Vector3.Zero;
-                for (int k = 0; k < SceneFigure.SurfaceCorners; k++) moved += shares[k] * (_surfaces[i].Corners[k].Position - _cornersBefore[i * SceneFigure.SurfaceCorners + k]);
-                Hit(normal, moved / h);
-            }
+            for (int i = 0; i < _touches.Length; i++)
+                for (int face = 0; face < _touches[i].Faces; face++)
+                {
+                    var (normal, distance, shares) = _touches[i].Contact(face);
+                    if (distance > radius + Touching || normal == Vector3.Zero) continue;
+                    var moved = Vector3.Zero;
+                    for (int k = 0; k < _cornersBefore[i].Length; k++) moved += shares[k] * (_touches[i].Corners[k].Position - _cornersBefore[i][k]);
+                    Hit(normal, moved / h);
+                }
             if (!float.IsFinite(velocity.LengthSquared()) || !float.IsFinite(spin.LengthSquared())) return;
             Spin = spin;
             Ball.PreviousPosition = Ball.Position - velocity * h;

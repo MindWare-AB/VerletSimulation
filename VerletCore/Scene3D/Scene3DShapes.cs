@@ -124,7 +124,7 @@ namespace VerletCore
             {
                 if (!corners.All(c => float.IsFinite(c.X + c.Y + c.Z))) continue;
                 bool selected = _owner.IsSelected(figure);
-                var color = Linear(selected ? ColorScheme.Selected : ColorScheme.Figure);
+                var color = Linear(ColorScheme.ColorOf(figure, selected));
                 var texture = figure.Texture != null ? SceneTexture.Get(figure.Texture) : null;
                 foreach (var (triangle, ids) in FigureShape.Triangles(corners).Zip(FigureShape.Triangles(figure.Corners)))
                 {

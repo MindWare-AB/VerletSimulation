@@ -150,29 +150,20 @@ namespace VerletCore
                     rebuilt.Add(c);
                     continue;
                 }
-                // Ett plan flyttar en sammansatt Verlet som en kropp. Är avståndet det minsta gäller det i stället lederna i en kropp, så att det är de
-                // som stannar mot planet, lika långt från det med sin egen yta som ringen skulle ha gjort.
-                if (c is PlaneConstraint plane)
-                {
-                    var leaves = plane.AtLeast ? TouchingOf(c.A) : [c.A];
-                    var rings = leaves.Concat(plane.Corners).Distinct().Where(compositeOf.ContainsKey).Select(v => compositeOf[v]).ToList();
-                    foreach (var leaf in leaves)
-                    {
-                        float nearer = c.A.Radius - leaf.Radius, distance = plane.Distance;
-                        if (!ReferenceEquals(leaf, c.A)) distance = distance >= 0f ? MathF.Max(0f, distance - nearer) : MathF.Min(-1e-6f, distance + nearer);
-                        var own = new PlaneConstraint(leaf, plane.Corners, distance, plane.AtLeast);
-                        rebuilt.Add(rings.Count == 0 ? own : new CarriedPlane(own, rings));
-                    }
-                    continue;
-                }
-                // Mot en yta stannar lederna i en kropp, och annars Verleten själv, också en sammansatt, som då flyttas hel. Lederna studsar inte,
-                // så att gubben kan gå på ytan.
-                if (c is SurfaceConstraint surface)
+                // Mot en yta eller volym stannar lederna i en kropp, och annars Verleten själv, också en sammansatt, som då flyttas hel. Lederna
+                // studsar inte, så att gubben kan gå på den.
+                if (c is TouchConstraint touch)
                 {
                     foreach (var part in TouchingOf(c.A))
                     {
-                        float bounce = ReferenceEquals(part, c.A) ? surface.Bounce : 0f;
-                        rebuilt.Add(RingsAmong([part, .. surface.Corners]) is { Count: > 0 } rings ? new CarriedSurface(part, surface.Corners, bounce, rings) : new SurfaceConstraint(part, surface.Corners, bounce));
+                        var own = touch.For(part, ReferenceEquals(part, c.A) ? touch.Bounce : 0f);
+                        if (RingsAmong([part, .. touch.Corners]) is { Count: > 0 } rings)
+                        {
+                            own.Carrying = solve => Carry(rings, solve);
+                            // Ringen är tung i simuleringen, och farten finns i det som är inuti den.
+                            own.ContentsOf = v => rings.Find(r => r.Ring == v) is { } composite ? composite.PinnedInScene ? [] : composite.Movable : null;
+                        }
+                        rebuilt.Add(own);
                     }
                     continue;
                 }
@@ -221,7 +212,7 @@ namespace VerletCore
             var nested = new HashSet<(int, int)>();
             foreach (var c in simulation.Constraints)
             {
-                if (c is AngleConstraint or PlaneConstraint or SurfaceConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och ytans hörn, kan fortfarande stöta i varandra
+                if (c is AngleConstraint or TouchConstraint) continue; // ändpunkterna i en vinkel, och en Verlet och hörnen i en yta eller volym, kan fortfarande stöta i varandra
                 constrained.Add(Key(c.A, c.B));
                 if (c is InsideConstraint) nested.Add(Key(Top(c.A), Top(c.B)));
             }

@@ -24,7 +24,11 @@ namespace VerletCore
         private State _state = State.None;
 
         /// <summary>Hur planet i Show Grid 2D har vridits, för radvektorer. Det vrids runt den yttersta Verletens mitt, som inte måste vara origo.</summary>
-        public Matrix4x4 Plane => _state.Plane;
+        public Matrix4x4 Plane
+        {
+            get => _state.Plane;
+            set => _state = _state with { Plane = value };
+        }
 
         public Quaternion Of(int id) => _state.Verlets.TryGetValue(id, out var turn) ? turn : Quaternion.Identity;
 

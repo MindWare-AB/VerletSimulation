@@ -41,7 +41,7 @@ namespace VerletEditor
             removedConstraints += _owner.Scene.Constraints.RemoveAll(c => ids.Contains(c.A) || ids.Contains(c.B) || (c.Joint is int j && ids.Contains(j)));
             removedFigures = [.. removedFigures.Union(_owner.Scene.Figures.Where(f => f.Corners.Any(ids.Contains)))];
             _owner.Scene.Figures.RemoveAll(removedFigures.Contains);
-            removedConstraints += _owner.Scene.DropBrokenSurfaces();
+            removedConstraints += _owner.Scene.DropBrokenTouches();
             _owner.Scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
             _owner.Scene.DropBrokenTwists();
 
@@ -138,7 +138,7 @@ namespace VerletEditor
             var removed = new HashSet<SceneConstraint>(involved, ReferenceEqualityComparer.Instance);
             _owner.Scene.Constraints.RemoveAll(removed.Contains);
             _owner.Scene.Figures.RemoveAll(s => s.Corners.Any(ids.Contains));
-            _owner.Scene.DropBrokenSurfaces();
+            _owner.Scene.DropBrokenTouches();
             _owner.Scene.Verlets.RemoveAll(v => ids.Contains(v.Id));
             _owner.Scene.DropBrokenTwists();
 
@@ -609,7 +609,7 @@ namespace VerletEditor
             }
             // En yta eller volym kopieras när alla hörnen gör det; annars skulle kopian sitta fast i originalet.
             _owner.Scene.Figures.AddRange(_owner.Scene.Figures.Where(s => s.Corners.All(copyOf.ContainsKey)).Select(s => s.CopyFor(id => copyOf[id].Id)).ToList());
-            copiedConstraints -= _owner.Scene.DropBrokenSurfaces();
+            copiedConstraints -= _owner.Scene.DropBrokenTouches();
             // Bara de markerade får en constraint för utanför mot sitt original; de inre ligger i var sin ring, också när de
             // är markerade tillsammans med den Verlet de ligger i, som efter Select All.
             var inside = _owner.Composites.DescendantsOf(_owner.Selection._selectedVerlets).Select(v => v.Id).ToHashSet();

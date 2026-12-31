@@ -120,8 +120,7 @@ namespace VerletEditor
             }
             var ids = inner.Select(v => v.Id).ToHashSet();
             foreach (var c in _owner.Scene.Constraints)
-                if ((c.Type == SceneConstraintType.Distance || c.Type == SceneConstraintType.Plane && c.Corners!.All(ids.Contains))
-                    && c.Distance is float d && ids.Contains(c.A) && ids.Contains(c.B))
+                if (c.Type == SceneConstraintType.Distance && c.Distance is float d && ids.Contains(c.A) && ids.Contains(c.B))
                     c.Distance = d * factor;
             ResetCompositePositions();
             // Samma faktor för rörelsen hos en kropp inuti, så att målen i dragningen mot rörelsen är lika stora som

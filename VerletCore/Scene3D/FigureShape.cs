@@ -3,7 +3,7 @@ using System.Numerics;
 namespace VerletCore
 {
     /// <summary>
-    /// Var scenens ytor och volymer ligger: varje hörn är i mitten av sin Verlet, som i <see cref="PlaneConstraint"/>. Verletarna i hörnen sticker
+    /// Var scenens ytor och volymer ligger: varje hörn är i mitten av sin Verlet, som i <see cref="SurfaceConstraint"/>. Verletarna i hörnen sticker
     /// därför ut på båda sidor om ytan. Ytor som möts i två Verlets får samma kant.
     /// </summary>
     public static class FigureShape
@@ -40,6 +40,19 @@ namespace VerletCore
         /// </summary>
         public static IEnumerable<T[]> Triangles<T>(IReadOnlyList<T> c) =>
             c.Count == SceneFigure.VolumeCorners ? [[c[0], c[1], c[2]], [c[0], c[2], c[3]], [c[0], c[3], c[1]], [c[1], c[3], c[2]]] : [[.. c]];
+
+        /// <summary>
+        /// De trianglar som täcker ytan eller volymen i 2D, var och en en gång, så att en halvgenomskinlig fyllning blir lika tät överallt: ytan
+        /// själv, eller de av volymens som är vända mot betraktaren. Hörnen är på skärmen, med z mot betraktaren i valfri skala.
+        /// </summary>
+        public static IEnumerable<Vector3[]> FacingTriangles(Vector3[] corners) => corners.Length != SceneFigure.VolumeCorners ? [corners]
+            : Triangles(corners).Where(t =>
+            {
+                var normal = Vector3.Cross(t[1] - t[0], t[2] - t[0]);
+                // Det fjärde hörnet är på insidan. Vilket det är behövs inte: de tre andra ligger i planet och ger noll.
+                float inwards = corners.Sum(c => Vector3.Dot(normal, c - t[0]));
+                return normal.Z * inwards < 0f;
+            });
 
         /// <summary>Kanterna: ett streck mellan varje par av hörn, tre för en yta och sex för en volym.</summary>
         public static IEnumerable<(Vector3 From, Vector3 To)> Edges(Vector3[] corners) =>

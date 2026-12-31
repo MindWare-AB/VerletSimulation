@@ -53,7 +53,7 @@ namespace VerletEditor
 
         internal readonly List<SceneConstraint> _selectedConstraints = new();
 
-        /// <summary>Alla markerade ytor och volymer, i den ordning de markerades. De väljs i trädet eller med menyerna Surface och Volume, och en yta också med ett klick i bilden.</summary>
+        /// <summary>Alla markerade ytor och volymer, i den ordning de markerades. De väljs med ett klick i bilden eller trädet, eller med menyerna Surface och Volume.</summary>
         public IReadOnlyList<SceneFigure> SelectedFigures => _selectedFigures;
 
         internal readonly List<SceneFigure> _selectedFigures = new();

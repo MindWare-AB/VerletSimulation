@@ -161,8 +161,9 @@ namespace VerletEditor
             SceneConstraintType.Distance => "fast avstånd",
             SceneConstraintType.Inside => "inuti",
             SceneConstraintType.Angle => "vinkel",
-            SceneConstraintType.Plane => "plan",
             SceneConstraintType.Surface => "yta",
+            SceneConstraintType.VolumeInside => "inuti en volym",
+            SceneConstraintType.VolumeOutside => "utanför en volym",
             SceneConstraintType.Motion => "rörelse",
             _ => "utanför"
         };
@@ -468,6 +469,17 @@ namespace VerletEditor
         {
             Viewport.ResetRotation();
             Viewport.FitToScene();
+        }
+
+        /// <summary>
+        /// View > Reset: vyn som när editorn startar, från sidan, som <see cref="ResetView"/>, och planet i Show Grid 2D rakt igen om det har
+        /// vridits med den yttersta Verleten, se <see cref="SceneTurn"/>. Inga Verlets flyttas eller vrids tillbaka.
+        /// </summary>
+        public void ResetViewAndGrid()
+        {
+            Turn.Plane = Matrix4x4.Identity;
+            Viewport.View = EditorView.Side;
+            ResetView();
         }
 
         /// <inheritdoc cref="SceneSelection.Selected"/>

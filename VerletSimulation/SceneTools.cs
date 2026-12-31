@@ -44,7 +44,7 @@ public static class SceneTools
             if (original.Parent is int parent) copyOf[original.Id].Parent = Map(parent);
         scene.Constraints.AddRange(scene.Constraints.Where(c => copyOf.Keys.Any(c.Involves)).Select(c => c.CopyFor(Map)).ToList());
         scene.Figures.AddRange(scene.Figures.Where(s => s.Corners.All(copyOf.ContainsKey)).Select(s => s.CopyFor(Map)).ToList());
-        scene.DropBrokenSurfaces(); // en kopia av bara några av en ytas hörn har ingen egen yta
+        scene.DropBrokenTouches(); // en kopia av bara några av en ytas hörn har ingen egen yta
         return copyOf[verlet.Id];
     }
 

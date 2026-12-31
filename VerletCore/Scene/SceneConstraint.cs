@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace VerletCore
 {
-    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint, och för plan och yta en Verlet och de tre hörnen i en yta.</summary>
+    /// <summary>En constraint mellan två Verlets i scenen, utpekade med deras Id; för vinkel tre, med ledpunkten Joint, och för yta och volym en Verlet och hörnen.</summary>
     public class SceneConstraint : ITextured
     {
         /// <summary>
@@ -19,22 +19,16 @@ namespace VerletCore
         public int A { get; set; }
         public int B { get; set; }
 
-        /// <summary>
-        /// Avståndet i meter för fast avstånd, och för plan, där det är positivt på ytans utsida och negativt på dess insida; används inte för de andra typerna.
-        /// </summary>
+        /// <summary>Avståndet i meter för fast avstånd; används inte för de andra typerna.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public float? Distance { get; set; }
 
         /// <summary>
-        /// Hörnen i ytan som ett plan eller en yta gäller, i samma ordning som i ytan (SceneFigure.Corners); används inte för de andra typerna. Tas ytan bort
-        /// försvinner constrainten, se <see cref="Scene.DropBrokenSurfaces"/>.
+        /// Hörnen i ytan eller volymen som constrainten gäller, i samma ordning som i den (SceneFigure.Corners); används inte för de andra typerna. Tas ytan bort
+        /// försvinner constrainten, se <see cref="Scene.DropBrokenTouches"/>.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<int>? Corners { get; set; }
-
-        /// <summary>Sant om avståndet för ett plan är det minsta tillåtna, så att Verleten får vara längre bort; används inte för de andra typerna.</summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool AtLeast { get; set; }
 
         /// <summary>
         /// Bildfilen med texturen som cylindern för fast avstånd ritas med i 3D, eller null för den vanliga färgen. Hela
@@ -105,7 +99,6 @@ namespace VerletCore
             B = map(B),
             Distance = Distance,
             Corners = Corners?.Select(map).ToList(),
-            AtLeast = AtLeast,
             Texture = Texture,
             Joint = Joint is int joint ? map(joint) : null,
             MinAngle = MinAngle,
@@ -135,16 +128,22 @@ namespace VerletCore
         public bool Involves(int id) => A == id || B == id || Joint == id || Corners?.Contains(id) == true;
 
         /// <summary>
-        /// Dit strecket från A ritas: B:s mitt <paramref name="b"/>, för ett plan punkten i planet mitt för A, eller för en yta den närmaste punkten på den.
+        /// Dit strecket från A ritas: B:s mitt <paramref name="b"/>, eller för en yta eller volym den närmaste punkten på den.
         /// </summary>
         public Vector3 LineEnd(Vector3 a, Vector3 b, Func<int, Vector3?> positionOf) =>
-            HasSurface && Corners is { Count: SceneFigure.SurfaceCorners } c
-            && positionOf(c[0]) is { } p0 && positionOf(c[1]) is { } p1 && positionOf(c[2]) is { } p2
-                ? Type == SceneConstraintType.Plane ? PlaneConstraint.Measure(a, p0, p1, p2).foot : SurfaceConstraint.Closest(a, p0, p1, p2).point : b;
+            CornerCount > 0 && Corners is { } c && c.Count == CornerCount && positionOf(c[0]) is { } p0 && positionOf(c[1]) is { } p1 && positionOf(c[2]) is { } p2
+                ? c.Count == SceneFigure.SurfaceCorners ? SurfaceConstraint.Closest(a, p0, p1, p2).point
+                : positionOf(c[3]) is { } p3 ? VolumeConstraint.Closest(a, [p0, p1, p2, p3]) : b
+                : b;
 
-        /// <summary>Om typen gäller en Surface, med hörnen i <see cref="Corners"/>: plan och yta.</summary>
+        /// <summary>Hur många <see cref="Corners"/> typen har: 3 mot en yta, 4 mot en volym och 0 för de andra typerna.</summary>
         [JsonIgnore]
-        public bool HasSurface => Type is SceneConstraintType.Plane or SceneConstraintType.Surface;
+        public int CornerCount => Type switch
+        {
+            SceneConstraintType.Surface => SceneFigure.SurfaceCorners,
+            SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside => SceneFigure.VolumeCorners,
+            _ => 0
+        };
 
         public bool Connects(int a, int b) => (A == a && B == b) || (A == b && B == a);
     }

@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace VerletEditor
 {
     // View > Undo: ångrar det senaste som bara ändrar det som syns: vyn, vad som är markerat och kryssvalen i menyn View.
@@ -8,9 +10,10 @@ namespace VerletEditor
         private const int MaxViewUndo = 100;
 
         /// <summary>
-        /// En ändring att ångra: vyn, vad som var markerat eller kryssvalen, som det var före den. Bara ett av dem är satt.
+        /// En ändring att ångra: vyn, vad som var markerat eller kryssvalen, som det var före den. Bara ett av dem är satt. Efter View > Reset
+        /// har vyn också hur rutnätets plan var vridet.
         /// </summary>
-        private sealed record ViewUndoStep(SceneCamera? View = null, SelectionState? Selection = null, bool[]? Shown = null);
+        private sealed record ViewUndoStep(SceneCamera? View = null, SelectionState? Selection = null, bool[]? Shown = null, Matrix4x4? Plane = null);
 
         /// <summary>Det markerade. Objekten själva sparas, inte id, som kan ha återanvänts när något har tagits bort.</summary>
         private sealed record SelectionState(List<SceneVerlet> Verlets, List<SceneConstraint> Constraints, List<SceneFigure> Figures, object? Primary)
@@ -35,7 +38,7 @@ namespace VerletEditor
         private ToolStripMenuItem[] ShownItems() =>
         [
             show3DMenuItem, showGrid2DMenuItem, showGridMenuItem, showDistanceMenuItem, showInsideMenuItem,
-            showOutsideMenuItem, showAngleMenuItem, showPlaneMenuItem, showSurfaceMenuItem, showDirectionMenuItem
+            showOutsideMenuItem, showAngleMenuItem, showSurfaceMenuItem, showVolumeInsideMenuItem, showVolumeOutsideMenuItem, showDirectionMenuItem
         ];
 
         private bool _undoing;
@@ -54,6 +57,22 @@ namespace VerletEditor
             sceneView.SelectionChanged += (_, _) => RememberSelection();
             foreach (var item in ShownItems()) item.CheckedChanged += (_, _) => RememberShown();
             ClearViewUndo();
+        }
+
+        /// <summary>View > Reset: vyn och rutnätet som från början, som en enda ändring att ångra.</summary>
+        private void ResetViewAndGrid()
+        {
+            SettleSelection();
+            SettleView();
+            var before = new ViewUndoStep(View: _settledView, Plane: sceneView.Turn.Plane);
+            sceneView.ResetViewAndGrid();
+            SettleView();
+            bool moved = _settledView != before.View;
+            if (moved) _viewUndo.RemoveAt(_viewUndo.Count - 1); // den som RememberView lade till, utan rutnätet
+            if (moved || before.Plane != sceneView.Turn.Plane) AddUndo(before);
+            UpdateViewMenuChecks();
+            sceneView.SetStatusMessage("Reset: vyn är som från början, från sidan, med origo mitt på skärmen och rutnätet rakt. Inga Verlets är flyttade.");
+            UpdateMenus();
         }
 
         private void AddUndo(ViewUndoStep undo)
@@ -84,7 +103,7 @@ namespace VerletEditor
             _viewChanging = false;
             _settledView = sceneView.Camera;
             // En rörelse som slutade där den började är inget att ångra.
-            if (_viewUndo.Count > 0 && _viewUndo[^1] is { View: { } view } && view == _settledView)
+            if (_viewUndo.Count > 0 && _viewUndo[^1] is { View: { } view, Plane: null } && view == _settledView)
                 _viewUndo.RemoveAt(_viewUndo.Count - 1);
         }
 
@@ -203,6 +222,7 @@ namespace VerletEditor
             if (undo.View is { } view)
             {
                 _settledView = view; // så att återställningen inte själv räknas som en ändring
+                if (undo.Plane is { } plane) sceneView.Turn.Plane = plane;
                 sceneView.Camera = view;
                 UpdateViewMenuChecks();
             }

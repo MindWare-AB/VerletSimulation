@@ -16,13 +16,12 @@ namespace VerletCore
         Outside,
         /// <summary>Vinkeln vid ledpunkten Joint, mellan riktningarna mot A och B, hålls mellan MinAngle och MaxAngle.</summary>
         Angle,
-        /// <summary>
-        /// A hålls på avståndet Distance från planet genom ytan med hörnen Corners, eller minst så långt bort med AtLeast; se <see cref="PlaneConstraint"/>.
-        /// B är det första hörnet.
-        /// </summary>
-        Plane,
         /// <summary>A stannar mot ytan med hörnen Corners, bara där triangeln är, se <see cref="SurfaceConstraint"/>. B är det första hörnet.</summary>
         Surface,
+        /// <summary>A hålls inuti volymen med hörnen Corners och studsar mot insidan, se <see cref="VolumeInsideConstraint"/>. B är det första hörnet.</summary>
+        VolumeInside,
+        /// <summary>A hålls utanför volymen med hörnen Corners och studsar mot utsidan, se <see cref="VolumeOutsideConstraint"/>. B är det första hörnet.</summary>
+        VolumeOutside,
         /// <summary>
         /// Rörelsen för en kropp: A är kroppens omslutande Verlet och B dess rot-Verlet. Constrainten håller rörelsefilen
         /// (Motion), vilken Verlet varje led är (Joints), skalan, styrkan på dragningen och dämpningen. SceneBuilder bygger

@@ -38,9 +38,9 @@ namespace VerletEditor
                 return;
             }
 
-            if (type is SceneConstraintType.Plane or SceneConstraintType.Surface)
+            if (type is SceneConstraintType.Surface or SceneConstraintType.VolumeInside or SceneConstraintType.VolumeOutside)
             {
-                _owner.Adding.Rules.AddToSelectedSurface(type);
+                _owner.Adding.Rules.AddToSelectedFigure(type);
                 return;
             }
 

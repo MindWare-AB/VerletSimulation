@@ -235,7 +235,7 @@ namespace VerletEditor
             var shape = _scene.Verlets.Select(v => (v, v.Id, v.Parent, TreeText(v, names))).ToList();
             var parents = _scene.Verlets.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First().Parent);
             _scene.NumberFigures();
-            var constraints = _scene.Constraints.Select(c => (c, OwnerOf(c, parents), c.HasSurface
+            var constraints = _scene.Constraints.Select(c => (c, OwnerOf(c, parents), c.CornerCount > 0
                 ? $"{HeadingOf(c.Type)} {c.Id}: {NameOf(c.A, names)} – {_scene.Figures.FirstOrDefault(f => f.Connects(c.Corners!))?.Name}" : ConstraintText(c, names))).ToList();
             var figures = _scene.Figures.Select(f => (f, NearestAround(f.Corners, parents), $"{f.Name}: {string.Join(" – ", f.Corners.Select(id => NameOf(id, names)))}")).ToList();
             if (_rootNode == null || !shape.SequenceEqual(_treeShape) || !constraints.SequenceEqual(_treeConstraints) || !figures.SequenceEqual(_treeFigures))

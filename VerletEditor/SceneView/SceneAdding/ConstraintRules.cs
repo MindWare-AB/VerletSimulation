@@ -158,48 +158,57 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Constraint > Add > Plane: med en yta och minst en Verlet markerade hålls varje Verlet på det avstånd från ytans plan som den har nu. Med en
-        /// yta och en annan yta eller en volym markerade gäller det hörnen i den andra, så att de hålls isär. De nya constraints markeras.
-        /// Constraint > Add > Surface är likadan, men där stannar varje Verlet mot själva ytan.
+        /// Constraint > Add > Surface, Volume Inside och Volume Outside: med en yta eller volym och minst en Verlet markerade stannar varje Verlet
+        /// mot den. Med två av dem markerade gäller det hörnen i den andra. De nya constraints markeras.
         /// </summary>
-        internal void AddToSelectedSurface(SceneConstraintType type)
+        internal void AddToSelectedFigure(SceneConstraintType type)
         {
-            bool plane = type == SceneConstraintType.Plane;
             var scene = _owner.Scene!;
             var figures = _owner.Selection._selectedFigures;
             var verlets = _owner.Selection._selectedVerlets.ToList();
             const string None = " Ingen constraint skapades.";
-            var surface = figures.FirstOrDefault(f => !f.IsVolume);
-            if (surface != null && figures.Count == 2 && verlets.Count == 0)
+            bool volume = type != SceneConstraintType.Surface, inside = type == SceneConstraintType.VolumeInside;
+            var figure = figures.FirstOrDefault(f => f.IsVolume == volume);
+            if (figure != null && figures.Count == 2 && verlets.Count == 0)
             {
-                var other = figures.First(f => f != surface);
-                if (other.Corners.Any(surface.Involves))
+                var other = figures.First(f => f != figure);
+                if (other.Corners.Any(figure.Involves))
                 {
-                    _owner.ReportError($"{surface.Name} och {other.Name} har gemensamma hörn och kan inte hållas isär." + None);
+                    _owner.ReportError($"{figure.Name} och {other.Name} har gemensamma hörn och kan inte {(inside ? "ligga i varandra" : "hållas isär")}." + None);
                     return;
                 }
                 verlets = [.. other.Corners.Select(id => scene.Find(id)!)];
             }
-            else if (surface == null || figures.Count != 1 || verlets.Count == 0)
+            else if (figure == null || figures.Count != 1 || verlets.Count == 0)
             {
-                _owner.ReportError("Markera en Surface och minst en Verlet, eller en Surface och en annan Surface eller Volume som ska hållas isär. De markeras i trädet, med Ctrl-klick för flera." + None);
+                _owner.ReportError((volume
+                    ? $"Markera en Volume och minst en Verlet som ska hållas {(inside ? "inuti" : "utanför")} den. De markeras i bilden eller trädet, med Ctrl-klick för flera."
+                    : "Markera en Surface och minst en Verlet, eller en Surface och en annan Surface eller Volume som ska hållas isär. De markeras i bilden eller trädet, med Ctrl-klick för flera.") + None);
                 return;
             }
 
-            if (verlets.FirstOrDefault(v => surface.Involves(v.Id)) is { } corner)
+            if (verlets.FirstOrDefault(v => figure.Involves(v.Id)) is { } corner)
             {
-                _owner.ReportError($"Verlet {corner.Id} är ett hörn i {surface.Name}, så den kan inte {(plane ? "hållas på avstånd från" : "stanna mot")} den." + None);
+                _owner.ReportError($"Verlet {corner.Id} är ett hörn i {figure.Name}, så den kan inte {(inside ? "hållas inuti" : "stanna mot")} den." + None);
                 return;
             }
-            if (!plane && verlets.FirstOrDefault(v => SceneComposites.ContentsOf(scene, [v.Id]).Overlaps(surface.Corners)) is { } around)
+            if (verlets.FirstOrDefault(v => SceneComposites.ContentsOf(scene, [v.Id]).Overlaps(figure.Corners)) is { } around)
             {
-                _owner.ReportError($"{surface.Name} ligger inuti Verlet {around.Id}, så den kan inte stanna mot ytan. Markera i stället den Verlet som ska studsa mot {surface.Name}." + None);
+                _owner.ReportError($"{figure.Name} ligger inuti Verlet {around.Id}, så den kan inte {(inside ? "hållas inuti den" : "stanna mot den")}. Markera i stället den Verlet som ska studsa mot {figure.Name}." + None);
                 return;
             }
-            var corners = surface.Corners.Select(id => scene.Find(id)!).ToList();
-            if (FigureShape.NormalOf(corners[0].Position, corners[1].Position, corners[2].Position) == Vector3.Zero)
+            var corners = figure.Corners.Select(id => scene.Find(id)!).ToList();
+            Vector3[] at = [.. corners.Select(c => c.Position)];
+            float room = volume ? VolumeConstraint.Room(at) : 0f;
+            if (volume ? room < 1e-4f : FigureShape.NormalOf(at[0], at[1], at[2]) == Vector3.Zero)
             {
-                _owner.ReportError($"Hörnen i {surface.Name} ligger på en rak linje just nu, så det finns {(plane ? "inget plan att mäta mot" : "ingen yta att stanna mot")}." + None);
+                _owner.ReportError((volume ? $"Hörnen i {figure.Name} ligger i samma plan just nu, så den har ingen insida."
+                    : $"Hörnen i {figure.Name} ligger på en rak linje just nu, så det finns ingen yta att stanna mot.") + None);
+                return;
+            }
+            if (inside && verlets.FirstOrDefault(v => v.Radius > room) is { } large)
+            {
+                _owner.ReportError($"Verlet {large.Id} har radien {large.Radius:0.###} m och får inte plats i {figure.Name}, där det största klotet som ryms har radien {room:0.###} m." + None);
                 return;
             }
             if (verlets.SelectMany(v => corners.Select(c => CrossingProblem(c, v))).FirstOrDefault(p => p != null) is { } crossing)
@@ -207,31 +216,28 @@ namespace VerletEditor
                 _owner.ReportError(crossing + None);
                 return;
             }
+            var opposite = inside ? SceneConstraintType.VolumeOutside : SceneConstraintType.VolumeInside;
+            bool Has(SceneVerlet v, SceneConstraintType of) => scene.Constraints.Any(c => c.Type == of && c.A == v.Id && figure.Connects(c.Corners!));
+            if (volume && verlets.FirstOrDefault(v => Has(v, opposite)) is { } both)
+            {
+                _owner.ReportError($"Verlet {both.Id} hålls redan {(inside ? "utanför" : "inuti")} {figure.Name} och kan inte vara både inuti och utanför." + None);
+                return;
+            }
 
-            var added = verlets.Where(v => !scene.Constraints.Any(c => c.Type == type && c.A == v.Id && surface.Connects(c.Corners!)))
-                .Select(v => new SceneConstraint
-                {
-                    Type = type,
-                    A = v.Id,
-                    B = surface.Corners[0],
-                    Corners = [.. surface.Corners],
-                    Distance = plane ? PlaneConstraint.Measure(v.Position, corners[0].Position, corners[1].Position, corners[2].Position).distance : null
-                }).ToList();
+            var added = verlets.Where(v => !Has(v, type))
+                .Select(v => new SceneConstraint { Type = type, A = v.Id, B = figure.Corners[0], Corners = [.. figure.Corners] }).ToList();
             if (added.Count == 0)
             {
-                _owner.ReportError($"Det finns redan en constraint {SceneView.NameOf(type)} mellan {surface.Name} och de markerade." + None);
+                _owner.ReportError($"Det finns redan en constraint {SceneView.NameOf(type)} mellan {figure.Name} och de markerade." + None);
                 return;
             }
             scene.Constraints.AddRange(added);
             _owner.Selection.SetSelection([], added, added[^1]);
-            if (!plane)
-            {
-                bool touching = verlets.Any(v => Vector3.Distance(SurfaceConstraint.Closest(v.Position, corners[0].Position, corners[1].Position, corners[2].Position).point, v.Position) < v.Radius - 1e-4f);
-                _owner.SetStatusMessage((added.Count == 1 ? $"Verlet {added[0].A} stannar nu mot {surface.Name}." : $"{added.Count} Verlets stannar nu mot {surface.Name}.")
-                    + (touching ? " Alla är inte utanför ytan än; Iterate flyttar ut dem." : ""));
-            }
-            else _owner.SetStatusMessage((added.Count == 1 ? $"Verlet {added[0].A} hålls nu {MathF.Abs(added[0].Distance!.Value):0.###} m från planet genom {surface.Name}."
-                : $"{added.Count} Verlets hålls nu på sina avstånd från planet genom {surface.Name}.") + " Avståndet, och om det är det minsta tillåtna, ändras i egenskapsfönstret.");
+            var built = SceneBuilder.Build(scene).Constraints;
+            bool wrong = built.Skip(built.Count - added.Count).OfType<TouchConstraint>().Any(c => c.Error > 1e-4f);
+            string who = added.Count == 1 ? $"Verlet {added[0].A}" : $"{added.Count} Verlets";
+            _owner.SetStatusMessage((inside ? $"{who} hålls nu inuti {figure.Name}." : $"{who} stannar nu mot {(volume ? "utsidan av " : "")}{figure.Name}.")
+                + (!wrong ? "" : inside ? " Alla är inte helt inuti än; Iterate flyttar in dem." : " Alla är inte utanför än; Iterate flyttar ut dem."));
             _owner.RaiseSceneChanged(EventArgs.Empty);
             _owner.RaiseConstraintAdded(type);
             _owner.Invalidate();
