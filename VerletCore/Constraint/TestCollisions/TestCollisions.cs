@@ -155,7 +155,7 @@ namespace VerletCore
                 {
                     foreach (var part in TouchingOf(c.A))
                     {
-                        var own = touch.For(part, enclosing.Contains(c.A) ? 0f : touch.Bounce);
+                        var own = touch.For(part);
                         var rings = RingsAmong([part, .. touch.Corners]);
                         // Ringen är tung i simuleringen, och farten finns i det som är inuti den.
                         if (rings.Count > 0)
@@ -198,9 +198,14 @@ namespace VerletCore
                     Add(c, carried);
                 }
             }
-            // Mot insidan av en fast behållare, som skålen, studsar allt utom lederna i en gubbe, så att han kan gå i den.
-            foreach (var c in rebuilt.OfType<InsideConstraint>())
-                if (pinnedInScene.Contains(c.B) && !Outward(c.A).Any(enclosing.Contains)) c.Bounce = InsideConstraint.ContainerBounce;
+            // Allt studsar, mot varandra och mot skålen, ytor och volymer, utom lederna i en gubbe, så att han kan gå. En fast behållare, som skålen,
+            // studsar mindre. En constraint för inuti studsar bara mot en sådan.
+            var containers = rebuilt.OfType<InsideConstraint>().Select(c => c.B).Concat(childrenOf.Keys).Where(pinnedInScene.Contains).ToHashSet();
+            foreach (var v in verlets) v.Bounce = Outward(v).Any(enclosing.Contains) ? 0f : containers.Contains(v) ? Bounce.Container : Bounce.Default;
+            foreach (var c in rebuilt)
+                if (c is TouchConstraint { A.Bounce: > 0f } touch)
+                    touch.Bounces = [.. Enumerable.Range(0, touch.Faces).Select(_ => new Bounce(simulation, [c.A, .. touch.Corners], touch.ContentsOf))];
+                else if (c is OutsideConstraint || c is InsideConstraint && pinnedInScene.Contains(c.B)) c.Bounce = Bounce.Between(simulation, [c.A, c.B]);
             // Friktion har bara det som har en textur, eller ligger i något med en textur, som en fotboll av flera Verlets. En fast behållare, som
             // skålen, ger inte sin friktion till det som ligger i den, men till det som rör vid den. Lederna i en gubbe har ingen, så att han kan gå.
             // Den innersta med en textur bestämmer friktionstalet, se SceneVerlet.Friction.

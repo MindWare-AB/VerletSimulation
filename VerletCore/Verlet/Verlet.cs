@@ -38,6 +38,12 @@ namespace VerletCore
         /// <summary>Position före senaste delsteget. Skillnaden mot Position är Verletens hastighet.</summary>
         public Vector3 PreviousPosition { get; set; }
 
+        /// <summary>Hur långt farten flyttade Verleten i delsteget, innan constraints löstes: farten den kom med till en krock.</summary>
+        internal Vector3 Arriving { get; set; }
+
+        /// <summary>Hur stor del av farten som är kvar när Verleten studsar, 0–1, eller 0 för en som inte studsar, som lederna i en gubbe, se <see cref="VerletCore.Bounce"/>.</summary>
+        internal float Bounce { get; set; }
+
         /// <summary>Friktionstalet mot allt som Verleten rör vid, eller 0 för ingen friktion, se <see cref="VerletCore.Friction"/>.</summary>
         internal float Friction { get; set; }
 

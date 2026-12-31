@@ -15,6 +15,9 @@ namespace VerletCore
         /// <summary>Friktionen mellan A och B när de rör vid varandra, eller null när ingen av dem har någon.</summary>
         internal Friction? Friction { get; set; }
 
+        /// <summary>Studsen när A och B möts, eller null när de inte studsar.</summary>
+        internal Bounce? Bounce { get; set; }
+
         /// <summary>
         /// A och B har just knuffats <paramref name="overlap"/> meter längs <paramref name="normal"/>, riktningen från A mot B: friktionen
         /// mellan dem. Armarna går från deras mitt till där de möts.

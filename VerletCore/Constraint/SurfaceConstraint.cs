@@ -7,9 +7,9 @@ namespace VerletCore
     /// själva triangeln: bredvid den är vägen fri, och mot en kant eller ett hörn knuffas A bort från den närmaste punkten där. Båda sidorna är
     /// lika, och A stannar på den sida den kommer från. B är det första hörnet.
     /// </summary>
-    public class SurfaceConstraint(Verlet a, IReadOnlyList<Verlet> corners, float bounce = TouchConstraint.DefaultBounce) : TouchConstraint(a, corners, bounce)
+    public class SurfaceConstraint(Verlet a, IReadOnlyList<Verlet> corners) : TouchConstraint(a, corners)
     {
-        internal override TouchConstraint For(Verlet a, float bounce) => new SurfaceConstraint(a, Corners, bounce);
+        internal override TouchConstraint For(Verlet a) => new SurfaceConstraint(a, Corners);
 
         /// <summary>
         /// Avståndet från triangeln till A:s mitt, riktningen dit från den närmaste punkten, och hörnens andelar i den punkten. Har mitten gått

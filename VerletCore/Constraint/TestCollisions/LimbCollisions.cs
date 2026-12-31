@@ -32,6 +32,8 @@ namespace VerletCore
             private const float ApartSpeed = 1f;
 
             private readonly List<(Limb A, Limb B, Friction? Friction)> _near = [];
+            // Två tomma Verlets studsar mot varandra. Lederna i en gubbe gör det inte, mot något.
+            private readonly Bounce? _bounce = partsA is [{ IsJoint: true } a] && partsB is [{ IsJoint: true } b] ? Bounce.Between(simulation, [a.A, b.A]) : null;
             private readonly Dictionary<(Limb, Limb), Friction> _frictions = []; // samma hela tiden, eftersom paren kan letas upp mitt i ett delsteg
             private int _rounds;
 
@@ -78,9 +80,9 @@ namespace VerletCore
             /// <summary>
             /// Skjuter isär två delar som överlappar, där de är närmast varandra. Varje delars två leder flyttas efter sina massor och
             /// efter hur nära krocken de är, så att delen vrids om den träffas i ena änden. Knuffen tar bort farten som för
-            /// dem mot varandra, som en stöt utan studs, och skjuter isär dem med högst <see cref="ApartSpeed"/>.
+            /// dem mot varandra och skjuter isär dem med högst <see cref="ApartSpeed"/>.
             /// Räcker inte det flyttas hela kropparna resten av vägen utan att få någon fart: två kroppar som har hamnat i varandra, till
-            /// exempel efter ett drag med Shift, skulle annars skjutas iväg.
+            /// exempel efter ett drag med Shift, skulle annars skjutas iväg. Studsen räknas efteråt, se <see cref="Bounce"/>.
             /// </summary>
             private void Push(Limb a, Limb b, Friction? friction)
             {
@@ -101,6 +103,7 @@ namespace VerletCore
                 float approach = Vector3.Dot(VelocityAt(b, t) - VelocityAt(a, s), normal); // negativ när de närmar sig
                 float sum = Give(a, s) + Give(b, t);
                 if (sum <= 0f) return;
+                _bounce?.Touch(-normal, reach - distance, Vector4.UnitX);
                 float overlap = reach - distance, move = Math.Clamp(ApartSpeed * simulation.LastSubStep - approach, 0f, overlap);
                 Vector3 push = normal * (move / sum);
                 Move(a, s, -push);

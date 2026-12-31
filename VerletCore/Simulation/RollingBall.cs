@@ -12,7 +12,7 @@ namespace VerletCore
     public sealed class RollingBall
     {
         /// <summary>Hur stor del av farten mot en yta som är kvar åt andra hållet efter en studs, 0–1.</summary>
-        public float Bounce { get; init; } = 0.65f;
+        public float Bounce { get; init; } = VerletCore.Bounce.Default;
 
         /// <summary>Friktionstalet: den största friktionen, som del av kraften mot ytan.</summary>
         public float Friction { get; init; } = 0.5f;
@@ -22,9 +22,6 @@ namespace VerletCore
 
         /// <summary>Luftmotståndet: inbromsningen är det här talet gånger farten i kvadrat, per meter.</summary>
         public float Drag { get; init; } = 0.013f;
-
-        /// <summary>Under den här farten mot ytan, i m/s, studsar bollen inte, så att den kan ligga still och rulla.</summary>
-        private const float MinBounceSpeed = 0.3f;
 
         /// <summary>Så nära, i meter, räknas som att bollen rör vid något.</summary>
         private const float Touching = 0.001f;
@@ -119,7 +116,7 @@ namespace VerletCore
                 Vector3 slip = velocity + Vector3.Cross(spin, toSurface) - surface;
                 float into = -Vector3.Dot(slip, normal);
                 if (into <= 0f) return;
-                float push = into > MinBounceSpeed ? into * (1f + Bounce) : into;
+                float push = into > VerletCore.Bounce.MinSpeed ? into * (1f + Bounce) : into;
                 velocity += normal * push;
 
                 // Friktionen är så stor att glidningen upphör, men högst Friction gånger stöten.

@@ -17,6 +17,7 @@ namespace VerletCore
 
             var (normal, distance) = Separation();
             ApplyCorrection(normal, minDistance - distance); // positivt: skjut isär
+            Bounce?.Touch(-normal, minDistance - distance, Vector4.UnitX);
             Rub(normal, minDistance - distance, normal * A.Radius, normal * -B.Radius);
         }
     }

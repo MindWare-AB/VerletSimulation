@@ -7,7 +7,7 @@ namespace VerletCore
     /// <see cref="VolumeOutsideConstraint"/>. Vad som är utåt räknas från det hörn som inte är med i triangeln, så att det stämmer också om
     /// volymen vänds ut och in. Är den helt platt finns ingen insida, och då gör constrainten inget.
     /// </summary>
-    public abstract class VolumeConstraint(Verlet a, IReadOnlyList<Verlet> corners, float bounce) : TouchConstraint(a, corners, bounce)
+    public abstract class VolumeConstraint(Verlet a, IReadOnlyList<Verlet> corners) : TouchConstraint(a, corners)
     {
         /// <summary>De fyra trianglarna: tre hörn var, och det fjärde, som är på insidan.</summary>
         protected static readonly (int I, int J, int K, int Inner)[] Sides =
@@ -57,11 +57,11 @@ namespace VerletCore
     /// A hålls helt inuti volymen och studsar mot insidan. Den är alltid på rätt sida om alla fyra trianglar, så den kommer inte ut hur fort den
     /// än rör sig, och är den utanför från början flyttas den in.
     /// </summary>
-    public sealed class VolumeInsideConstraint(Verlet a, IReadOnlyList<Verlet> corners, float bounce = TouchConstraint.DefaultBounce) : VolumeConstraint(a, corners, bounce)
+    public sealed class VolumeInsideConstraint(Verlet a, IReadOnlyList<Verlet> corners) : VolumeConstraint(a, corners)
     {
         public override int Faces => Sides.Length;
 
-        internal override TouchConstraint For(Verlet a, float bounce) => new VolumeInsideConstraint(a, Corners, bounce);
+        internal override TouchConstraint For(Verlet a) => new VolumeInsideConstraint(a, Corners);
 
         public override (Vector3 normal, float distance, Vector4 shares) Contact(int face)
         {
@@ -76,9 +76,9 @@ namespace VerletCore
     /// Går mitten in i eller tvärs igenom volymen i ett delsteg läggs den tillbaka utanför den triangel den gick in genom. Är den inuti från
     /// början flyttas den ut genom den närmaste.
     /// </summary>
-    public sealed class VolumeOutsideConstraint(Verlet a, IReadOnlyList<Verlet> corners, float bounce = TouchConstraint.DefaultBounce) : VolumeConstraint(a, corners, bounce)
+    public sealed class VolumeOutsideConstraint(Verlet a, IReadOnlyList<Verlet> corners) : VolumeConstraint(a, corners)
     {
-        internal override TouchConstraint For(Verlet a, float bounce) => new VolumeOutsideConstraint(a, Corners, bounce);
+        internal override TouchConstraint For(Verlet a) => new VolumeOutsideConstraint(a, Corners);
 
         public override (Vector3 normal, float distance, Vector4 shares) Contact(int face)
         {
