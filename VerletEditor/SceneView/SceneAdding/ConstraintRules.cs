@@ -13,7 +13,8 @@ namespace VerletEditor
 
         /// <summary>
         /// Lägger till en constraint för fast avstånd mellan varje par av markerade Verlets, med det
-        /// avstånd de har nu. Par som redan har en sådan hoppas över. Markeringen behålls.
+        /// avstånd de har nu. Par som redan har en sådan hoppas över. Markeringen behålls. Skulle ett avstånd
+        /// gå mellan en yttre Verlet och något inuti den varnas användaren först.
         /// </summary>
         internal void AddDistanceBetweenSelected()
         {
@@ -28,12 +29,18 @@ namespace VerletEditor
                         return;
                     }
 
+            if (!OuterDistancesConfirmed(verlets))
+            {
+                _owner.SetStatusMessage("Ingen constraint fast avstånd skapades.");
+                return;
+            }
+
             int added = 0, skipped = 0;
             for (int i = 0; i < verlets.Count; i++)
                 for (int j = i + 1; j < verlets.Count; j++)
                 {
                     SceneVerlet a = verlets[i], b = verlets[j];
-                    if (_owner.Scene.Constraints.Any(c => c.Type == SceneConstraintType.Distance && c.Connects(a.Id, b.Id)))
+                    if (HasDistance(a, b))
                     {
                         skipped++;
                         continue;
@@ -56,6 +63,36 @@ namespace VerletEditor
                 _owner.RaiseConstraintAdded(SceneConstraintType.Distance);
             }
             _owner.Invalidate();
+        }
+
+        private bool HasDistance(SceneVerlet a, SceneVerlet b) =>
+            _owner.Scene!.Constraints.Any(c => c.Type == SceneConstraintType.Distance && c.Connects(a.Id, b.Id));
+
+        /// <summary>
+        /// Varnar när nya fasta avstånd skulle gå från en markerad yttre Verlets mitt till markerade Verlets inuti den. Det är tillåtet, men
+        /// oftast är den yttre med av misstag efter Select All, och då går det sällan att uppfylla alla avstånd. False om användaren ångrar sig.
+        /// </summary>
+        private bool OuterDistancesConfirmed(List<SceneVerlet> verlets)
+        {
+            if (_owner.ConfirmOuterDistances == null) return true;
+            var outer = new List<int>();
+            int distances = 0;
+            foreach (var v in verlets)
+            {
+                var contents = SceneComposites.ContentsOf(_owner.Scene!, [v.Id]);
+                int toInner = verlets.Count(inner => !ReferenceEquals(inner, v) && contents.Contains(inner.Id) && !HasDistance(v, inner));
+                if (toInner == 0) continue;
+                outer.Add(v.Id);
+                distances += toInner;
+            }
+            if (outer.Count == 0) return true;
+
+            string names = $"Verlet {string.Join(", ", outer.Order())}";
+            return _owner.ConfirmOuterDistances($"{names} är markerad{(outer.Count > 1 ? "e" : "")} tillsammans med Verlets som ligger inuti.\n\n" +
+                $"Då skapas också {(distances == 1 ? "ett fast avstånd" : $"{distances} fasta avstånd")} från den yttres mittpunkt till de inre, " +
+                "och då kan det bli omöjligt för Iterate att uppfylla alla.\n\n" +
+                $"Vill du bara ha avstånd mellan de inre väljer du Avbryt, avmarkerar {names} med Ctrl-klick i trädet och väljer Add > Fixed igen.\n\n" +
+                "Vill du skapa alla avstånden ändå?");
         }
 
         /// <summary>

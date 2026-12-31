@@ -181,6 +181,9 @@ namespace VerletEditor
         /// <summary>Visar en varning innan något tas bort och svarar true om det ska tas bort ändå, se <see cref="SceneEditing.DeleteSelected"/>.</summary>
         internal Func<string, bool>? ConfirmRemoval;
 
+        /// <summary>Visar en varning innan fasta avstånd läggs till mot en yttre Verlet och svarar true om de ska läggas till ändå, se <see cref="ConstraintRules.AddDistanceBetweenSelected"/>.</summary>
+        internal Func<string, bool>? ConfirmOuterDistances;
+
         internal void ReportError(string message)
         {
             StatusMessage = message;
@@ -667,24 +670,6 @@ namespace VerletEditor
         {
             get => Iterator.IterateTolerance;
             set => Iterator.IterateTolerance = value;
-        }
-
-        /// <inheritdoc cref="SceneIterator.ResetLengths"/>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool IterateResetLengths
-        {
-            get => Iterator.ResetLengths;
-            set => Iterator.ResetLengths = value;
-        }
-
-        /// <inheritdoc cref="SceneIterator.LockAll"/>
-        [Browsable(false)]
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool IterateLockAll
-        {
-            get => Iterator.LockAll;
-            set => Iterator.LockAll = value;
         }
 
         /// <inheritdoc cref="SceneIterator.IterateConstraints"/>

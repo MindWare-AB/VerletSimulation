@@ -21,7 +21,7 @@ namespace VerletEditor
             nameof(B) => _constraint.Type != SceneConstraintType.Plane,
             nameof(Corners) or nameof(AtLeast) => _constraint.Type == SceneConstraintType.Plane,
             nameof(Distance) => _constraint.Type is SceneConstraintType.Distance or SceneConstraintType.Plane,
-            nameof(Locked) or nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
+            nameof(Texture) => _constraint.Type == SceneConstraintType.Distance,
             nameof(Joint) or nameof(MinAngle) or nameof(MaxAngle) => _constraint.Type == SceneConstraintType.Angle,
             nameof(MinTwist) or nameof(MaxTwist) or nameof(TwistReference) => _constraint.Type == SceneConstraintType.Angle && _constraint.Twist != null,
             _ => true
@@ -160,22 +160,6 @@ namespace VerletEditor
                     throw new InvalidOperationException("Bara en constraint för fast avstånd har ett avstånd.");
                 }
                 _constraint.Distance = value;
-            }
-        }
-
-        [Category("Constraint"), DisplayName("Locked"), DefaultValue(true)]
-        [Description("Om avståndet är låst. Med True behåller det sin längd i Constraint > Iterate. Med False får Iterate ändra längden, så att den blir vad de andra constraints ger, till exempel för diagonalerna i en kvadrat. I simuleringen hålls längden i båda fallen.")]
-        public bool Locked
-        {
-            get => !_constraint.Unlocked;
-            set
-            {
-                if (_constraint.Type != SceneConstraintType.Distance)
-                {
-                    if (_oneOfSeveral) return;
-                    throw new InvalidOperationException("Bara en constraint för fast avstånd kan låsas.");
-                }
-                _constraint.Unlocked = !value;
             }
         }
 

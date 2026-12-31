@@ -1,0 +1,152 @@
+{
+  "version": 3,
+  "camera": {
+    "view": "side",
+    "zoom": 1,
+    "halfExtent": 5,
+    "centerX": 0.088374645,
+    "centerY": 0.8707064,
+    "yaw": 0.57599986,
+    "pitch": -1.9231853
+  },
+  "verlets": [
+    {
+      "id": 6,
+      "x": 0.17718606,
+      "y": 1.0347427,
+      "z": -0.11056557,
+      "radius": 7.0265565,
+      "mass": 3,
+      "color": "#BEC8E1",
+      "pinned": false
+    },
+    {
+      "id": 1,
+      "x": 0.17718606,
+      "y": 1.0347427,
+      "z": -0.11056557,
+      "radius": 7.0265565,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 6
+    },
+    {
+      "id": 4,
+      "x": 0.78397274,
+      "y": 1.274279,
+      "z": -0.15447313,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 1
+    },
+    {
+      "id": 3,
+      "x": 0.7317722,
+      "y": 0.32991564,
+      "z": 0.1911187,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 1
+    },
+    {
+      "id": 2,
+      "x": -0.10708861,
+      "y": 0.8135073,
+      "z": -0.0588215,
+      "radius": 0.9971197,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 1
+    },
+    {
+      "id": 5,
+      "x": -2.5115786,
+      "y": 0.22012363,
+      "z": 0.7845827,
+      "radius": 0.67951,
+      "mass": 3,
+      "color": "#4696E6",
+      "pinned": false,
+      "parent": 1
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "type": "inside",
+      "a": 4,
+      "b": 1
+    },
+    {
+      "id": 2,
+      "type": "inside",
+      "a": 3,
+      "b": 1
+    },
+    {
+      "id": 3,
+      "type": "inside",
+      "a": 2,
+      "b": 1
+    },
+    {
+      "id": 7,
+      "type": "inside",
+      "a": 5,
+      "b": 1
+    },
+    {
+      "id": 8,
+      "type": "distance",
+      "a": 4,
+      "b": 3,
+      "distance": 1
+    },
+    {
+      "id": 9,
+      "type": "distance",
+      "a": 4,
+      "b": 2,
+      "distance": 1
+    },
+    {
+      "id": 10,
+      "type": "distance",
+      "a": 4,
+      "b": 5,
+      "distance": 1
+    },
+    {
+      "id": 11,
+      "type": "distance",
+      "a": 3,
+      "b": 2,
+      "distance": 1
+    },
+    {
+      "id": 12,
+      "type": "distance",
+      "a": 3,
+      "b": 5,
+      "distance": 1
+    },
+    {
+      "id": 13,
+      "type": "distance",
+      "a": 2,
+      "b": 5,
+      "distance": 1
+    },
+    {
+      "type": "inside",
+      "a": 1,
+      "b": 6
+    }
+  ]
+}

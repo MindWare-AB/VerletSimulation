@@ -276,7 +276,6 @@ namespace VerletEditor
                 SceneConstraintType.Motion => $"Motion {c.Id}: {MotionFileOf(c)}",
                 SceneConstraintType.Inside => $"Inside {c.Id}: {a} i {b}",
                 SceneConstraintType.Angle when c.Joint is int joint => $"Angle {c.Id}: {a} – {NameOf(joint, names)} – {b}",
-                SceneConstraintType.Distance when !c.Unlocked => $"Distance {c.Id}: {a} – {b} *",
                 _ => $"{c.Type} {c.Id}: {a} – {b}"
             };
         }

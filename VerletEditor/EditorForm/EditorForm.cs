@@ -47,6 +47,8 @@ namespace VerletEditor
             sceneView.StatusMessageChanged += (_, _) => UpdateTitleAndStatus();
             sceneView.ConfirmRemoval = message => MessageBox.Show(this, message, "Ta bort Verlets",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
+            sceneView.ConfirmOuterDistances = message => MessageBox.Show(this, message, "Add Fixed",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
             sceneView.ErrorReported += (_, message) =>
                 MessageBox.Show(this, message, "Verlet Editor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             sceneView.ViewChanged += (_, _) => { UpdateViewControls(); _statusBar.UpdateMousePosition(); };
@@ -136,12 +138,10 @@ namespace VerletEditor
         /// <summary>Constraint > Iterate Settings: ändrar största antal varv, toleransen och kryssrutorna för Iterate.</summary>
         private void ChangeIterateSettings()
         {
-            using var dialog = new IterateSettingsDialog(sceneView.MaxIterations, sceneView.IterateTolerance, sceneView.IterateResetLengths, sceneView.IterateLockAll);
+            using var dialog = new IterateSettingsDialog(sceneView.MaxIterations, sceneView.IterateTolerance);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             sceneView.MaxIterations = dialog.Rounds;
             sceneView.IterateTolerance = dialog.Tolerance;
-            sceneView.IterateResetLengths = dialog.ResetLengths;
-            sceneView.IterateLockAll = dialog.LockAll;
         }
 
         // ---- Rörelser ----

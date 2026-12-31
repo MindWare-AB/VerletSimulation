@@ -37,14 +37,6 @@ namespace VerletCore
         public bool AtLeast { get; set; }
 
         /// <summary>
-        /// Sant om ett fast avstånd är olåst: Constraint > Iterate i VerletEditor bryr sig då inte om dess längd, utan ger det den längd
-        /// som det blir när de andra constraints är uppfyllda. I simuleringen håller det sin längd som ett låst. Används inte för de
-        /// andra typerna, och skrivs bara när det är sant.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool Unlocked { get; set; }
-
-        /// <summary>
         /// Bildfilen med texturen som cylindern för fast avstånd ritas med i 3D, eller null för den vanliga färgen. Hela
         /// sökvägen i minnet; i scenfilen räknas den från scenfilens mapp när bilden ligger i närheten, se Scene.Save.
         /// Påverkar bara hur den ritas i VerletEditor. Används inte för de andra typerna.
@@ -114,7 +106,6 @@ namespace VerletCore
             Distance = Distance,
             Corners = Corners?.Select(map).ToList(),
             AtLeast = AtLeast,
-            Unlocked = Unlocked,
             Texture = Texture,
             Joint = Joint is int joint ? map(joint) : null,
             MinAngle = MinAngle,
