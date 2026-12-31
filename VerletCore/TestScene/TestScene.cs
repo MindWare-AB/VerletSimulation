@@ -151,6 +151,9 @@ namespace VerletCore
                 if (DriveTowardsMotion(simulation, scene, present, motion, MotionConstraints.StrengthOf(constraint), free: true) is not { } drive) continue;
                 // Styrkan och dämpningen läses från rörelsen i scenen i varje delsteg, så att en ändring gäller direkt.
                 drive.Settings = constraint;
+                foreach (var angle in MotionConstraints.SteeringOf(scene, constraint))
+                    if (Find(simulation, scene, angle.A) is { } a && Find(simulation, scene, angle.Joint ?? 0) is { } joint && Find(simulation, scene, angle.B) is { } b)
+                        foreach (var c in simulation.Constraints.OfType<AngleConstraint>().Where(c => c.A == a && c.Joint == joint && c.B == b)) c.Steers = drive;
                 built.Add((constraint, drive));
             }
             KeepObstaclesInPlane(simulation, scene, built);

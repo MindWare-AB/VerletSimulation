@@ -207,7 +207,10 @@ namespace VerletEditor
         /// <summary>Iterate hittade ingen lösning där alla constraints är uppfyllda; texten förklarar varför.</summary>
         public event EventHandler<string>? IterationFailed;
 
-        /// <summary>Ctrl + Shift-klick på en kropp med en rörelse: kroppens rörelse, se SceneHitTester.MotionAt.</summary>
+        /// <summary>
+        /// Ett klick på en kropp med en rörelse, utan att dra: kroppens rörelse, se SceneHitTester.MotionAt. Ett vanligt klick markerar
+        /// också, och gäller bara medan testet går. Med Ctrl + Shift ändras inte markeringen.
+        /// </summary>
         public event EventHandler<SceneConstraint>? BodyReleaseRequested;
 
         internal void RaiseBodyReleaseRequested(SceneConstraint motion) => BodyReleaseRequested?.Invoke(this, motion);

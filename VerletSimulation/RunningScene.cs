@@ -42,7 +42,7 @@ public class RunningScene(Scene scene, Simulation simulation)
     /// <summary>
     /// Tar bort alla rörelser (motion) från kroppen som Verleten är, eller ligger i, så att den bara följer fysiken och faller ihop.
     /// Den behåller farten den har. Rörelserna tas också bort ur scenen, så att kroppen inte börjar gå igen när den sparas och öppnas.
-    /// Returnerar hur många som togs bort.
+    /// Detsamma gäller vinklarna som styr gången, se <see cref="MotionConstraints.SteeringOf"/>. Returnerar hur många rörelser som togs bort.
     /// </summary>
     public int ReleaseMotions(SceneVerlet verlet)
     {
@@ -51,7 +51,8 @@ public class RunningScene(Scene scene, Simulation simulation)
         var motions = MotionConstraints.In(scene).Where(c => body.Contains(c.A)).ToList();
         foreach (var drive in simulation.Constraints.OfType<MotionConstraint>().Where(d => d.Settings is { } c && motions.Contains(c)))
             drive.Release();
-        scene.Constraints.RemoveAll(motions.Contains);
+        var steering = motions.SelectMany(m => MotionConstraints.SteeringOf(scene, m)).ToHashSet();
+        scene.Constraints.RemoveAll(c => motions.Contains(c) || steering.Contains(c));
         return motions.Count;
     }
 }

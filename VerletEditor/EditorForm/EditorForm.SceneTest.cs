@@ -112,7 +112,7 @@ namespace VerletEditor
         }
 
         /// <summary>
-        /// Ctrl + Shift-klick på en kropp medan testet går, eller stegas med Test > Step, stänger av dess rörelse
+        /// Ett klick på en kropp medan testet går, eller Ctrl + Shift-klick också när det stegas med Test > Step, stänger av dess rörelse
         /// <paramref name="motion"/>, så att den bara följer fysiken och faller ihop; se <see cref="MotionConstraint.Release"/>.
         /// Andra kroppar går vidare. Rörelsen finns kvar i scenen, och är på igen efter Reset View eller när testet byggs om.
         /// </summary>
@@ -120,7 +120,7 @@ namespace VerletEditor
         {
             if (_sceneTest is not { Stale: false } test || !(SceneTestRunning || _steppedSinceSnapshot))
             {
-                sceneView.SetStatusMessage("Ctrl + Shift + klick får gubben att falla ihop medan testet går. Starta det med F5.");
+                sceneView.SetStatusMessage("Ett klick får gubben att falla ihop medan testet går. Starta det med F5.");
                 return;
             }
             int index = MotionConstraints.In(_scene).ToList().IndexOf(motion);

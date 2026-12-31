@@ -337,6 +337,7 @@ namespace VerletEditor
             _owner.Focus(); // så att Delete och Esc når kontrollen
             if (e.Button != MouseButtons.Left || _owner.Scene == null) return;
             RememberStart();
+            _clickedBody = null;
 
             bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
             bool shift = (Control.ModifierKeys & Keys.Shift) != 0;
@@ -420,6 +421,10 @@ namespace VerletEditor
                 return;
             }
 
+            // Ett vanligt klick på en kropp medan testet går stänger av dess rörelse när knappen släpps, om musen inte har dragits.
+            if (!ctrl && !shift && !alt && _owner.TestRunning()) _clickedBody = _owner.HitTester.MotionAt(e.Location);
+            _pressedAt = Environment.TickCount64;
+
             // Det som ett klick här kan markera, i klickordning: bara constraints på ett streck, annars Verlets, den innersta först, och ytor och volymer.
             var candidates = _owner.HitTester.ObjectsAt(e.Location);
             _drag = null;
@@ -485,6 +490,23 @@ namespace VerletEditor
         private bool _rotated;
         private bool _clearOnClick;
 
+
+        /// <summary>
+        /// Rörelsen för kroppen som ett vanligt klick började på under ett test. Den tas när knappen trycks, eftersom kroppen kan ha gått
+        /// vidare när den släpps.
+        /// </summary>
+        private SceneConstraint? _clickedBody;
+
+        /// <summary>När knappen trycktes, i millisekunder.</summary>
+        private long _pressedAt;
+
+        /// <summary>
+        /// Om musen fortfarande gör ett klick på <see cref="_clickedBody"/>. Kroppen går, och handen följer gärna med den, så ett kort tryck är
+        /// ett klick hur långt musen än hinner, och ett längre är det tills musen har flyttats en bit. Annars blev det ett drag, som stannar testet.
+        /// </summary>
+        private bool ClickingBody(Point at) =>
+            _clickedBody != null && !_rotated && !_dragMoved &&
+            (Environment.TickCount64 - _pressedAt < 400 || SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), at) <= 4f * SamePointPixels);
 
         /// <summary>Alt hölls nere när knappen trycktes: dras inte musen görs ett Alt-klick när den släpps.</summary>
         private bool _altClick;
@@ -570,7 +592,7 @@ namespace VerletEditor
             if (_rotate is { } rotate)
             {
                 if ((e.Button & MouseButtons.Left) == 0) { _rotate = null; HideRotationLine(); return; }
-                if (!_rotated && SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
+                if (!_rotated && (ClickingBody(e.Location) || SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels)) return;
                 // Klicket kan ha ändrat markeringen, som på ett constraint-streck, och därmed vad vyn vrids kring.
                 if (!_rotated) rotate.pivot = RotationPivot();
                 _rotated = true;
@@ -603,7 +625,7 @@ namespace VerletEditor
             // En MouseMove utan att musen har flyttats, som kan komma direkt efter ett klick, är inget drag.
             if (!_dragMoved && e.Location == _mouseDownAt) return;
             if (!_dragMoved && _owner.TestRunning() &&
-                SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels) return;
+                (ClickingBody(e.Location) || SceneHitTester.Distance(new PointF(_mouseDownAt.X, _mouseDownAt.Y), e.Location) <= SamePointPixels)) return;
             if (!_dragMoved)
             {
                 if (_dragBlocked != null) { _owner.SetStatusMessage(_dragBlocked); _dragBlocked = null; }
@@ -623,6 +645,9 @@ namespace VerletEditor
         internal void MouseUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+
+            if (ClickingBody(e.Location)) _owner.RaiseBodyReleaseRequested(_clickedBody!);
+            _clickedBody = null;
 
             if (_rotate != null)
             {

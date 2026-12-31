@@ -105,8 +105,12 @@ namespace VerletCore
         public override float Error => MathF.Max(AngleError, MathF.Abs(TwistError) * MathF.Sin(Angle * MathF.PI / 180f)) * MathF.PI / 180f *
             MathF.Min(Vector3.Distance(A.Position, Joint.Position), Vector3.Distance(B.Position, Joint.Position));
 
+        /// <summary>Rörelsen som vinkeln styr, se <see cref="MotionConstraints.SteeringOf"/>, eller null. Stängs den av gäller inte vinkeln heller.</summary>
+        internal MotionConstraint? Steers { get; set; }
+
         protected override void Move()
         {
+            if (Steers is { Released: true }) return;
             SolveBend();
             if (_points != null) SolveTwist(_points);
         }

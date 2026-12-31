@@ -78,5 +78,17 @@ namespace VerletCore
 
         /// <summary>Alla rörelser i scenen.</summary>
         public static IEnumerable<SceneConstraint> In(Scene scene) => scene.Constraints.Where(c => c.Type == SceneConstraintType.Motion);
+
+        /// <summary>
+        /// Vinklarna som styr gången för en rörelse: de mellan kroppen och något utanför den, som en Verlet att gå runt. Stängs rörelsen av
+        /// släpper de också, annars höll de kvar kroppen när den faller ihop.
+        /// </summary>
+        public static IEnumerable<SceneConstraint> SteeringOf(Scene scene, SceneConstraint motion)
+        {
+            var body = scene.ContentsOf([motion.A]);
+            body.Add(motion.A);
+            if (motion.Joints != null) body.UnionWith(motion.Joints.Values);
+            return scene.Constraints.Where(c => c is { Type: SceneConstraintType.Angle, Joint: int joint } && new[] { c.A, joint, c.B }.Select(body.Contains).Distinct().Count() == 2);
+        }
     }
 }
